@@ -8,6 +8,8 @@
           orígenes distintos se arranca dos veces, en dos puertos, y a la API se le da --origen = el de la app).
    Cuenta de pruebas:  agente@prueba.local / prueba-1234    (sinalta@prueba.local / prueba-1234 → 401 segundo_paso)
    Forzar un error:    ?forzar=401|404|409|422|500 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
+   401 no contractual: ?forzar=401&crudo=html|vacio|detail (cuerpo HTML, vacío o {"detail":..}, sin `error`).
+   Respuesta lenta:    ?lento=<ms> (máx. 5000) retrasa la respuesta de cualquier ruta /api/v1/ (para carreras).
    Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa
    Lo que el contrato no da va marcado `// SIN CONTRATO`. */
 'use strict';
@@ -90,16 +92,22 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
   const sesion = req => { const m = /^Bearer (\S+)$/.exec(req.headers.authorization || ''); return m && tokens.has(m[1]) ? m[1] : null; };
   const esObj = v => v && typeof v === 'object' && !Array.isArray(v);
 
-  function atiende(req, res, texto) {
+  function atiende(req, res, texto, demorada) {
     const url = new URL(req.url, 'http://x'); let ruta = url.pathname;
     if (req.method === 'OPTIONS') { cabeceras(req, res); res.writeHead(204); return res.end(); }
     if (ruta.startsWith('/_prueba/')) return extras(req, res, ruta, texto);
     if (!ruta.startsWith('/api/v1/')) return estatico(req, res, ruta);
+    const lento = Number(url.searchParams.get('lento')) || 0; // respuesta lenta: se atiende de verdad pasado el plazo
+    if (lento > 0 && !demorada) return void setTimeout(() => { try { atiende(req, res, texto, true); } catch (e) { if (!res.headersSent) { res.statusCode = 500; res.end('error'); } } }, Math.min(lento, 5000));
     registro.push({metodo: req.method, ruta: ruta + url.search, bearer: !!req.headers.authorization, tipo: req.headers['content-type'] || null, cuerpo: texto.slice(0, 500)});
     ruta = ruta.slice('/api/v1/'.length).replace(/\/$/, '');
     // modo para forzar errores (a cualquier ruta, antes de mirar nada más)
     const f = url.searchParams.get('forzar') || req.headers['x-forzar'], motivo = url.searchParams.get('motivo') || undefined;
     if (f) {
+      const crudo = f === '401' && url.searchParams.get('crudo'); // 401 sin el cuerpo del contrato (p. ej. un proxy o un fallo del servidor)
+      if (crudo === 'html') return html(req, res, 401, 'No autorizado.');
+      if (crudo === 'vacio') { cabeceras(req, res); res.writeHead(401, {'Cache-Control': 'no-store'}); return res.end(); }
+      if (crudo === 'detail') return json(req, res, 401, {detail: 'Not authenticated'});
       if (ruta === 'abrir/wa') return f === '409' ? html(req, res, 409, 'No se puede abrir.') : f === '500' ? html(req, res, 500, 'Fallo.') : html(req, res, 404, 'No encontrado.');
       if (f === '401') return E401(req, res);
       if (f === '404') return E404(req, res);

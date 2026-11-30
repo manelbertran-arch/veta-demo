@@ -4,10 +4,15 @@ Correr: `node c/pruebas/humo.js` desde la raíz del repo. Solo Node y Playwright
 
 - `servidor_falso.js [puerto] [--origen=URL]`: API v1 falso (sesión, yo, salir, hoy, detalle, borrador, estado, resultado,
   wa-link, abrir, enviado, aprender, leido, veta-hoy) y estáticos de la raíz. `?forzar=401|404|409|422|500` (o cabecera
-  `X-Forzar`; `&motivo=`) fuerza un error. Cuenta: `agente@prueba.local` / `prueba-1234`. Extras: `/_prueba/reiniciar`, `/_prueba/registro`.
+  `X-Forzar`; `&motivo=`) fuerza un error; `&crudo=html|vacio|detail` con `forzar=401` da un 401 sin el cuerpo del contrato;
+  `?lento=<ms>` (máx. 5000) retrasa la respuesta (carreras de token). Cuenta: `agente@prueba.local` / `prueba-1234`. Extras: `/_prueba/reiniciar`, `/_prueba/registro`.
   Para app y API en orígenes distintos: dos instancias, la de la API con `--origen=` el de la app.
+- `VETA_API_BASE` (la capa `VETA.api`, `c/js/nucleo/api.js`) es un ORIGEN completo, absoluto y http(s): `https://api.ejemplo.com`,
+  sin ruta. Sin él, o con cualquier otra cosa (`'/'`, `'/api'`, `'api.x.com'`, otro esquema) = modo maqueta, sin peticiones
+  (lo fija la parte A de `humo.js`). El humo lo inyecta con `addInitScript`; no hay `API_BASE` a secas.
 - `humo.js`: (A) la app sin `API_BASE` llega a Hoy de la maqueta y no hace peticiones a `/api/`; (B) el servidor falso
-  cumple sesión → hoy → 401 → errores forzados.
+  cumple sesión → hoy → 401 → errores forzados; (C) y (D) `VETA.api` contra el servidor falso en otro origen: errores,
+  401 sin contrato, carreras de token, `salir` con reintento, cuerpo cíclico y destinos de `abrirWa`.
 
 Demuestra: que la app sigue igual sin API y que el servidor falso hace lo que NUESTRA lectura de `PIDE.md` §5 ter dice.
 NO demuestra: nada del backend real, ni CORS en errores, ni `abrir` en un móvil. Lo no contratado va marcado `// SIN CONTRATO`.
