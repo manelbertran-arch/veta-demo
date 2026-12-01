@@ -5,7 +5,11 @@
 /* ---- la barra de la agente: Hoy · Visitas · Operaciones · micro · Clientes · Pisos · Veta.
    El rótulo largo («Operaciones») ahora cae a la izquierda del micro; las dos mitades suman lo mismo (3,9 + 3,9) y el micro sigue al centro.
    Sustituye al reparto de base.css (.9 1.15 1.35 | 64 | .95 1.75 .7), que era para el orden anterior ---- */
-.tabs[data-n="6"]{grid-template-columns:.8fr 1.25fr 1.85fr 64px 1.5fr 1.1fr 1.3fr}
+/* I8 (auditoría): el reparto en «fr» dejaba «Hoy» en 32 px a 375. H = la mitad de lo que queda tras el micro; las dos mitades suman H y el micro sigue exactamente al centro.
+   Izquierda: Hoy (44, y hasta 26 si no cabe) · Visitas (36 a 52) · Operaciones (el resto: su rótulo mide 63,5). Derecha: Clientes (el resto, 44 como mínimo) · Pisos 44 · Veta (lo que queda: 44 a 375).
+   A 375 y más ninguna baja de 44; a 320 no caben seis de 44 más el micro y la más estrecha pasa de 26 a 28 px (y «Operaciones» ya cabe). */
+.tabs[data-n="6"]{--tb-h:calc((100% - 64px) / 2);--tb-hoy:clamp(26px, calc(var(--tb-h) - 100px), 44px);--tb-vis:clamp(36px, calc(var(--tb-h) - var(--tb-hoy) - 64px), 52px);--tb-cli:max(44px, calc(var(--tb-h) - 88px));
+  grid-template-columns:var(--tb-hoy) var(--tb-vis) calc(var(--tb-h) - var(--tb-hoy) - var(--tb-vis)) 64px var(--tb-cli) 44px calc(var(--tb-h) - var(--tb-cli) - 44px)}
 
 /* ---- estado de la visita: pastilla con el color del sistema (E1) ---- */
 .ag-est{flex:none;display:inline-flex;align-items:center;align-self:flex-start;height:26px;padding:0 10px;border-radius:var(--r-pill);font:700 var(--f-mini)/1 var(--body);white-space:nowrap}
