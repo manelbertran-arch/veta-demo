@@ -1,2 +1,39 @@
 /* Veta demo · revisión de Gintare (1-dic) · css/p-operaciones-semaforo.css · carril D
-   Estilos de js/pantallas/operaciones-semaforo.js. Solo variables de base.css y temas.css. El carril 0 lo deja enlazado y vacío (PLAN.md de revision_gintare, §4). */
+   Estilos de js/pantallas/operaciones-semaforo.js (Operaciones de la agente: bandas por semáforo). Solo variables de base.css y temas.css.
+   El color nunca es la única señal: cada banda lleva su rótulo, el punto su texto accesible (aria-label) y un aro del color de su texto. */
+
+.ops-sem{display:flex;flex-direction:column;gap:var(--e5)}
+
+/* ---- una banda: rótulo con su cuenta y, debajo, sus tarjetas ---- */
+.ops-b{display:flex;flex-direction:column;gap:var(--e2)}
+.ops-b-cab{display:flex;align-items:center;gap:var(--e2);padding:var(--e1) var(--e1) 0;color:var(--t1);font:700 var(--f-apoyo)/1.2 var(--body)}
+.ops-b-p{flex:none;width:10px;height:10px;border-radius:50%;background:var(--t3)}
+.ops-b-rojo .ops-b-p{background:var(--urg-s)}
+.ops-b-ambar .ops-b-p{background:var(--esp-s)}
+.ops-b-verde .ops-b-p{background:var(--hecho-s)}
+.ops-b-cerradas .ops-b-cab{color:var(--t2)}
+.ops-b-n{color:var(--t2);font-weight:500;font-variant-numeric:tabular-nums}
+.ops-b-l{display:flex;flex-direction:column;gap:var(--e2)}
+
+/* ---- la tarjeta: punto · cuerpo (toca → ficha) · WhatsApp. Los tres son hermanos: ningún botón dentro de otro ---- */
+.ops-t{flex:none;display:flex;align-items:stretch;border-radius:var(--r-3);background:var(--s1);box-shadow:var(--sombra);outline:1px solid var(--borde);outline-offset:-1px;overflow:hidden}
+.ops-t .ag-sem{align-self:flex-start;margin-left:var(--e1)}
+.ops-t .ag-sem-p{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px currentColor}
+.ops-t .ag-sem-rojo{color:var(--urg)}
+.ops-t .ag-sem-ambar{color:var(--esp)}
+.ops-t .ag-sem-verde{color:var(--hecho)}
+.ops-t-c{flex:1;min-width:0;min-height:var(--fila);display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:var(--e3) var(--e2) var(--e3) var(--e1);text-align:left;color:var(--t1);-webkit-tap-highlight-color:transparent;transition:background-color 120ms ease-out}
+.ops-t-c:active{background:var(--tinte);transition-duration:0s}
+.ops-t-n{font:700 var(--f-cuerpo)/1.2 var(--body)}
+.ops-t-d{color:var(--t2);font:500 var(--f-apoyo)/var(--l-fila) var(--body)}
+.ops-t-s{color:var(--t1);font:500 var(--f-apoyo)/var(--l-fila) var(--body);margin-top:var(--e1)}
+.ops-t-s b{font-weight:700}
+.ops-t-paso{color:var(--t2);font:500 var(--f-mini)/var(--l-fila) var(--body);margin-top:2px}
+.ops-t-marca{color:var(--veta);font:700 var(--f-mini)/var(--l-fila) var(--body);margin-top:2px}
+
+/* una operación cerrada: sin punto, más quieta y de borde discontinuo (como la de antes) */
+.ops-t-cerrada{background:transparent;box-shadow:none;outline:1px dashed var(--borde)}
+.ops-t-cerrada .ops-t-c{padding-left:var(--e4)}
+.ops-t-cerrada .ops-t-n,.ops-t-cerrada .ops-t-s{color:var(--t2)}
+
+@media (prefers-reduced-motion:reduce){.ops-t-c{transition:none}}
