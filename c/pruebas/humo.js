@@ -358,6 +358,13 @@ async function parteE(app, api) {
     chequea('E1 punto 5 · testigo en maqueta: «Ver cómo es el primer día» SÍ se ve', /Ver cómo es el primer día/.test(tm));
     chequea('E1 punto 5b · con servidor no hay aviso de demo ni «No sale ningún mensaje»', !(await p.$('.port-aviso')) && !/No sale ningún mensaje|datos inventados/.test(tc), tc.slice(0, 120));
     chequea('E1 punto 5b · testigo en maqueta: el aviso de demo y «No sale ningún mensaje» SÍ se ven', !!(await mq.$('.port-aviso')) && /No sale ningún mensaje/.test(await mq.innerText('.port-aviso')));
+    // E1 · punto 5b, lista cerrada: el texto visible de Entrar con servidor es EXACTAMENTE este conjunto; un aviso nuevo, con el texto y el marcado que sea, da rojo
+    const lineas = t => t.split('\n').map(x => x.trim()).filter(Boolean), VISIBLE = ['VETA', 'Entra con tu correo', 'Correo', 'Contraseña', 'Código de segundo paso (si lo tienes)', 'Entrar'];
+    chequea('E1 cierre 3 · con servidor el texto visible de Entrar es exactamente la lista cerrada (marca, título, tres campos y botón): ningún aviso ni frase de más', JSON.stringify(lineas(tc)) === JSON.stringify(VISIBLE), JSON.stringify(lineas(tc)));
+    await p.evaluate(() => { const c = document.querySelector('.c-entrar-c'); c.insertAdjacentHTML('beforeend', '<small id="x-aviso">Esto es una demostración: nada se envía de verdad.</small>'); });
+    const conAviso = lineas(await p.innerText('body')); await p.evaluate(() => document.getElementById('x-aviso').remove());
+    chequea('E1 cierre 3 · testigo: un aviso nuevo en un <small>, sin `.port-aviso` y con otro texto, SÍ rompe la lista cerrada (y quitarlo la restaura); la maqueta, con su aviso, tampoco la cumple',
+      JSON.stringify(conAviso) !== JSON.stringify(VISIBLE) && conAviso.includes('Esto es una demostración: nada se envía de verdad.') && JSON.stringify(lineas(await p.innerText('body'))) === JSON.stringify(VISIBLE) && JSON.stringify(lineas(tm)) !== JSON.stringify(VISIBLE) && lineas(tm).includes('Ejemplo con datos inventados. No sale ningún mensaje.'), JSON.stringify(conAviso));
     await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(300);
     chequea('sin sesión, escribir #/inicio a mano no entra: sigue en Entrar', (await p.evaluate(() => location.hash)) === '#/entrar' && !!(await p.$('#c-correo')));
     // credencial mala: una sola frase, sin distinguir causa, y el correo queda escrito
@@ -379,6 +386,37 @@ async function parteE(app, api) {
       enviados.length === 2 && enviados[0] && enviados[0].codigo_2fa === 'abc' && enviados[1] && enviados[1].codigo_2fa === '12345' && mal.every(([, t]) => t === FRASE_MALA) && !/6 números/.test(await p.innerText('body')), JSON.stringify([enviados, mal]));
     await llena(p, 'direccion@prueba.local', 'prueba-1234', ''); await p.click('[data-accion=entrar]'); const sinCodigo = await textoErr(), env0 = (await cuerpos()).pop();
     chequea('E1 punto 5c · con servidor, sin código en una cuenta de dirección: sin `codigo_2fa` en el cuerpo y la misma frase única', env0 && !('codigo_2fa' in env0) && sinCodigo === FRASE_MALA, JSON.stringify([env0, sinCodigo]));
+    // E1 · punto 2: un código de MÁS de 6 caracteres llega entero al servidor (la app no lo recorta ni lo valida); el servidor falso solo da por bueno '123456'
+    const antesL = (await cuerpos()).length, LARGOS = ['1234567', '12345678901234567890'], malL = [];
+    for (const codigo of LARGOS) { await llena(p, 'direccion@prueba.local', 'prueba-1234', codigo); await p.click('[data-accion=entrar]'); malL.push(await textoErr()); }
+    const enviadosL = (await cuerpos()).slice(antesL);
+    // E1 · punto 1: dirección con su código bueno recibe token pero la app no la deja entrar; antes de olvidarlo cierra la sesión en el servidor (POST sesion/salir)
+    const FRASE_DIR = 'Esta cuenta todavía no puede entrar en la app. Usa la web.', FIN = 'veta_api_v1';
+    const salidas = async () => (await (await fetchP(api.url + '/_prueba/registro')).json()).filter(x => x.metodo === 'POST' && /\/sesion\/salir$/.test(x.ruta)), tokensApp = [];
+    p.on('response', async r => { if (r.request().method() === 'POST' && /\/api\/v1\/sesion$/.test(new URL(r.url()).pathname) && r.status() === 200) { try { tokensApp.push((await r.json()).token); } catch (e) { /* sin cuerpo */ } } });
+    const dd = await (await fetchP(api.url + '/api/v1/sesion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({correo: 'direccion@prueba.local', contrasena: 'prueba-1234', codigo_2fa: '123456'})})).json();
+    const vivoDir = (await fetchP(api.url + '/api/v1/yo', {headers: {Authorization: 'Bearer ' + dd.token}})).status; // testigo: el login de dirección con código bueno SÍ da un token vivo (200)
+    const nSal = (await salidas()).length, nCuerpos = (await cuerpos()).length;
+    await llena(p, 'direccion@prueba.local', 'prueba-1234', '123456'); await p.click('[data-accion=entrar]');
+    await p.waitForFunction(f => (document.getElementById('cn-err') || {}).textContent === f, FRASE_DIR, {timeout: 4000}).catch(() => {});
+    for (let k = 0; k < 40 && !tokensApp.length; k++) await p.waitForTimeout(50);
+    const sal = (await salidas()).slice(nSal), tokDir = tokensApp[tokensApp.length - 1], bueno = (await cuerpos()).slice(nCuerpos).pop();
+    const viejo = tokDir ? (await fetchP(api.url + '/api/v1/yo', {headers: {Authorization: 'Bearer ' + tokDir}})).status : 0;
+    chequea('E1 cierre 1 · con servidor, dirección con su código bueno: la pantalla dice «Esta cuenta todavía no puede entrar…», no queda token guardado, la app llamó a POST sesion/salir con Bearer y el token recibido ya no vale (401); testigo: ese mismo login, hecho a mano, SÍ da un token vivo (200)',
+      vivoDir === 200 && (await err(p)) === FRASE_DIR && (await p.evaluate(() => location.hash)) === '#/entrar' && (await p.evaluate(k => sessionStorage.getItem(k), FIN)) === null && !(await p.evaluate(() => VETA.api.haySesion())) && sal.length === 1 && sal[0].bearer && !!tokDir && viejo === 401, JSON.stringify({vivoDir, err: await err(p), salidas: sal.length, tokDir: !!tokDir, viejo}));
+    chequea('E1 cierre 2 · con servidor, un código de más de 6 caracteres («1234567» y uno de 20) llega entero al servidor y se contesta con la frase única de credencial mala; testigo: el de 6 llega como «123456»',
+      enviadosL.length === 2 && enviadosL.every((e, k) => e && e.codigo_2fa === LARGOS[k]) && malL.every(t => t === FRASE_MALA) && bueno && bueno.codigo_2fa === '123456', JSON.stringify([enviadosL, malL, bueno]));
+    // punto 1, variante: si el servidor no deja cerrar (5xx), la app olvida el token en local igualmente y dice la misma frase
+    let nSalir503 = 0;
+    await p.route(u => u.pathname === '/api/v1/sesion/salir', ro => { if (ro.request().method() !== 'POST') return ro.fallback(); nSalir503++; return ro.fulfill({status: 503, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo"}}'}); });
+    await llena(p, 'direccion@prueba.local', 'prueba-1234', '123456'); await p.click('[data-accion=entrar]');
+    await p.waitForFunction(f => (document.getElementById('cn-err') || {}).textContent === f, FRASE_DIR, {timeout: 6000}).catch(() => {});
+    chequea('E1 cierre 1 · dirección con el servidor sin poder cerrar (503 en sesion/salir, tras intentarlo): la misma frase y el token se olvida en local (nada en sessionStorage ni en memoria)',
+      nSalir503 >= 1 && (await err(p)) === FRASE_DIR && (await p.evaluate(k => sessionStorage.getItem(k), FIN)) === null && !(await p.evaluate(() => VETA.api.haySesion())), JSON.stringify({nSalir503, err: await err(p)}));
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    // E1 · punto 4: el `yo` de dirección que sirve el servidor falso lleva los dos papeles, como el real
+    chequea('E1 cierre 4 · el servidor falso sirve a dirección con `papeles: [\'agente\', \'direccion\']` (como el real)',
+      JSON.stringify(dd.yo && dd.yo.papeles) === '["agente","direccion"]' && dd.yo.papel === 'direccion', JSON.stringify(dd.yo));
     // testigo en maqueta: el campo se llama «Código de 6 números (dirección)» y el código malo SÍ lo para la validación local, sin pedir nada
     const cuentas = await mq.evaluate(() => VETA.datos.c.cuentas), sinPeticion = [];
     mq.on('request', r => { if (esApi(r)) sinPeticion.push(r.url()); });

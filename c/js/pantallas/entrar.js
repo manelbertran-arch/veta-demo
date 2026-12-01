@@ -105,7 +105,10 @@
     VETA.api.entrar(correo, k.value, c ? c.value.trim() : '').then(d => {
       const yo = d && d.yo;
       if (!yo || yo.papel === 'direccion') { // dirección: la app conectada no tiene nada que enseñarle (plan, «lo que desaparece», 5); no se queda sesión local
-        VETA.api.olvidar(); pon('Esta cuenta todavía no puede entrar en la app. Usa la web.'); return;
+        // la sesión que el servidor acaba de abrir se cierra con la misma llamada que «Cerrar sesión» (no queda una sesión viva que nadie usa);
+        // salga como salga (también con 5xx o sin red), el token se olvida en local y la frase sale al final
+        const fuera = () => { VETA.api.olvidar(); pon('Esta cuenta todavía no puede entrar en la app. Usa la web.'); };
+        return VETA.api.salir().then(fuera, fuera);
       }
       VETA.sesionYo = yo; correo = ''; if (k) k.value = '';
       if (VETA.hoyReinicia) VETA.hoyReinicia();
