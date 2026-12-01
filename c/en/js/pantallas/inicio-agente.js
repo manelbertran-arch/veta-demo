@@ -106,7 +106,7 @@
     // 3 · Esta semana
     const sem = AG.semana(), toda = VETA.est.lee('ag.semanaToda', false) === true, ver = toda ? sem : sem.slice(0, TOPE);
     if (sem.length) h += `<section class="r7-grupo ag-semana" data-i="${++i}"><h2 class="r7-rotulo">This week</h2>${R7.lista(ver.map(filaSemana))}` +
-      (sem.length > TOPE ? `<button type="button" class="r7-enlace agi-mas"${UI.attrs({accion: 'semana-toda'})} aria-expanded="${toda}">${esc(toda ? 'See fewer' : `Expand all (${sem.length})`)}</button>` : '') + '</section>';
+      (sem.length > TOPE ? `<button type="button" class="r7-enlace agi-mas"${UI.attrs({accion: 'semana-toda'})} aria-expanded="${toda}">${esc(toda ? 'Show less' : `Expand all (${sem.length})`)}</button>` : '') + '</section>';
 
     // 4 · Este mes
     const m = AG.mes();
