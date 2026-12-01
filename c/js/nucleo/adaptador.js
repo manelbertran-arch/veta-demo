@@ -72,9 +72,13 @@
       comprobacion_no_superada: 'Esto no está listo para enviar.', audio_sin_revisar: 'Audio por revisar. Se revisa y se envía desde la web.'},
     enviado: {ya_resuelta: 'Esto ya no está pendiente.', recordatorio_propio: 'Nota para ti. No se envía.',
       borrador_con_marca: 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', audio_sin_revisar: 'Audio por revisar. Se revisa y se envía desde la web.'},
+    estado: {ya_resuelta: 'Esto ya no está pendiente.', audio_sin_revisar: 'Antes de cerrarlo, revisa el audio en la web.'},
+    resultado: {no_enviada: 'Esto todavía no consta como enviado.', ya_resuelta: 'Esto ya no está pendiente.', resultado_ya_registrado: 'Ya hay otro resultado anotado.'},
+    aprender: {},
     leer: {}
   };
-  // ruta: 'leer' | 'guardar' | 'wa-link' | 'enviado'. Con 409 sin motivo en `leer`: «Esto ya no está pendiente aquí.»
+  // ruta: 'leer' | 'guardar' | 'wa-link' | 'enviado' | 'estado' | 'resultado' | 'aprender'. Con 409 sin motivo en `leer`: «Esto ya no está pendiente aquí.»
+  // `aprender` no tiene 409 (hoy_aprender.md): si llegara, es un fallo y la tarjeta no se quita (PIDE §5 ter, regla 5)
   function fraseError(e, ruta) {
     const cod = e && e.codigo, m = (MOTIVOS[ruta] || {})[e && e.motivo];
     if (cod === 'sin_red') return 'Sin conexión. Prueba otra vez cuando tengas red.';
@@ -82,8 +86,29 @@
     if (cod === 'sin_permiso') return 'No tienes permiso para esto.';
     if (cod === 'demasiadas') return 'Demasiados intentos. Espera un momento.';
     if (cod === 'datos_mal') return m && ruta === 'guardar' ? m : 'Hay datos que no son válidos.';
-    if (cod === 'conflicto') return ruta === 'leer' ? 'Esto ya no está pendiente aquí.' : m || (ruta === 'wa-link' ? 'Esto no se puede enviar desde aquí.' : CAMBIADO);
+    if (cod === 'conflicto') return ruta === 'leer' ? 'Esto ya no está pendiente aquí.' : ruta === 'aprender' ? FALLO : m || (ruta === 'wa-link' ? 'Esto no se puede enviar desde aquí.' : CAMBIADO);
     return FALLO;
   }
-  VETA.adaptador = {lista, tarjeta, cita, fechaCita, frase, detalle, puedeEditar, envio, fraseError, ID_OK, FALLO};
+  // ---- cerrar, anotar el resultado y «¿Lo escribo siempre así?» (PIDE §5 ter; frases de la maqueta, sin «para mañana» ni «deshacer»: el contrato no los tiene) ----
+  const ESTADOS = [{texto: 'Ya lo llevé por teléfono', estado: 'hecha'}, {texto: 'Ya está resuelto', estado: 'resuelto'}, {texto: 'No hace falta', estado: 'no-hace-falta'}, {texto: 'Veta se equivoca', estado: 'mal'}];
+  // la línea cuando el servidor confirma el cierre; «Veta se equivoca» no afirma que Veta vaya a hacer nada con ello
+  const LINEA_ESTADO = {hecha: 'Resuelto · lo llevaste por teléfono', resuelto: 'Quitada · ya estaba resuelto', 'no-hace-falta': 'Quitada · no hacía falta', mal: 'Anotado.'};
+  // «Firmó la exclusiva» solo a un vendedor; `valor: null` = «Nada todavía»: no se llama al servidor (`none` queda fijo y no se puede corregir)
+  const resultados = tipo => [{texto: 'Respondió', valor: 'reply'}, {texto: 'Quedamos para una visita', valor: 'visit'}, tipo === 'seller' ? {texto: 'Firmó la exclusiva', valor: 'exclusive'} : null, {texto: 'Nada todavía', valor: null}].filter(Boolean);
+  const lineaResultado = (valor, nombre) => {
+    const n = texto(nombre) ? nombre.trim() : '', f = {reply: n + ' respondió', visit: 'visita con ' + n, exclusive: n + ' firmó la exclusiva'}[valor];
+    return n && f ? 'Anotado · ' + f : 'Anotado.';
+  };
+  const ALCANCES = ['siempre', 'solo_este_cliente', 'vez'];
+  const opcionesAprender = nombre => [{id: 'siempre', texto: 'Sí, siempre'}, texto(nombre) ? {id: 'solo_este_cliente', texto: 'Solo con ' + nombre.trim()} : null, {id: 'vez', texto: 'Solo esta vez'}].filter(Boolean);
+  // ---- «Veta ha hecho hoy»: una cifra que no llega (o no es un entero ≥ 0) no se pinta; un 0 que llega, sí ----
+  const cifra = n => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null);
+  function lineasVeta(vh, le) {
+    const l = [], v = vh && typeof vh === 'object' ? vh : {}, h = le && typeof le === 'object' && le.hoy && typeof le.hoy === 'object' ? le.hoy : {};
+    if (cifra(v.cerradas) !== null) l.push({nombre: 'Ya lo he cerrado yo', dato: v.cerradas});
+    if (cifra(v.vigiladas) !== null) l.push({nombre: 'Lo que vigilo por ti', dato: v.vigiladas});
+    if (cifra(h.chats) !== null) l.push({nombre: h.chats === 1 ? 'He leído 1 chat hoy' : `He leído ${h.chats} chats hoy`});
+    return l;
+  }
+  VETA.adaptador = {lista, tarjeta, cita, fechaCita, frase, detalle, puedeEditar, envio, fraseError, ID_OK, FALLO, ESTADOS, LINEA_ESTADO, resultados, lineaResultado, ALCANCES, opcionesAprender, lineasVeta};
 })();

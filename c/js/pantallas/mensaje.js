@@ -147,7 +147,7 @@
             if (mia !== cn.gen()) return; st.guardando = false;
             if (!d || d.id !== id || typeof d.borrador_integro !== 'boolean') { botonGuarda(true); return ponAviso(st, A.FALLO); } // el servidor no confirmó: no se da por guardado
             delete cn.BORR[id]; st.cambiado = false; st.edAviso = ''; st.vale = false; st.bloqueo = false; // otro mensaje: el vale de WhatsApp de antes ya no vale
-            if (d.borrador_integro === true && typeof d.borrador_sello === 'string' && d.borrador_sello) Object.assign(st, {t: Object.assign({}, st.t, {borrador: texto, sello: d.borrador_sello, integro: true}), t0: Date.now()});
+            if (d.borrador_integro === true && typeof d.borrador_sello === 'string' && d.borrador_sello) Object.assign(st, {t: Object.assign({}, st.t, {borrador: texto, sello: d.borrador_sello, integro: true}), t0: Date.now(), aprende: 'pregunta'}); // «¿Lo escribo siempre así?» solo tras un cambio guardado
             else st.fase = 'nuevo'; // guardado, pero ya no es íntegro (p. ej. un teléfono tecleado): se relee lo que sirve
             VETA.atras(); // vuelve a la tarjeta
           }, e => {

@@ -332,12 +332,13 @@
   // ---- Hoy con servidor (VETA.conectado()): la lista que sirve GET hoy, y nada de la maqueta ----
   // La tarjeta lleva solo lo que el servidor da: nombre, motivo y cita con su fecha. Sin cita no hay cita, ni fecha, ni motivo: «Sin cita verificable».
   const SRV = {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0};
+  const VH = {vh: null, le: null}; // lo último que sirvieron veta-hoy y leido (null = no se sabe: no se pinta)
   const DET = {}, BORR = {}; // DET[id]: lo leído de GET hoy/{id} y lo que va pasando con esa tarjeta · BORR[id]: lo que la agente ha tecleado en el mensaje (un error no se lo quita)
   let gen = 0, vuelo = false;
   const FALLO_SRV = VETA.adaptador.FALLO, fraseError = VETA.adaptador.fraseError;
   // al entrar, salir o caducar la sesión no queda nada de la persona anterior
   VETA.hoyReinicia = () => {
-    gen++; vuelo = false; Object.assign(SRV, {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0});
+    gen++; vuelo = false; Object.assign(SRV, {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0}); VH.vh = VH.le = null;
     [DET, BORR].forEach(o => Object.keys(o).forEach(k => { delete o[k]; }));
   };
   function cargaSrv() {
@@ -349,8 +350,15 @@
       if (mia !== gen) return; vuelo = false;
       const l = VETA.adaptador.lista(d);
       if (!l) return fallaSrv({codigo: 'fallo'});
-      Object.assign(SRV, {fase: 'ok', tarjetas: l.tarjetas, hayMas: l.hayMas, viejo: null, error: null, t: Date.now()}); VETA.repinta();
+      Object.assign(SRV, {fase: 'ok', tarjetas: l.tarjetas, hayMas: l.hayMas, viejo: null, error: null, t: Date.now()}); VETA.repinta(); cargaVeta();
     }, e => { if (mia !== gen) return; vuelo = false; fallaSrv(e); });
+  }
+  // «Veta ha hecho hoy»: dos lecturas aparte. Si una falla o no llega, su cifra desaparece (nada que afirmar, ni un dato viejo): solo un 401 se dice
+  function cargaVeta() {
+    const mia = gen;
+    const pon = (k, d) => { const cambia = JSON.stringify(VH[k]) !== JSON.stringify(d); VH[k] = d; if (cambia) VETA.repinta(); }; // solo se repinta si cambia: repintar relanza alMontar y, con él, la relectura de Hoy
+    [['vh', VETA.api.vetaHoy], ['le', VETA.api.leido]].forEach(([k, f]) => f().then(d => { if (mia !== gen) return; pon(k, d); },
+      e => { if (mia !== gen) return; if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada(); pon(k, null); }));
   }
   function fallaSrv(e) {
     if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
@@ -374,7 +382,9 @@
     }
     if (SRV.fase !== 'ok') return `<div class="cn-estado" role="status" aria-busy="true"><p>Cargando…</p></div>`;
     const aviso = SRV.viejo ? `<p class="cn-aviso" role="status">${esc(SRV.viejo === 'red' ? 'Sin conexión. Lo que ves puede no estar al día.' : FALLO_SRV)}</p>` : '';
-    return aviso + (SRV.tarjetas.length ? `<section class="cn-lista" aria-label="Tu día">${SRV.tarjetas.map(tarjetaSrv).join('')}</section>` : '');
+    const veta = VETA.adaptador.lineasVeta(VH.vh, VH.le); // filas quietas: el contrato da la cifra, no el caso con su cita
+    return aviso + (SRV.tarjetas.length ? `<section class="cn-lista" aria-label="Tu día">${SRV.tarjetas.map(tarjetaSrv).join('')}</section>` : '') +
+      (veta.length ? R7.lista(veta, {rotulo: 'Veta ha hecho hoy'}) : '');
   }
   // ---- una tarjeta con servidor: #/tarjeta/<id> (GET hoy/{id}). Lo que el servidor no da no se pinta; ningún identificador a la vista ----
   const detDe = id => DET[id] || (DET[id] = {fase: 'nuevo', t: null, error: '', aviso: '', t0: 0, cargando: false, cambiado: false, guardando: false});
@@ -395,7 +405,7 @@
       const t = VETA.adaptador.detalle(d);
       if (!t || t.id !== id) return falloDet(id, {codigo: 'fallo'});
       if (!t.pendiente) return quita(id, fraseError({codigo: 'conflicto'}, 'leer'));
-      if (st.t && st.t.sello !== t.sello) { st.vale = false; st.bloqueo = false; } // otro mensaje: el vale de WhatsApp de antes ya no vale
+      if (st.t && st.t.sello !== t.sello) { st.vale = false; st.bloqueo = false; st.aprende = null; } // otro mensaje: el vale de WhatsApp de antes ya no vale, ni «lo que cambiaste»
       Object.assign(st, {fase: 'ok', t, t0: Date.now(), error: ''}); VETA.repinta();
     }, e => { if (mia !== gen) return; st.cargando = false; falloDet(id, e); });
   }
@@ -414,8 +424,11 @@
     if (!st || st.fase === 'nuevo' || st.fase === 'cargando') return `<div class="cn-estado" role="status" aria-busy="true"><p>Cargando…</p></div>`;
     if (st.fase === 'error') return `<div class="cn-estado" role="alert"><p>${esc(st.error)}</p>` + UI.boton({tipo: 'secundario', texto: 'Probar otra vez', accion: 'cn-det-reintenta', ancho: false}) + '</div>';
     if (st.fase === 'quitada') return `<div class="cn-estado" role="alert"><p>${esc(st.aviso)}</p></div>`;
+    if (st.fase === 'cerrada') return `<p class="cn-ok" role="status">${esc(st.linea)}</p>`;
     if (st.fase === 'enviada') {
-      return `<p class="cn-ok" role="status">${esc(st.hora ? 'Enviado a las ' + st.hora + '.' : 'Enviado.')}</p>` + (st.enviado ? R7.tarjeta({de: 'Lo que enviaste', texto: st.enviado, clase: 'cn-msg'}) : '');
+      return (st.resAviso ? `<p class="cn-aviso cn-error" role="alert">${esc(st.resAviso)}</p>` : '') + `<p class="cn-ok" role="status">${esc(st.hora ? 'Enviado a las ' + st.hora + '.' : 'Enviado.')}</p>` +
+        (st.enviado ? R7.tarjeta({de: 'Lo que enviaste', texto: st.enviado, clase: 'cn-msg'}) : '') +
+        (st.resultado ? `<p class="cn-ok" role="status">${esc(A.lineaResultado(st.resultado, st.t && st.t.nombre))}</p>` : st.resultadoCerrado ? '' : R7.enlace({texto: '¿Qué pasó?', accion: 'cn-resultado', deshabilitado: !!st.resEnv}));
     }
     const t = st.t, lin = A.envio(t).linea;
     const cita = t.cita
@@ -424,6 +437,7 @@
     return (st.aviso ? `<p class="cn-aviso cn-error" role="alert">${esc(st.aviso)}</p>` : '') + cita +
       (t.borrador.trim() ? R7.tarjeta({veta: true, de: 'El mensaje', texto: t.borrador, clase: 'cn-msg'}) : '') +
       (lin ? `<p class="cn-linea">${esc(lin)}</p>` : '') +
+      (st.aprende === 'pregunta' ? R7.elegir(A.opcionesAprender(t.nombre), {rotulo: '¿Lo escribo siempre así?', accion: 'cn-aprende'}) : st.aprende === 'anotado' ? `<p class="cn-ok" role="status">Anotado.</p>` : '') +
       (st.vale ? `<p class="cn-pregunta" role="status">¿Lo has enviado?</p>` + R7.enlace({texto: 'Abrir WhatsApp con el mensaje', accion: 'cn-abre-wa'}) : '') +
       (A.puedeEditar(t) && !st.vale ? R7.enlace({texto: 'Cambiar el mensaje', ir: 'tarjeta/' + p.id + '/mensaje'}) : '');
   }
@@ -472,15 +486,77 @@
       VETA.repinta(); // con fallo o sin red se deja volver a tocar «Lo he enviado»: no se marca nada que el servidor no haya aceptado
     });
   }
+  // ---- cerrar una tarjeta (POST estado), anotar lo que pasó con lo enviado (POST resultado) y «¿Lo escribo siempre así?» (POST aprender). Solo lo que el servidor confirma consta ----
+  const lleno = (st, id) => !!st && st.fase === 'ok' && st.t.pendiente && st.t.id === id && !st.cerrando && !st.enviando && !st.marcando && !st.vale;
+  function cierraCon(id, estado) {
+    const st = DET[id], A = VETA.adaptador; if (!lleno(st, id) || !A.ESTADOS.some(o => o.estado === estado)) return;
+    st.aviso = ''; st.cerrando = true; VETA.repinta(); const mia = gen;
+    VETA.api.estado(id, estado).then(d => {
+      if (mia !== gen) return; st.cerrando = false;
+      if (!d || d.id !== id || d.estado !== estado) { st.aviso = FALLO_SRV; return VETA.repinta(); } // lo que el servidor no confirma no se da por cerrado
+      Object.assign(st, {fase: 'cerrada', linea: A.LINEA_ESTADO[estado], vale: false, aprende: null});
+      SRV.tarjetas = SRV.tarjetas.filter(x => x.id !== id); SRV.t = 0; delete BORR[id];
+      VETA.repinta();
+    }, e => {
+      if (mia !== gen) return; st.cerrando = false;
+      if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+      if (e && e.codigo === 'no_existe') return quita(id, fraseError(e, 'estado'));
+      st.aviso = fraseError(e, 'estado');
+      if (e && e.codigo === 'conflicto' && e.motivo !== 'audio_sin_revisar') cargaDet(id); // ha cambiado: se relee (y, si ya no está pendiente, se quita)
+      VETA.repinta(); // lo tecleado en el mensaje (BORR) no se toca
+    });
+  }
+  function anotaResultado(id, valor) {
+    const st = DET[id], A = VETA.adaptador; if (!st || st.fase !== 'enviada' || st.resultado || st.resEnv || !A.resultados(st.t && st.t.tipo).some(o => o.valor === valor)) return;
+    st.resAviso = ''; st.resEnv = true; VETA.repinta(); const mia = gen;
+    VETA.api.resultado(id, valor).then(d => {
+      if (mia !== gen) return; st.resEnv = false;
+      if (!d || d.id !== id || d.resultado !== valor || d.estado !== 'enviada') { st.resAviso = FALLO_SRV; return VETA.repinta(); }
+      st.resultado = valor; VETA.repinta();
+    }, e => {
+      if (mia !== gen) return; st.resEnv = false;
+      if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+      st.resAviso = fraseError(e, 'resultado');
+      if (e && e.codigo === 'conflicto') st.resultadoCerrado = true; // ya hay otro resultado, o esto ya no es lo que se creía: no se insiste
+      VETA.repinta(); // con fallo o sin red se deja volver a intentar: nada consta sin el 200
+    });
+  }
+  function aprende(id, alcance) {
+    const st = DET[id], A = VETA.adaptador; if (!lleno(st, id) || st.aprende !== 'pregunta' || st.aprendiendo || A.ALCANCES.indexOf(alcance) < 0) return;
+    if (alcance === 'vez') { st.aprende = null; VETA.repinta(); return; } // «solo esta vez» no escribe nada: no se llama al servidor ni se confirma
+    st.aviso = ''; st.aprendiendo = true; VETA.repinta(); const mia = gen;
+    VETA.api.aprender(id, alcance).then(d => {
+      if (mia !== gen) return; st.aprendiendo = false;
+      if (!d || d.id !== id || d.alcance !== alcance || d.registrado !== true) { st.aviso = FALLO_SRV; return VETA.repinta(); } // solo `registrado: true` es «anotado»; nunca «Veta ya lo hace»
+      st.aprende = 'anotado'; VETA.repinta();
+    }, e => {
+      if (mia !== gen) return; st.aprendiendo = false;
+      if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+      if (e && e.codigo === 'no_existe') return quita(id, fraseError(e, 'aprender'));
+      st.aviso = fraseError(e, 'aprender'); VETA.repinta(); // la pregunta sigue para reintentar; el mensaje y la tarjeta no se tocan
+    });
+  }
+  if (VETA.conectado()) {
+    VETA.hojaAcciones('cn-mas', {
+      titulo: d => { const st = DET[d.de]; return (st && st.t && st.t.nombre) || 'Una cosa de hoy'; },
+      opciones: d => VETA.adaptador.ESTADOS.map(o => ({texto: o.texto, hace: () => cierraCon(d.de, o.estado)}))
+    });
+    VETA.hojaAcciones('cn-res', {
+      titulo: d => { const st = DET[d.de], n = st && st.t && texto0(st.t.nombre); return n ? `¿Qué pasó con ${n}?` : '¿Qué pasó?'; },
+      opciones: d => { const st = DET[d.de]; return VETA.adaptador.resultados(st && st.t && st.t.tipo).map(o => ({texto: o.texto, hace: () => { if (o.valor) anotaResultado(d.de, o.valor); }})); }
+    });
+  }
+  const texto0 = v => (typeof v === 'string' && v.trim() ? v.trim() : '');
   if (VETA.conectado()) VETA.pantalla('CN1', { // sin servidor esta pantalla no existe: la maqueta no cambia
     ruta: 'tarjeta/:id', destino: 'hoy', centra: false,
     titulo: p => { const st = DET[p.id], l = SRV.tarjetas.find(x => x.id === p.id); return (st && st.t && st.t.nombre) || (l && l.nombre) || 'Una cosa de hoy'; },
     sub: p => { const st = DET[p.id]; return st && st.t && st.t.motivo ? st.t.motivo : ''; },
     pinta: p => cuerpoDet(p),
+    mas: p => (lleno(DET[p.id], p.id) ? {hoja: 'cn-mas', de: p.id} : null), // las cuatro salidas; «Para mañana» y «Deshacer» no existen en el servidor
     nota: p => { const st = DET[p.id]; return puedeEnviar(st) && !st.vale ? 'envio' : ''; },
     botonFijo: p => {
       const st = DET[p.id]; if (!st) return '';
-      if (st.fase === 'enviada') return R7.sigue();
+      if (st.fase === 'enviada' || st.fase === 'cerrada') return R7.sigue();
       if (st.fase !== 'ok') return '';
       if (st.vale) return R7.botones({texto: 'Lo he enviado', accion: 'cn-enviado', deshabilitado: !!st.marcando});
       return puedeEnviar(st) ? R7.botones({texto: 'Abrir WhatsApp con el mensaje', accion: 'cn-abre-wa', deshabilitado: !!st.enviando}) : '';
@@ -489,7 +565,8 @@
       const st = detDe(p.id);
       if (st.fase === 'nuevo' || (st.fase === 'ok' && Date.now() - st.t0 > REFRESCA_DET)) cargaDet(p.id);
     },
-    acciones: {'cn-det-reintenta'(ev, el, p) { detDe(p.id).fase = 'nuevo'; VETA.repinta(); }, 'cn-abre-wa'(ev, el, p) { abreWa(p); }, 'cn-enviado'(ev, el, p) { marcaEnviado(p); }}
+    acciones: {'cn-det-reintenta'(ev, el, p) { detDe(p.id).fase = 'nuevo'; VETA.repinta(); }, 'cn-abre-wa'(ev, el, p) { abreWa(p); }, 'cn-enviado'(ev, el, p) { marcaEnviado(p); },
+      'cn-resultado'(ev, el, p) { VETA.hoja('cn-res', {de: p.id}); }, 'cn-aprende'(ev, el, p) { aprende(p.id, el.dataset.valor); }}
   });
 
   const gancho = () => ({

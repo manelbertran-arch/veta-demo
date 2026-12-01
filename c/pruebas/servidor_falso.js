@@ -129,7 +129,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
       return json(req, res, 200, {actualizado: madrid(), hay_mas: false, tarjetas: vivas.map(tarjeta)});
     }
     if (ruta === 'leido' && M === 'GET') return tok ? json(req, res, 200, {canales: [{nombre: 'Ventas [teléfono]', hace: madrid(new Date(Date.now() - 36e5))}], hoy: {chats: 7, audios: 2, porEscuchar: 1}}) : E401(req, res); // SIN CONTRATO: valores; la forma es la de leido.md:6
-    if (ruta === 'veta-hoy' && M === 'GET') return tok ? json(req, res, 200, {cerradas: 3, vigiladas: 5}) : E401(req, res);
+    if (ruta === 'veta-hoy' && M === 'GET') return tok ? json(req, res, 200, {cerradas: 3, vigiladas: 5}) : E401(req, res); // SIN CONTRATO: los valores (la forma es la de veta_hoy.md:7)
     if ((m = /^hoy\/([^/]+)(?:\/(borrador|estado|resultado|wa-link|enviado|aprender))?$/.exec(ruta))) return tarjetaRuta(req, res, texto, tok, m[1], m[2] || '');
     return E404(req, res); // 404 y 405 dan no_existe
   }
