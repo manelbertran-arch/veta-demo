@@ -24,6 +24,7 @@
           {nombre: 'Chats que no leo', dato: C.fuera(), ir: 'cuenta/chats'},
           dir ? null : {nombre: 'Lo que encontré en tus chats', ir: 'mapa'},
           dir ? null : {nombre: 'Ver el primer día', ir: 'primer-dia/0'},
+          dir || !VETA.agenda ? null : {nombre: 'Calendario', dato: VETA.agenda.calendario() || 'Sin conectar', hoja: 'ag-calendario'},
           dir && existe('conexiones') ? {nombre: 'Conexiones y ajustes', ir: 'conexiones'} : null,
           desc ? null : {nombre: 'Desconectar WhatsApp', hoja: 'c-confirma', datos: {que: 'desconectar'}}
         ], {rotulo: 'Qué leo', i: 2}) +

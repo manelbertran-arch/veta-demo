@@ -44,6 +44,7 @@
       const l = VETA.ajeno(id) ? [] : [
         c.tel ? {texto: `Llamar a ${nom}`, hace: () => VETA.aviso('En esta demo no se marca ningún teléfono.')} : null,
         c.tel ? {texto: `Escribir a ${nom} por WhatsApp`, hace: () => VETA.aviso('En esta demo WhatsApp no se abre.')} : null,
+        c.tel && VETA.agenda && VETA.agenda.puedeEnlace(id) ? {texto: 'Enviar enlace para reservar visita', ir: 'reserva/' + id} : null,
         {texto: 'Compartir su resumen', hoja: 'h12'},
         {texto: `Apuntar algo de ${nom}`, ir: 'dictar/nota'}];
       if (VETA.yo().papel === 'direccion') {

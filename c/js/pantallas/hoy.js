@@ -380,6 +380,9 @@
     requestAnimationFrame(sale);
   }
 
+  // revisión de Gintare (1-dic): lo que el Inicio nuevo de la agente (inicio-agente.js) reutiliza de este día
+  A.dia = {pendientes, filaCosa, reabiertas, cosaDe, lineaHoy, filaVeta, ocasionales, pieDia, accionesDia, alDia};
+
   // el Inicio de la agente (la cáscara, la fecha y el saludo son de js/pantallas/inicio.js)
   VETA.inicioDe.agente = yo => ({
     html: cuerpoAgente(yo.id),
@@ -432,7 +435,7 @@
       h += R7.tarjeta({i: 1, veta: true, de: d.hecho || (b ? 'Te lo dejo escrito' : 'Lo que sé'), html: v});
     }
     const e = botonDe(c).enlace;
-    return h + (e ? R7.enlace(Object.assign({i: 2}, e)) : '');
+    return h + (e ? R7.enlace(Object.assign({i: 2}, e)) : '') + (VETA.ag && VETA.ag.enlaceToca ? VETA.ag.enlaceToca(c) : '');
   }
 
   function cuerpoHecha(c) {

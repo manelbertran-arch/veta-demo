@@ -1,0 +1,57 @@
+/* Veta demo · revisión de Gintare (1-dic) · css/agenda.css · carril 0
+   Estilos de las piezas comunes de la agenda (js/nucleo/agenda-piezas.js) y de las hojas ag-* (js/hojas/agenda.js).
+   Solo variables de base.css y temas.css: nada de colores, radios ni tamaños de letra sueltos. */
+
+/* ---- la barra de la agente: Hoy · Visitas · Operaciones · micro · Clientes · Pisos · Veta.
+   El rótulo largo («Operaciones») ahora cae a la izquierda del micro; las dos mitades suman lo mismo (3,9 + 3,9) y el micro sigue al centro.
+   Sustituye al reparto de base.css (.9 1.15 1.35 | 64 | .95 1.75 .7), que era para el orden anterior ---- */
+.tabs[data-n="6"]{grid-template-columns:.8fr 1.25fr 1.85fr 64px 1.5fr 1.1fr 1.3fr}
+
+/* ---- estado de la visita: pastilla con el color del sistema (E1) ---- */
+.ag-est{flex:none;display:inline-flex;align-items:center;align-self:flex-start;height:26px;padding:0 10px;border-radius:var(--r-pill);font:700 var(--f-mini)/1 var(--body);white-space:nowrap}
+.ag-est-hecho{background:var(--hecho-b);color:var(--hecho)}
+.ag-est-esp{background:var(--esp-b);color:var(--esp)}
+.ag-est-urg{background:var(--urg-b);color:var(--urg)}
+.ag-est-neutro{background:var(--s2);color:var(--t2)}
+
+/* ---- iconos hermanos del cuerpo: WhatsApp · Maps · Aprobar ---- */
+.ag-ic{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--e1) var(--e2) var(--e1) 0}
+.ag-ib{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-pill);color:var(--t2);-webkit-tap-highlight-color:transparent;transition:background-color 120ms ease-out}
+.ag-ib:active{background:var(--tinte);transition-duration:0s}
+.ag-ib-ok{color:var(--hecho)}
+
+/* ---- tarjeta de visita ---- */
+.ag-tarj{flex:none;display:flex;align-items:stretch;border-radius:var(--r-3);background:var(--s1);box-shadow:var(--sombra);outline:1px solid var(--borde);outline-offset:-1px;overflow:hidden}
+.ag-tarj-c{flex:1;min-width:0;min-height:var(--fila);display:flex;flex-direction:column;align-items:flex-start;gap:var(--e1);padding:var(--e3) var(--e2) var(--e3) var(--e4);text-align:left;color:var(--t1);-webkit-tap-highlight-color:transparent;transition:background-color 120ms ease-out}
+.ag-tarj-c:active{background:var(--tinte);transition-duration:0s}
+.ag-t-fecha{font:700 var(--f-cuerpo)/1.2 var(--body)}
+.ag-t-piso{color:var(--t2);font:500 var(--f-apoyo)/var(--l-fila) var(--body)}
+.ag-t-cli{color:var(--t1);font:500 var(--f-apoyo)/var(--l-fila) var(--body);margin-bottom:var(--e1)}
+
+/* ---- fila por hora (dentro de una lista r7) ---- */
+.ag-fila{position:relative;flex:none;display:flex;align-items:center;min-height:var(--fila)}
+.ag-fila+.ag-fila{border-top:1px solid var(--borde)}
+.ag-fila-c{flex:1;min-width:0;display:flex;align-items:center;gap:var(--e3);padding:var(--e3) var(--e2) var(--e3) var(--e4);text-align:left;color:var(--t1);-webkit-tap-highlight-color:transparent}
+button.ag-fila-c:active{background:var(--tinte)}
+.ag-hora{flex:none;min-width:3.4ch;font:700 var(--f-cuerpo)/1.2 var(--body);font-variant-numeric:tabular-nums}
+.ag-fila-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ag-fila-t b{font:700 var(--f-cuerpo)/1.2 var(--body)}
+.ag-fila-t i{font:500 var(--f-apoyo)/var(--l-fila) var(--body);font-style:normal;color:var(--t2)}
+.ag-hecha .ag-hora,.ag-hecha .ag-fila-t b{color:var(--t2);font-weight:500}
+
+/* ---- semáforo de Operaciones: un punto de 14 en una zona de 44 ---- */
+.ag-sem{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-pill);-webkit-tap-highlight-color:transparent}
+button.ag-sem:active{background:var(--tinte)}
+.ag-sem-p{display:block;width:14px;height:14px;border-radius:50%}
+.ag-sem-rojo .ag-sem-p{background:var(--urg-s)}
+.ag-sem-ambar .ag-sem-p{background:var(--esp-s)}
+.ag-sem-verde .ag-sem-p{background:var(--hecho-s)}
+
+/* ---- filtros que parten en filas (R13): nunca deslizan ---- */
+.r7-filtros.ag-filtros{flex-wrap:wrap;overflow:visible;row-gap:var(--e1)}
+
+/* ---- horas en botones que parten en filas (hoja ag-otra-hora y, para los carriles que las pintan, A26) ---- */
+.ag-horas{display:flex;flex-wrap:wrap;gap:var(--e2)}
+.ag-hora-b{flex:none;box-sizing:border-box;height:44px;padding:0 14px;border-radius:var(--r-pill);background:var(--s1);color:var(--t1);outline:1px solid var(--borde);outline-offset:-1px;font:500 var(--f-apoyo)/1 var(--body);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ag-hora-b:active,.ag-hora-b[aria-pressed=true]{background:var(--t1);color:var(--fondo);outline-color:transparent}
+.ag-hora-b[aria-pressed=true]{font-weight:700}
