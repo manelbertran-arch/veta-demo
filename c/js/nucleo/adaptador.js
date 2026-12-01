@@ -64,12 +64,13 @@
   const CAMBIADO = 'Esto ha cambiado. Míralo otra vez antes de seguir.';
   const MOTIVOS = {
     guardar: {no_editable: 'Ahora no se puede cambiar este mensaje desde aquí.', borrador_con_datos: 'Este mensaje solo se ve y se envía desde la web.',
-      borrador_cambiado: 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.', borrador_con_marca: 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.',
+      borrador_cambiado: 'Alguien ha cambiado este mensaje. Léelo otra vez antes de guardarlo.', borrador_con_marca: 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.',
       borrador_vacio: 'Escribe algo en el mensaje.', borrador_largo: 'El mensaje es demasiado largo para WhatsApp. Acórtalo.'},
     'wa-link': {ya_resuelta: 'Esto ya no está pendiente.', recordatorio_propio: 'Nota para ti. No se envía.', no_enviable: 'Esto no se envía desde aquí.',
       borrador_cambiado: 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.', borrador_con_datos: 'Este mensaje solo se ve y se envía desde la web.',
       borrador_con_marca: 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', prohibido: 'Este envío no está permitido.',
-      comprobacion_no_superada: 'Esto no está listo para enviar.', audio_sin_revisar: 'Audio por revisar. Se revisa y se envía desde la web.'},
+      comprobacion_no_superada: 'Esto no está listo para enviar.', audio_sin_revisar: 'Audio por revisar. Se revisa y se envía desde la web.',
+      sin_telefono: 'Este contacto no tiene un teléfono al que escribir.'}, // frase por decidir: PIDE no da una para este motivo (diagnóstico del backend, 1-dic-2026)
     enviado: {ya_resuelta: 'Esto ya no está pendiente.', recordatorio_propio: 'Nota para ti. No se envía.',
       borrador_con_marca: 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', audio_sin_revisar: 'Audio por revisar. Se revisa y se envía desde la web.'},
     estado: {ya_resuelta: 'Esto ya no está pendiente.', audio_sin_revisar: 'Antes de cerrarlo, revisa el audio en la web.'},

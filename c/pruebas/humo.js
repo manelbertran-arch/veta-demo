@@ -652,7 +652,7 @@ async function parteG(app, api) {
       const p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
       await p.fill('#a-msg', 'Mi versión'); await cambia({id: ID.a, texto: 'Versión de otra persona'});
       await p.click('[data-accion=cn-guarda]'); const f = await ayer(p); await p.waitForSelector('.pant-CN2 .cn-msg');
-      chequea('409 borrador_cambiado: su frase, su texto sigue en la caja y se le enseña lo que hay guardado ahora («Ahora está guardado así»)', f === 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.' && (await p.inputValue('#a-msg')) === 'Mi versión' && (await p.innerText('.pant-CN2 .cn-msg p')) === 'Versión de otra persona' && /Ahora está guardado así/.test(await p.innerText('.pant-CN2')), f);
+      chequea('409 borrador_cambiado: su frase, su texto sigue en la caja y se le enseña lo que hay guardado ahora («Ahora está guardado así»)', f === 'Alguien ha cambiado este mensaje. Léelo otra vez antes de guardarlo.' && (await p.inputValue('#a-msg')) === 'Mi versión' && (await p.innerText('.pant-CN2 .cn-msg p')) === 'Versión de otra persona' && /Ahora está guardado así/.test(await p.innerText('.pant-CN2')), f);
       const post = await guardaPosts();
       chequea('no pisó nada: solo hubo un intento y el servidor sigue con el texto de la otra persona hasta que ella vuelva a tocar Guardar', post.length === 1);
       await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await p.waitForSelector('.pant-CN1 .cn-msg');
@@ -728,9 +728,27 @@ async function parteH(app, api) {
       chequea('borrador no íntegro: ningún botón de enviar', !(await p.$('[data-accion=cn-abre-wa]')) && (await fijo(p)) === '' && (await p.evaluate(() => window.__abre)).length === 0 && (await posts(WAL)).length === 0);
       await p.context().close();
     });
+    await intenta('hora con y sin fracción de segundo', async () => {
+      for (const frac of [true, false]) {
+        const p = await nueva(); await fetch(api.url + '/_prueba/fraccion', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({on: frac})});
+        await entra(p); await abre(p, ID.a); await hastaVale(p); const resp = p.waitForResponse(r => ENV.test(new URL(r.url()).pathname)); await p.click('[data-accion=cn-enviado]');
+        const j = await (await resp).json(); await p.waitForSelector('.cn-ok', {timeout: 1500}).catch(() => null);
+        const m = /T(\d\d:\d\d)/.exec(j.enviado_en || ''), ok = await p.innerText('.pant-CN1 .cn-ok', {timeout: 500}).catch(() => '');
+        chequea(`enviado_en ${frac ? 'CON' : 'SIN'} fracción de segundo (${j.enviado_en}): se pinta «Enviado a las HH:MM.» con la hora de Madrid tal como viene`, !!m && (/\.\d{6}/.test(j.enviado_en) === frac) && ok === `Enviado a las ${m[1]}.`, ok); await p.context().close();
+      }
+    });
+    await intenta('wa-link sin_telefono del servidor', async () => {
+      const FR = 'Este contacto no tiene un teléfono al que escribir.';
+      const p = await nueva(); await entra(p); await cambia({id: ID.a, sin_telefono: true}); await abre(p, ID.a); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null); await p.waitForTimeout(150);
+      chequea('wa-link 409 sin_telefono (del servidor falso): frase propia, ventana cerrada, SIN «¿Lo has enviado?», ningún enviado ni abrir, y no se ofrece el botón de WhatsApp',
+        (await aviso(p)) === FR && !!p.pops[0] && p.pops[0].isClosed() && !(await p.$('[data-accion=cn-enviado]')) && !(await p.$('[data-accion=cn-abre-wa]')) && (await posts(ENV)).length === 0 && (await posts(/\/abrir\/wa$/)).length === 0, String(await aviso(p)));
+      await p.goBack(); await p.waitForSelector('.cn-lista'); await abre(p, ID.a);
+      chequea('al volver a abrir esa tarjeta sigue sin ofrecerse WhatsApp y no se pide otro vale', !(await p.$('[data-accion=cn-abre-wa]')) && (await posts(WAL)).length === 1);
+      await p.context().close();
+    });
     await intenta('wa-link rechazado', async () => {
       const casos = [['audio_sin_revisar', 'Audio por revisar. Se revisa y se envía desde la web.', true], ['prohibido', 'Este envío no está permitido.', true], ['no_enviable', 'Esto no se envía desde aquí.', true],
-        ['recordatorio_propio', 'Nota para ti. No se envía.', true], ['comprobacion_no_superada', 'Esto no está listo para enviar.', true], ['borrador_con_marca', 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', true],
+        ['recordatorio_propio', 'Nota para ti. No se envía.', true], ['sin_telefono', 'Este contacto no tiene un teléfono al que escribir.', true], ['comprobacion_no_superada', 'Esto no está listo para enviar.', true], ['borrador_con_marca', 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', true],
         ['borrador_cambiado', 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.', false], [undefined, 'Esto no se puede enviar desde aquí.', false]];
       for (const [motivo, frase, cierraVia] of casos) {
         const p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', WAL, 409, ERR('conflicto', motivo));
