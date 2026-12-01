@@ -17,3 +17,6 @@ html[data-conectado] #barra, html[data-conectado] #lateral { display: none; }
 .cn-msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pant-CN1 .pant-cuerpo, .pant-CN2 .pant-cuerpo { display: flex; flex-direction: column; gap: var(--e4); }
 .cn-pregunta, .cn-ok { margin: 0; font: 600 var(--f-cuerpo)/var(--l-lee) var(--body); color: var(--t1); }
+/* el hilo de una conversación (CN3): el texto llega con sus saltos y sus marcadores; un enlace o una palabra larga no ensancha la pantalla */
+.hl-hilo .burbuja p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hl-hilo .hl-autor { font-weight: 600; color: var(--t2); }

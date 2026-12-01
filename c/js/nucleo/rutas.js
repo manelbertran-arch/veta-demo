@@ -224,8 +224,8 @@
   // {mira: true} solo calcula el destino; sin él, clientes/al-dia deja dicho el filtro en VETA.est('r8.filtroClientes') = 'todos'.
   function redirige(ruta, mira) {
     ruta = String(ruta || '');
-    // con servidor solo existen Entrar (sin sesión) y, con sesión, Inicio, Cuenta y una tarjeta de Hoy con su mensaje (tarjeta/<localizador de 26>[/mensaje]): lo demás es de la maqueta
-    if (VETA.conectado()) return !VETA.dentro() ? 'entrar' : ruta === 'cuenta' ? 'cuenta' : /^tarjeta\/[a-z2-7]{26}(\/mensaje)?$/.test(ruta) ? ruta : INICIO;
+    // con servidor solo existen Entrar (sin sesión) y, con sesión, Inicio, Cuenta, una tarjeta de Hoy con su mensaje (tarjeta/<localizador de 26>[/mensaje]) y el hilo de un chat (chat/<localizador de 26>): lo demás es de la maqueta
+    if (VETA.conectado()) return !VETA.dentro() ? 'entrar' : ruta === 'cuenta' ? 'cuenta' : /^(tarjeta\/[a-z2-7]{26}(\/mensaje)?|chat\/[a-z2-7]{26})$/.test(ruta) ? ruta : INICIO;
     const dir = VETA.yo().papel === 'direccion';
     if (ruta === 'clientes/al-dia') { if (!mira) VETA.est.pon('r8.filtroClientes', 'todos'); return 'clientes'; }
     if (ruta === 'decidir' || (ruta === 'hoy' && !dir)) return INICIO;

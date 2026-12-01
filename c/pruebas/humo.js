@@ -13,7 +13,8 @@
    L) fase 1 del hilo («Arnés»): GET chats/{chat} y GET chats/{chat}/mensajes del servidor falso (límites, cursores, `alrededor`, 404 indistinguibles, 422, 401, 500/503).
    M) fase 2 del hilo («Capa de red»): VETA.api.chat y VETA.api.mensajes — datos solo si la respuesta casa con la lista cerrada y trae Veta-API: 1 y no-store; sin base, sin peticiones; sin caché; cada error con su codigo.
       Las reglas de forma de la capa de red solo están probadas contra el servidor falso, no contra una base real con `borrado`, `transcrito` y `nombre` null (ver c/pruebas/LEEME.md).
-   HUMO_SOLO=E, I, J, K, L o M corre solo esa parte (para probar mutantes; sale 1 a propósito).
+   N) fase 3 del hilo, primera mitad («Pantalla»): #/chat/<chat> pinta la cabecera y el tramo reciente (orden, lado, texto tal cual, autor, hora, rótulos, lista vacía) y no deja asomar responsable, nombres del equipo, «N de M», huecos ni «es tuyo»; en maqueta la ruta no existe.
+   HUMO_SOLO=E, I, J, K, L, M o N corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -1526,7 +1527,114 @@ async function parteM(app, api) {
   } finally { await navegador.close(); }
 }
 
-// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..M) sin lanzar.
+// Fase 3 del hilo, primera mitad («Pantalla», conexion/hilo/PLAN.md §2.3 y §3): #/chat/<chat> lee la cabecera y el tramo reciente y los pinta (c/js/pantallas/hilo.js). Sin cursores, sin `alrededor`, sin entrada desde Hoy.
+// El oráculo de lo que debe verse es la propia respuesta del servidor falso, leída con el token de la página; la hora la reescribe esta parte por su cuenta (no usa la de la app).
+async function parteN(app, api) {
+  const navegador = await chromium.launch(), errores = [], C = api.chats, MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.';
+  // `deforma(cuerpo, ruta)`: cambia el JSON de 200 que llega a la página (la parte de `ruta` es 'cabecera' o 'mensajes'); `forzar`: 500|503 en las dos rutas; `lento`: ms de retraso
+  const nueva = async (o = {}) => {
+    await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
+    const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+    p.vistas = []; p.pedidas = []; const pend = []; p.espera = () => Promise.all(pend);
+    if (o.servidor !== false) await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
+    p.on('pageerror', e => errores.push('pageerror: ' + e.message));
+    p.on('request', r => { if (/\/api\/v1\/chats\//.test(new URL(r.url()).pathname)) p.pedidas.push(new URL(r.url())); });
+    p.on('response', r => { const u = new URL(r.url()); if (/\/api\/v1\/chats\//.test(u.pathname)) pend.push(r.json().then(cuerpo => p.vistas.push({ruta: /\/mensajes$/.test(u.pathname) ? 'mensajes' : 'cabecera', estado: r.status(), cuerpo}), () => {})); });
+    await p.route(u => /\/api\/v1\/chats\//.test(u.pathname), async ro => {
+      const u = new URL(ro.request().url()); if (o.forzar) u.searchParams.set('forzar', o.forzar); if (o.lento) u.searchParams.set('lento', String(o.lento));
+      if (!o.deforma) return ro.continue({url: u.toString()});
+      const res = await ro.fetch({url: u.toString()}), cab = {...res.headers()}; delete cab['content-length'];
+      const cuerpo = res.status() === 200 ? o.deforma(await res.json(), /\/mensajes$/.test(u.pathname) ? 'mensajes' : 'cabecera') : null;
+      await ro.fulfill({status: res.status(), headers: cab, body: cuerpo ? JSON.stringify(cuerpo) : await res.text()});
+    });
+    await p.goto(`${app.url}/c/index.html`);
+    if (o.servidor !== false) { await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.r7-yo'); }
+    return p;
+  };
+  const abre = async (p, chat) => { await p.evaluate(c => { location.hash = '#/chat/' + c; }, chat); await p.waitForSelector('.hl-hilo, .cn-estado:not([aria-busy=true])'); await p.espera(); };
+  const filas = p => p.$$eval('.hl-hilo > .burbuja', l => l.map(b => { const t = q => { const n = b.querySelector(q); return n ? n.textContent : null; };
+    return {lado: b.classList.contains('b-tu') ? 'agente' : b.classList.contains('b-otro') ? 'contacto' : '?', autor: t('.hl-autor'), texto: t('p'), rotulo: t('.hl-rotulo'), hora: t('.hl-hora')}; }));
+  const oraculo = async (p, chat) => { const tok = await p.evaluate(() => sessionStorage.getItem('veta_api_v1')); return (await (await fetchP(`${api.url}/api/v1/chats/${chat}/mensajes`, {headers: {Authorization: 'Bearer ' + tok}})).json()); };
+  const hora = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(iso); return +m[3] + ' ' + MES3[+m[2] - 1] + ', ' + m[4]; };
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const pantalla = p => p.innerText('.pant');
+  try {
+    const p = await nueva(); await abre(p, C.a);
+    const orc = await oraculo(p, C.a), ms = orc.mensajes, dom = await filas(p), vistas = p.vistas, cab = vistas.find(v => v.ruta === 'cabecera');
+    chequea('hilo (pantalla) · testigo: el instrumento ve el hilo (11 burbujas, la cabecera y el tramo llegaron con 200) y el servidor sirve las dos caras (contacto y agente) y mensajes distintos entre sí',
+      ms.length === 11 && dom.length === 11 && !!cab && cab.estado === 200 && vistas.some(v => v.ruta === 'mensajes' && v.estado === 200) && ms.some(x => x.de === 'agente') && ms.some(x => x.de === 'contacto') && ms[0].texto !== ms[ms.length - 1].texto, JSON.stringify({dom: dom.length, ms: ms.length}));
+    // el orden en que llegan y la burbuja según `de`
+    chequea('hilo (pantalla) · los mensajes salen en el orden en que llegan y cada burbuja del lado que dice `de` (agente a la derecha .b-tu, contacto a la izquierda .b-otro)',
+      igual(dom.map(f => [f.lado, f.texto, f.hora]), ms.map(x => [x.de, x.texto, hora(x.fecha)])) && dom[0].texto === ms[0].texto && dom[10].texto === ms[10].texto, JSON.stringify(dom.map(f => f.hora)));
+    // `texto` tal cual
+    chequea('hilo (pantalla) · `texto` se pinta TAL CUAL, con sus « » y sin envolverlo otra vez (testigo: llega con « » pegadas); un marcador como [teléfono] sale literal',
+      ms.filter(x => x.texto !== null).every(x => /^«.*»$/.test(x.texto)) && dom.filter(f => f.texto !== null).every((f, i, l) => f.texto === ms.filter(x => x.texto !== null)[i].texto && !/^««|»»$/.test(f.texto)) &&
+      dom[0].texto === '«Buenos días, vi el anuncio del piso de la calle Ejemplo.»' && dom[3].texto === '«Te escribo desde el [teléfono] de la oficina y quedamos.»', JSON.stringify(dom.map(f => f.texto)));
+    // `texto: null` solo en omitidos y borrados, con su rótulo; el transcrito con el suyo y su texto
+    const rot = dom.map(f => f.rotulo), nulos = ms.map((x, i) => x.texto === null ? i : -1).filter(i => i >= 0);
+    chequea('hilo (pantalla) · `texto: null` (omitidos y borrado): burbuja sin texto y con su rótulo; el transcrito lleva su texto y su rótulo; el texto normal, ninguno',
+      igual(nulos, [4, 5, 6, 7]) && nulos.every(i => dom[i].texto === null && !!dom[i].rotulo) && igual(rot, [null, null, 'Audio · Transcrito', null, 'Imagen · Omitido', 'Borrado', 'Audio · Omitido', 'Documento · Omitido', null, null, null]) &&
+      dom[2].texto === ms[2].texto && ms[2].transcrito === true && ms.filter(x => x.transcrito).length === 1, JSON.stringify(rot));
+    // `autor` solo si no es null
+    const conAutor = ms.map(x => x.autor), pb = await nueva(); await abre(pb, C.b); const domB = await filas(pb), orcB = await oraculo(pb, C.b);
+    chequea('hilo (pantalla) · `autor` solo si no es null: el contacto con nombre lo lleva en sus burbujas y las de la agente, ninguno; testigo: el chat de un contacto sin nombre (autor null en todos) no pinta ninguno ni la palabra «null»',
+      igual(dom.map(f => f.autor), conAutor) && dom.filter(f => f.autor !== null).length === 6 && dom.filter(f => f.lado === 'agente').every(f => f.autor === null) && orcB.mensajes.every(x => x.autor === null) && domB.length === 4 && domB.every(f => f.autor === null) && !/null/.test(await pantalla(pb)), JSON.stringify({a: dom.map(f => f.autor), b: domB.map(f => f.autor)}));
+    // la hora sin segundos: se fuerza un servidor que dé segundos de verdad (el real da :00)
+    const ps = await nueva({deforma: (d, r) => { if (r === 'mensajes') d.mensajes.forEach(x => { x.fecha = x.fecha.replace(/:00\+0/, ':37+0'); }); return d; }}); await abre(ps, C.a);
+    const domS = await filas(ps), vs = ps.vistas.find(v => v.ruta === 'mensajes');
+    chequea('hilo (pantalla) · la hora sale sin segundos («20 nov, 10:05»); testigo: con un servidor que manda segundos (:37) la condición es real y la pantalla sigue sin ellos',
+      !!vs && vs.cuerpo.mensajes.every(x => /:37\+0[12]:00$/.test(x.fecha)) && domS.length === 11 && domS.every((f, i) => f.hora === hora(ms[i].fecha)) && !/\d\d:\d\d:\d\d/.test(await pantalla(ps)) && !/\d\d:\d\d:\d\d/.test(await pantalla(p)) && dom[0].hora === '20 nov, 10:05', JSON.stringify(domS.map(f => f.hora)));
+    // la cabecera con el nombre que llega
+    chequea('hilo (pantalla) · la cabecera es el nombre que llega («Clara Ventura»); testigo: con nombre null (servicio sin nombre servible) la cabecera queda vacía, sin «null» ni nombre inventado',
+      cab.cuerpo.nombre === 'Clara Ventura' && (await p.innerText('.cab-t')) === 'Clara Ventura' && (await pb.innerText('.cab-t')) === '' && !/null|undefined/.test(await pb.evaluate(() => document.querySelector('.cab').textContent)));
+    // lista vacía (200): se dice que no hay mensajes y no se inventa nada
+    const pv = await nueva(); await abre(pv, C.vacio); const tv = await pantalla(pv);
+    chequea('hilo (pantalla) · lista vacía (200): «Aún no hay mensajes leídos de este contacto.» y ninguna burbuja; testigo: con mensajes (chat a) la frase no sale',
+      (await oraculo(pv, C.vacio)).mensajes.length === 0 && tv.trim() === 'Aún no hay mensajes leídos de este contacto.' && (await pv.$$('.burbuja')).length === 0 && !/Aún no hay mensajes/.test(await pantalla(p)) && (await p.$$('.burbuja')).length === 11, JSON.stringify(tv));
+    // dos llamadas, sin selectores (el tramo reciente)
+    chequea('hilo (pantalla) · al abrir hace exactamente dos lecturas, la cabecera y el tramo reciente, este sin cursor, `alrededor` ni `limite`; testigo: las dos se hicieron',
+      p.pedidas.length === 2 && p.pedidas.some(u => u.pathname === `/api/v1/chats/${C.a}` && u.search === '') && p.pedidas.some(u => u.pathname === `/api/v1/chats/${C.a}/mensajes` && u.search === ''), JSON.stringify(p.pedidas.map(u => u.pathname + u.search)));
+
+    // ---- lo que no puede asomar (PLAN §3) ----
+    const tp = await pantalla(p), html = await p.evaluate(() => document.querySelector('.pant').outerHTML), todo = await p.evaluate(() => document.body.outerHTML);
+    chequea('hilo (pantalla) · sin responsable: `lleva` llega null y no sale ninguna línea de responsable ni «sin asignar» ni nada de «lleva»; testigo: lo que sí llega (nombre del contacto) está en la página',
+      cab.cuerpo.lleva === null && !/sin asignar|asignad|responsable|\blleva\b|lo lleva|la lleva/i.test(tp + html) && /Clara Ventura/.test(tp), tp.slice(0, 80));
+    chequea('hilo (pantalla) · ningún nombre del equipo ni de la cuenta: las burbujas de la agente no llevan autor y no sale «Laura», «Martí» ni el correo con el que se entró; testigo: el nombre del contacto sí sale en sus burbujas',
+      dom.filter(f => f.lado === 'agente').length === 5 && dom.filter(f => f.lado === 'agente').every(f => f.autor === null) && dom.filter(f => f.lado === 'contacto' && f.autor === 'Clara Ventura').length === 6 && !/Laura|Martí|agente@prueba\.local/.test(tp + html));
+    const pg = await nueva(); await abre(pg, C.grande); const tg = await pantalla(pg), ng = (await filas(pg)).length, vg = pg.vistas.find(v => v.ruta === 'mensajes');
+    chequea('hilo (pantalla) · ningún «N de M» ni total ni hueco: con 50 mensajes de 130 (hay anteriores, llegó `anterior`) solo hay las 50 burbujas, ningún otro elemento en la lista y ni «de 130», ni «anteriores», ni «faltan», ni «…»; testigo: el tramo trae cursor y su texto lleva números',
+      !!vg && vg.cuerpo.mensajes.length === 50 && typeof vg.cuerpo.anterior === 'string' && ng === 50 && (await pg.$$eval('.hl-hilo > *', l => l.every(x => x.classList.contains('burbuja')))) &&
+      (() => { const sin = tg.replace(/Mensaje \d+ de la conversación larga\./g, ''); return !/\b\d+\s*(de|\/)\s*\d+\b/.test(sin) && !/130|anteriores|faltan|más mensajes|ver más|…/.test(sin); })() && /Mensaje 130 de la conversación larga\./.test(tg), tg.slice(0, 60));
+    chequea('hilo (pantalla) · ninguna marca de «se redactó» y ningún «es tuyo»: nada de «redactado», «tuyo», «tu cartera» ni el «Tú ·» de la maqueta; testigo: el marcador [teléfono] llega y sale tal cual',
+      /\[teléfono\]/.test(tp) && !/redact|tuyo|tuya|tu cartera|\bTú\b|\bmío\b/i.test(tp + html) && !/redact/i.test(await pb.evaluate(() => document.querySelector('.pant').outerHTML)));
+    chequea('hilo (pantalla) · ningún identificador a la vista: ni el id de un mensaje ni el localizador del chat dentro de la pantalla; testigo: los ids existen y son de 26',
+      ms.every(x => /^[a-z2-7]{26}$/.test(x.id)) && ms.every(x => !todo.includes(x.id)) && !html.includes(C.a));
+
+    // ---- mientras carga y si falla: las frases de Hoy ----
+    const pl = await nueva({lento: 1500}); await pl.evaluate(c => { location.hash = '#/chat/' + c; }, C.a); await pl.waitForSelector('.cn-estado[aria-busy=true]');
+    const cargando = await pantalla(pl), burbujasMientras = (await pl.$$('.burbuja')).length; await pl.waitForSelector('.hl-hilo');
+    chequea('hilo (pantalla) · mientras carga dice «Cargando…» y no pinta ningún mensaje; testigo: al llegar los datos, el hilo se pinta (11 burbujas) y «Cargando…» se va',
+      cargando.trim() === 'Cargando…' && burbujasMientras === 0 && (await pl.$$('.burbuja')).length === 11 && !/Cargando/.test(await pantalla(pl)));
+    const pf = await nueva({forzar: '503'}); await pf.evaluate(c => { location.hash = '#/chat/' + c; }, C.a); await pf.waitForSelector('.cn-estado[role=alert]');
+    const tf = await pantalla(pf);
+    chequea('hilo (pantalla) · si falla (503): la frase neutra de Hoy y «Probar otra vez», ni un mensaje pintado ni cabecera con nombre; testigo: sin fallo el hilo sí sale (arriba)',
+      tf.includes(FALLO) && /Probar otra vez/.test(tf) && (await pf.$$('.burbuja')).length === 0 && !/Clara Ventura/.test(await pf.evaluate(() => document.body.innerText)), JSON.stringify(tf));
+
+    // ---- en maqueta la ruta no existe ----
+    const m = await nueva({servidor: false}); await CAMINO(m); await m.evaluate(c => { location.hash = '#/chat/' + c; }, C.a); await m.waitForTimeout(400);
+    const rm = await m.evaluate(c => ({res: VETA.resuelve('chat/' + c), pant: !!(VETA.pantallas && VETA.pantallas.CN3), hash: location.hash, activa: VETA.api.activa()}), C.a);
+    const rc = await p.evaluate(c => { const r = VETA.resuelve('chat/' + c); return {cod: r && r.def.cod, pant: !!VETA.pantallas.CN3, redir: VETA.redirige('chat/' + c)}; }, C.a);
+    chequea('hilo (pantalla) · en maqueta (sin base) la ruta `chat/<chat>` no existe: no resuelve, no hay pantalla, no se pinta hilo y no se pide nada a /api/; testigo: con servidor la misma ruta resuelve a CN3 y se deja pasar',
+      rm.activa === false && rm.res === null && rm.pant === false && (await m.$$('.hl-hilo')).length === 0 && m.pedidas.length === 0 && rc.cod === 'CN3' && rc.pant === true && rc.redir === 'chat/' + C.a, JSON.stringify({rm, rc}));
+    const malas = await p.evaluate(c => ['chat/' + c + 'x', 'chat/' + c.slice(1), 'chat/' + c.slice(1) + '1', 'chat/' + c + '/mensajes', 'chat/', 'chat'].map(r => VETA.redirige(r)), C.a);
+    chequea('hilo (pantalla) · con servidor solo pasa un localizador de 26 a-z2-7: uno de 27, de 25, con un 1, con cola o sin él van a Inicio; testigo: el bueno pasa',
+      malas.every(r => r === 'inicio') && rc.redir === 'chat/' + C.a, JSON.stringify(malas));
+    chequea('sin errores de página en toda la parte N', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
+// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..N) sin lanzar.
 // Cualquier otra salida (límite global, HUMO_SOLO, excepción, autoprueba) imprime otra cosa.
 let completo = false;
 const informe = () => {
@@ -1557,6 +1665,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'L') { await parteL(sApi); throw new Error('HUMO_SOLO=L: solo el hilo, fase 1 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'M') { await parteM(sApp, sApi); throw new Error('HUMO_SOLO=M: solo el hilo, fase 2 (para mutantes; no vale como humo)'); }
+    if (process.env.HUMO_SOLO === 'N') { await parteN(sApp, sApi); throw new Error('HUMO_SOLO=N: solo el hilo, fase 3a (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'K') { await parteK(sApp, sApi); throw new Error('HUMO_SOLO=K: solo Cuenta C1/C2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
@@ -1576,6 +1685,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     await parteK(sApp, sApi);
     await parteL(sApi);
     await parteM(sApp, sApi);
+    await parteN(sApp, sApi);
     completo = true;
     }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
