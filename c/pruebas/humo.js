@@ -885,6 +885,15 @@ async function parteI(app, api) {
       const r = await posts(RES);
       chequea('«Quedamos para una visita»: POST resultado {resultado: "visit"} con Bearer; solo tras el 200: «Anotado · visita con Clara Ventura»; ya no se ofrece anotar otra vez', r.length === 1 && r[0].cuerpo === '{"resultado":"visit"}' && r[0].bearer && /Anotado · visita con Clara Ventura/.test(await p.innerText('.pant-CN1')) && !(await p.$('[data-accion=cn-resultado]')) && /^Enviado a las/.test(await p.innerText('.pant-CN1 .cn-ok')));
       const un = await p.evaluate(() => ({s: VETA.adaptador.resultados('seller').map(x => x.valor), r: VETA.adaptador.resultados('referral').map(x => x.valor), v: VETA.adaptador.resultados('').map(x => x.valor), n: VETA.adaptador.lineaResultado('reply', '')}));
+      { // nombre hostil: la hoja «¿Qué pasó con {nombre}?» lo pinta como texto, nunca como HTML
+        const HOSTIL = '<img src=x onerror="window.__xss=1">';
+        const q = await nueva(); await q.route(u => u.pathname === '/api/v1/hoy/' + ID.a, async ro => {
+          if (ro.request().method() !== 'GET') return ro.fallback();
+          const r = await ro.fetch(), j = await r.json(); j.nombre = HOSTIL; await ro.fulfill({response: r, json: j}); });
+        await entra(q); await enviada(q, ID.a); await hojaRes(q);
+        const t = await q.innerText('#hoja .hoja-t'), im = await q.$$('#hoja img'), x = await q.evaluate(() => window.__xss);
+        chequea('nombre hostil (<img onerror>) en la hoja «¿Qué pasó con …?»: se ve como texto literal, sin elemento img ni script ejecutado', t === `¿Qué pasó con ${HOSTIL}?` && im.length === 0 && x === undefined, t); await q.context().close();
+      }
       chequea('«Firmó la exclusiva» solo se ofrece a un vendedor (tipo seller); sin nombre del servidor la línea es solo «Anotado.»', JSON.stringify(un.s) === '["reply","visit","exclusive",null]' && JSON.stringify(un.r) === '["reply","visit",null]' && JSON.stringify(un.v) === '["reply","visit",null]' && un.n === 'Anotado.', JSON.stringify(un));
       await p.context().close();
       for (const [texto, valor, linea] of [['Respondió', 'reply', 'Anotado · Clara Ventura respondió'], ['Firmó la exclusiva', 'exclusive', 'Anotado · Clara Ventura firmó la exclusiva']]) {
