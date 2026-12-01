@@ -805,7 +805,7 @@ async function parteI(app, api) {
   const abre = async (p, id) => { await p.click(`[data-ir="tarjeta/${id}"]`); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, id); await p.waitForSelector(LISTO); };
   const posts = async re => (await reg()).filter(x => x.metodo === 'POST' && re.test(x.ruta));
   const gets = async re => (await reg()).filter(x => x.metodo === 'GET' && re.test(x.ruta));
-  const aviso = p => p.innerText('.pant-CN1 .cn-error');
+  const aviso = p => p.innerText('.pant-CN1 .cn-error', {timeout: 500}).catch(() => null);
   const cuerpoTxt = p => p.innerText('body');
   const MAS = '[data-hoja="cn-mas"]';
   const ops = p => p.$$eval('#hoja .op .op-t', l => l.map(x => x.textContent));
@@ -843,32 +843,32 @@ async function parteI(app, api) {
       chequea('dos toques seguidos: un solo POST estado', (await posts(EST)).length === 1); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await p.click('[data-accion=cn-abre-wa]'); await p.waitForSelector('[data-accion=cn-enviado]');
       chequea('con la ventana de WhatsApp abierta («¿Lo has enviado?») no se ofrece cerrarla por otro lado', (await p.$$(MAS)).length === 0); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.b); await abreMas(p); await elige(p, 'Ya lo llevé por teléfono'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.b); await abreMas(p); await elige(p, 'Ya lo llevé por teléfono'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('estado 409 audio_sin_revisar (de verdad, del servidor falso): «Antes de cerrarlo, revisa el audio en la web.», no se cierra y se puede intentar otra salida', (await aviso(p)) === 'Antes de cerrarlo, revisa el audio en la web.' && !(await p.$('.pant-CN1 .cn-ok')) && (await p.$$(MAS)).length === 1); await p.context().close();
     });
     await intenta('cerrar rechazado', async () => {
       const MALOS = [[409, ERR('conflicto', 'ya_resuelta'), 'ya_resuelta'], [409, ERR('conflicto', 'otro_motivo'), 'motivo desconocido'], [500, ERR('fallo'), '500'], [422, {error: {codigo: 'datos_mal', mensaje: 'x', campos: [{campo: 'estado', mensaje: 'x'}]}}, '422']];
       let p = await nueva(); await entra(p); await abre(p, ID.a); await p.evaluate(id => { VETA.cn.BORR[id] = {texto: 'lo que estaba tecleando'}; }, ID.a);
-      await ruta(p, 'POST', EST, 500, ERR('fallo')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error');
+      await ruta(p, 'POST', EST, 500, ERR('fallo')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('estado 500: frase de fallo, NO se cierra (no hay línea de cierre), no se pierde lo tecleado y se puede volver a intentar', (await aviso(p)) === FALLO && !(await p.$('.pant-CN1 .cn-ok')) && (await p.evaluate(id => (VETA.cn.BORR[id] || {}).texto, ID.a)) === 'lo que estaba tecleando' && (await p.$$(MAS)).length === 1);
       await p.unrouteAll({behavior: 'ignoreErrors'}); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-ok');
       chequea('reintentarlo tras el fallo lo cierra (200: al servidor solo llega esa petición)', (await posts(EST)).length === 1 && (await p.innerText('.pant-CN1 .cn-ok')) === 'Quitada · no hacía falta'); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await sinRed(p, 'POST', EST); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await sinRed(p, 'POST', EST); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('estado sin red: «Sin conexión. Prueba otra vez cuando tengas red.» y no se cierra', (await aviso(p)) === SINRED && !(await p.$('.pant-CN1 .cn-ok'))); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 422, MALOS[3][1]); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 422, MALOS[3][1]); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('estado 422: «Hay datos que no son válidos.», sin nombre de campo, y no se cierra', (await aviso(p)) === 'Hay datos que no son válidos.' && !(await p.$('.pant-CN1 .cn-ok'))); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'POST', EST, 409, ERR('conflicto', 'ya_resuelta')); await abreMas(p); await elige(p, 'No hace falta');
       await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
       chequea('estado 409 ya_resuelta: se relee, «Esto ya no está pendiente aquí.» y vuelve a Hoy sin la tarjeta', /Esto ya no está pendiente aquí\./.test(await cuerpoTxt(p)) && (await p.$$('.cn-tj')).length === 2); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 409, ERR('conflicto', 'otro_motivo')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 409, ERR('conflicto', 'otro_motivo')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('estado 409 con motivo desconocido: «Esto ha cambiado. Míralo otra vez antes de seguir.» y no se cierra', (await aviso(p)) === 'Esto ha cambiado. Míralo otra vez antes de seguir.' && !(await p.$('.pant-CN1 .cn-ok'))); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'POST', EST, 404, ERR('no_existe')); await abreMas(p); await elige(p, 'No hace falta');
       await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
       chequea('estado 404: «Esto no está en tu lista.» y vuelve a Hoy sin la tarjeta', /Esto no está en tu lista\./.test(await cuerpoTxt(p)) && (await p.$$('.cn-tj')).length === 2); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 401, ERR('sin_sesion')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('#cn-err:not([hidden])');
-      chequea('estado 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 401, ERR('sin_sesion')); await abreMas(p); await elige(p, 'No hace falta'); await p.waitForSelector('#cn-err:not([hidden])', {timeout: 1500}).catch(() => null);
+      chequea('estado 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err', {timeout: 500}).catch(() => null)) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
       for (const [cuerpo, nombre] of [[{}, '{}'], [{id: ID.a, estado: 'mal', actualizado: 'x'}, 'otro estado del pedido'], [{id: ID.b, estado: 'hecha'}, 'otra tarjeta']]) {
-        p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 200, cuerpo); await abreMas(p); await elige(p, 'Ya lo llevé por teléfono'); await p.waitForSelector('.pant-CN1 .cn-error');
+        p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', EST, 200, cuerpo); await abreMas(p); await elige(p, 'Ya lo llevé por teléfono'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
         chequea(`estado 200 que no confirma lo pedido (${nombre}): no se da por cerrado`, (await aviso(p)) === FALLO && !(await p.$('.pant-CN1 .cn-ok'))); await p.context().close();
       }
     });
@@ -894,18 +894,18 @@ async function parteI(app, api) {
       const MALOS = [[409, ERR('conflicto', 'resultado_ya_registrado'), 'Ya hay otro resultado anotado.', true], [409, ERR('conflicto', 'no_enviada'), 'Esto todavía no consta como enviado.', true], [409, ERR('conflicto', 'ya_resuelta'), 'Esto ya no está pendiente.', true],
         [500, ERR('fallo'), FALLO, false], [404, ERR('no_existe'), 'Esto no está en tu lista.', false], [422, {error: {codigo: 'datos_mal', mensaje: 'x', campos: [{campo: 'resultado', mensaje: 'x'}]}}, 'Hay datos que no son válidos.', false]];
       for (const [st, cuerpo, frase, cierra] of MALOS) {
-        p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, st, cuerpo); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error');
+        p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, st, cuerpo); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
         chequea(`resultado ${st} ${(cuerpo.error.motivo || cuerpo.error.codigo)}: «${frase.slice(0, 36)}», NO consta como anotado y lo enviado sigue a la vista` + (cierra ? ', sin ofrecer anotar otra vez' : ', y se puede reintentar'),
           (await aviso(p)) === frase && !/Anotado/.test(await p.innerText('.pant-CN1')) && /^Enviado a las/.test(await p.innerText('.pant-CN1 .cn-ok')) && (!!(await p.$('[data-accion=cn-resultado]')) === !cierra), await aviso(p)); await p.context().close();
       }
-      p = await nueva(); await entra(p); await enviada(p, ID.a); await sinRed(p, 'POST', RES); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await enviada(p, ID.a); await sinRed(p, 'POST', RES); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('resultado sin red: «Sin conexión. Prueba otra vez cuando tengas red.», no consta y reintentable', (await aviso(p)) === SINRED && !/Anotado/.test(await p.innerText('.pant-CN1')) && !!(await p.$('[data-accion=cn-resultado]')));
       await p.unrouteAll({behavior: 'ignoreErrors'}); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-ok:has-text("Anotado")');
       chequea('reintentarlo anota (200) y desaparece el aviso de error', !(await p.$('.pant-CN1 .cn-error'))); await p.context().close();
-      p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, 401, ERR('sin_sesion')); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('#cn-err:not([hidden])');
-      chequea('resultado 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
+      p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, 401, ERR('sin_sesion')); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('#cn-err:not([hidden])', {timeout: 1500}).catch(() => null);
+      chequea('resultado 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err', {timeout: 500}).catch(() => null)) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
       for (const [cuerpo, nombre] of [[{}, '{}'], [{id: ID.a, estado: 'enviada', resultado: 'none'}, 'otro resultado del pedido'], [{id: ID.a, estado: 'hecha', resultado: 'reply'}, 'estado que no es enviada']]) {
-        p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, 200, cuerpo); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error');
+        p = await nueva(); await entra(p); await enviada(p, ID.a); await ruta(p, 'POST', RES, 200, cuerpo); await hojaRes(p); await elige(p, 'Respondió'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
         chequea(`resultado 200 que no confirma lo pedido (${nombre}): no consta como anotado`, (await aviso(p)) === FALLO && !/Anotado/.test(await p.innerText('.pant-CN1'))); await p.context().close();
       }
     });
@@ -927,25 +927,25 @@ async function parteI(app, api) {
       await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Y un tercer texto'); await p.click('[data-r7-elige]:has-text("Solo con Clara Ventura")'); await p.waitForSelector('.pant-CN1 .cn-ok:has-text("Anotado")');
       chequea('«Solo con Clara Ventura»: POST aprender {alcance: "solo_este_cliente"}', JSON.stringify((await posts(APR)).map(x => x.cuerpo)) === '["{\\"alcance\\":\\"solo_este_cliente\\"}"]'); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Cuarto texto'); await ruta(p, 'POST', APR, 200, {id: ID.a, alcance: 'siempre', registrado: false}); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Cuarto texto'); await ruta(p, 'POST', APR, 200, {id: ID.a, alcance: 'siempre', registrado: false}); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('aprender 200 con registrado:false (el servidor no lo anotó): NO se dice «Anotado.», frase de fallo y la pregunta sigue para reintentar', !/Anotado/.test(await p.innerText('.pant-CN1')) && (await aviso(p)) === FALLO && (await textos(p, FILAS)).length === 3); await p.context().close();
       for (const [cuerpo, nombre] of [[{id: ID.a, alcance: 'vez', registrado: true}, 'otro alcance'], [{id: ID.b, alcance: 'siempre', registrado: true}, 'otra tarjeta'], [{}, '{}']]) {
-        p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Quinto texto'); await ruta(p, 'POST', APR, 200, cuerpo); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error');
+        p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Quinto texto'); await ruta(p, 'POST', APR, 200, cuerpo); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
         chequea(`aprender 200 que no confirma lo pedido (${nombre}): no se dice «Anotado.»`, !/Anotado/.test(await p.innerText('.pant-CN1')) && (await aviso(p)) === FALLO); await p.context().close();
       }
-      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Sexto texto'); await ruta(p, 'POST', APR, 500, ERR('fallo')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Sexto texto'); await ruta(p, 'POST', APR, 500, ERR('fallo')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('aprender 500: frase de fallo, no consta, el mensaje guardado sigue como estaba y la pregunta sigue para reintentar', (await aviso(p)) === FALLO && !/Anotado/.test(await p.innerText('.pant-CN1')) && (await textos(p, FILAS)).length === 3 && /Sexto texto/.test(await p.innerText('.pant-CN1')));
       await p.unrouteAll({behavior: 'ignoreErrors'}); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-ok:has-text("Anotado")');
       chequea('reintentarlo tras el fallo lo anota (200: al servidor solo llega esa petición)', (await posts(APR)).length === 1); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Séptimo texto'); await sinRed(p, 'POST', APR); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Séptimo texto'); await sinRed(p, 'POST', APR); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('aprender sin red: «Sin conexión. Prueba otra vez cuando tengas red.» y no consta', (await aviso(p)) === SINRED && !/Anotado/.test(await p.innerText('.pant-CN1'))); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Octavo texto'); await ruta(p, 'POST', APR, 409, ERR('conflicto')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error');
+      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Octavo texto'); await ruta(p, 'POST', APR, 409, ERR('conflicto')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('.pant-CN1 .cn-error', {timeout: 1500}).catch(() => null);
       chequea('aprender 409 (el contrato dice que no sale nunca): frase de fallo y la tarjeta NO se quita', (await aviso(p)) === FALLO && /#\/tarjeta\//.test(await p.evaluate(() => location.hash)) && !/Anotado/.test(await p.innerText('.pant-CN1'))); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Noveno texto'); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'POST', APR, 404, ERR('no_existe')); await p.click('[data-r7-elige]:has-text("Sí, siempre")');
       await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
       chequea('aprender 404: «Esto no está en tu lista.» y la tarjeta sale de Hoy', /Esto no está en tu lista\./.test(await cuerpoTxt(p)) && (await p.$$('.cn-tj')).length === 2); await p.context().close();
-      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Décimo texto'); await ruta(p, 'POST', APR, 401, ERR('sin_sesion')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('#cn-err:not([hidden])');
-      chequea('aprender 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Décimo texto'); await ruta(p, 'POST', APR, 401, ERR('sin_sesion')); await p.click('[data-r7-elige]:has-text("Sí, siempre")'); await p.waitForSelector('#cn-err:not([hidden])', {timeout: 1500}).catch(() => null);
+      chequea('aprender 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err', {timeout: 500}).catch(() => null)) === 'Tu sesión ha caducado. Entra de nuevo.'); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Undécimo texto'); await p.click('[data-accion=cn-abre-wa]'); await p.waitForSelector('[data-accion=cn-enviado]'); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-ok');
       chequea('una tarjeta ya enviada no ofrece «¿Lo escribo siempre así?» (solo pendientes)', !/¿Lo escribo siempre así\?/.test(await p.innerText('.pant-CN1')) && (await posts(APR)).length === 0); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await edita(p, 'Duodécimo texto'); await p.evaluate(id => { VETA.cn.DET[id].fase = 'nuevo'; }, ID.a); await p.evaluate(() => VETA.repinta()); await p.waitForSelector('.pant-CN1 .cn-msg');
@@ -979,8 +979,8 @@ async function parteI(app, api) {
       const p = await nueva(); await sinRed(p, 'GET', VH); await entra(p); await p.waitForTimeout(400);
       chequea('veta-hoy sin red: lo que llegó de leido se pinta solo y no se afirma nada de lo otro', (await bloque(p)) === 'Veta ha hecho hoy He leído 7 chats hoy'); await p.context().close();
       const q = await nueva(); await ruta(q, 'GET', VH, 401, ERR('sin_sesion')); await q.goto(`${app.url}/c/index.html`); await q.waitForSelector('#c-correo'); await q.fill('#c-correo', 'agente@prueba.local'); await q.fill('#c-clave-e', 'prueba-1234'); await q.click('[data-accion=entrar]');
-      await q.waitForSelector('#cn-err:not([hidden])');
-      chequea('veta-hoy 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await q.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.'); await q.context().close();
+      await q.waitForSelector('#cn-err:not([hidden])', {timeout: 1500}).catch(() => null);
+      chequea('veta-hoy 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await q.innerText('#cn-err', {timeout: 500}).catch(() => null)) === 'Tu sesión ha caducado. Entra de nuevo.'); await q.context().close();
       const r = await nueva(); await ruta(r, 'GET', VH, 200, {cerradas: 4, vigiladas: 1}); await entra(r); await r.waitForTimeout(300);
       await r.evaluate(() => { VETA.hoyRefresca = 80; }); await r.waitForTimeout(200); await ruta(r, 'GET', VH, 500, ERR('fallo')); await r.click('.r7-yo'); await r.waitForFunction(() => location.hash === '#/cuenta'); await r.goBack(); await r.waitForSelector('.cn-lista'); await r.waitForTimeout(500);
       chequea('si la relectura falla no se queda la cifra vieja a la vista (no se enseña un dato que ya no se sabe actual)', (await bloque(r)) === 'Veta ha hecho hoy He leído 7 chats hoy', String(await bloque(r))); await r.context().close();
