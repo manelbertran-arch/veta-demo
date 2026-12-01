@@ -1528,6 +1528,8 @@ async function parteM(app, api) {
 }
 
 // Fase 3 del hilo, primera mitad («Pantalla», conexion/hilo/PLAN.md §2.3 y §3): #/chat/<chat> lee la cabecera y el tramo reciente y los pinta (c/js/pantallas/hilo.js). Sin cursores, sin `alrededor`, sin entrada desde Hoy.
+// OJO, qué NO está medido en real (14 de 14 contra el servidor real el 1-dic-2026, chat con 50 mensajes): solo se vio `omitido` (2 de 50). `borrado`, `transcrito`, `nombre` null, `autor` null en un contacto y la lista vacía solo están probados aquí, contra el servidor falso
+// (ver c/pruebas/LEEME.md); la fila 2 del REGISTRO sigue en «en conexión, simulación» (PLAN §1). Los rótulos «Audio», «Imagen», «Documento», «Transcrito», «Omitido» y «Borrado» son PROVISIONALES: no constan en hilo/PIDE.md, que no tiene sección de frases propuestas.
 // El oráculo de lo que debe verse es la propia respuesta del servidor falso, leída con el token de la página; la hora la reescribe esta parte por su cuenta (no usa la de la app).
 async function parteN(app, api) {
   const navegador = await chromium.launch(), errores = [], C = api.chats, MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -1571,6 +1573,14 @@ async function parteN(app, api) {
     chequea('hilo (pantalla) · `texto` se pinta TAL CUAL, con sus « » y sin envolverlo otra vez (testigo: llega con « » pegadas); un marcador como [teléfono] sale literal',
       ms.filter(x => x.texto !== null).every(x => /^«.*»$/.test(x.texto)) && dom.filter(f => f.texto !== null).every((f, i, l) => f.texto === ms.filter(x => x.texto !== null)[i].texto && !/^««|»»$/.test(f.texto)) &&
       dom[0].texto === '«Buenos días, vi el anuncio del piso de la calle Ejemplo.»' && dom[3].texto === '«Te escribo desde el [teléfono] de la oficina y quedamos.»', JSON.stringify(dom.map(f => f.texto)));
+    // texto de un tercero (el contacto): se pinta como TEXTO, nunca como HTML. Se fuerza un servidor que manda marcas y entidades de verdad (el sembrado no las trae)
+    const TRAMPA = '«Mira <b>x</b> &amp; <img src=x onerror="window.__xss=1"> y listo»', AUTOR_T = 'Clara <i>V</i> &amp; Co';
+    const pe = await nueva({deforma: (d, r) => { if (r === 'mensajes') { d.mensajes[0].texto = TRAMPA; d.mensajes.forEach(x => { if (x.autor !== null) x.autor = AUTOR_T; }); } return d; }}); await abre(pe, C.a);
+    const domE = await filas(pe), vE = pe.vistas.find(v => v.ruta === 'mensajes'), p0 = await pe.$eval('.hl-hilo p', e => e.innerHTML);
+    chequea('hilo (pantalla) · el texto (y el autor) de un tercero con `<b>x</b>`, `&amp;` y una imagen con onerror se pinta como TEXTO LITERAL: el DOM trae esos caracteres tal cual, ningún elemento dentro de `.hl-hilo p` ni de `.hl-autor`, la entidad no se interpreta y no se ejecuta nada; testigo: lo que llegó SÍ trae las marcas, el HTML guardado las lleva escapadas y los demás textos salen igual',
+      !!vE && vE.cuerpo.mensajes[0].texto === TRAMPA && vE.cuerpo.mensajes.filter(x => x.autor !== null).every(x => x.autor === AUTOR_T) && domE.length === 11 && domE[0].texto === TRAMPA && domE.filter(f => f.autor !== null).every(f => f.autor === AUTOR_T) &&
+      (await pe.$$('.hl-hilo p *')).length === 0 && (await pe.$$('.hl-hilo .hl-autor *')).length === 0 && (await pe.$$('.hl-hilo b, .hl-hilo i, .hl-hilo img')).length === 0 && /&lt;b&gt;x&lt;\/b&gt; &amp;amp; &lt;img/.test(p0) &&
+      (await pe.evaluate(() => window.__xss)) === undefined && igual(domE.slice(1).map(f => f.texto), dom.slice(1).map(f => f.texto)) && (await p.$$('.hl-hilo p *')).length === 0, JSON.stringify({p0, t: domE[0].texto}));
     // `texto: null` solo en omitidos y borrados, con su rótulo; el transcrito con el suyo y su texto
     const rot = dom.map(f => f.rotulo), nulos = ms.map((x, i) => x.texto === null ? i : -1).filter(i => i >= 0);
     chequea('hilo (pantalla) · `texto: null` (omitidos y borrado): burbuja sin texto y con su rótulo; el transcrito lleva su texto y su rótulo; el texto normal, ninguno',
@@ -1606,10 +1616,41 @@ async function parteN(app, api) {
     chequea('hilo (pantalla) · ningún «N de M» ni total ni hueco: con 50 mensajes de 130 (hay anteriores, llegó `anterior`) solo hay las 50 burbujas, ningún otro elemento en la lista y ni «de 130», ni «anteriores», ni «faltan», ni «…»; testigo: el tramo trae cursor y su texto lleva números',
       !!vg && vg.cuerpo.mensajes.length === 50 && typeof vg.cuerpo.anterior === 'string' && ng === 50 && (await pg.$$eval('.hl-hilo > *', l => l.every(x => x.classList.contains('burbuja')))) &&
       (() => { const sin = tg.replace(/Mensaje \d+ de la conversación larga\./g, ''); return !/\b\d+\s*(de|\/)\s*\d+\b/.test(sin) && !/130|anteriores|faltan|más mensajes|ver más|…/.test(sin); })() && /Mensaje 130 de la conversación larga\./.test(tg), tg.slice(0, 60));
+    // la guarda general de PLAN §3 («número de página o total de mensajes»): fuera de las burbujas la pantalla no tiene NADA que decir cuando hay hilo; dentro, solo autor, texto, rótulo y hora
+    const fuera = q => q.evaluate(() => { const c = document.querySelector('.pant-cuerpo').cloneNode(true); c.querySelectorAll('.burbuja').forEach(b => b.remove()); return {texto: c.textContent.replace(/\s+/g, ' ').trim(), atributos: c.querySelectorAll('[aria-label], [title], [alt], [data-n], [data-total]').length}; });
+    const soloPartes = q => q.$$eval('.hl-hilo > .burbuja', l => l.length > 0 && l.every(b => [...b.children].every(h => h.matches('.hl-autor, p, .hl-rotulo, .hl-hora'))));
+    const fp = await fuera(p), fg = await fuera(pg), fv = await fuera(pv);
+    chequea('hilo (pantalla) · ningún total ni número suelto: con 11 mensajes y con 50 de 130 no hay fuera de las burbujas ni un texto ni un atributo con etiqueta, y cada burbuja trae solo autor, texto, rótulo y hora; testigo: con la lista vacía la misma medición SÍ ve su frase',
+      fp.texto === '' && fg.texto === '' && fp.atributos === 0 && fg.atributos === 0 && (await soloPartes(p)) && (await soloPartes(pg)) && fv.texto === 'Aún no hay mensajes leídos de este contacto.', JSON.stringify({fp, fg, fv}));
     chequea('hilo (pantalla) · ninguna marca de «se redactó» y ningún «es tuyo»: nada de «redactado», «tuyo», «tu cartera» ni el «Tú ·» de la maqueta; testigo: el marcador [teléfono] llega y sale tal cual',
       /\[teléfono\]/.test(tp) && !/redact|tuyo|tuya|tu cartera|\bTú\b|\bmío\b/i.test(tp + html) && !/redact/i.test(await pb.evaluate(() => document.querySelector('.pant').outerHTML)));
     chequea('hilo (pantalla) · ningún identificador a la vista: ni el id de un mensaje ni el localizador del chat dentro de la pantalla; testigo: los ids existen y son de 26',
       ms.every(x => /^[a-z2-7]{26}$/.test(x.id)) && ms.every(x => !todo.includes(x.id)) && !html.includes(C.a));
+
+    // ---- aislamiento entre sesiones (frontera 6 del backend: cada agente, su cartera): al salir y entrar no queda nada del hilo de la persona anterior ----
+    // el servidor falso solo tiene una cuenta: la «otra cuenta» se simula con un servidor que, tras entrar de nuevo, sirve otro nombre y otros textos
+    let cuenta = 1; const o2 = {deforma: (d, r) => { if (cuenta === 2) { if (r === 'cabecera') d.nombre = 'Otra Persona'; else d.mensajes.forEach((x, i) => { if (x.texto !== null) x.texto = '«Segunda cuenta ' + i + '»'; if (x.autor !== null) x.autor = 'Otra Persona'; }); } return d; }};
+    const pa = await nueva(o2); await abre(pa, C.a);
+    const antes = (await filas(pa)).length, nombre1 = await pa.innerText('.cab-t'), ped1 = pa.pedidas.length;
+    await pa.evaluate(() => { location.hash = '#/inicio'; }); await pa.waitForSelector('.r7-yo');
+    await pa.evaluate(c => { location.hash = '#/chat/' + c; }, C.a); await pa.waitForSelector('.hl-hilo');
+    const repite = {burbujas: (await filas(pa)).length, pedidas: pa.pedidas.length, cargando: (await pa.$$('.cn-estado[aria-busy=true]')).length};
+    chequea('hilo (pantalla) · testigo del aislamiento: dentro de la MISMA sesión un hilo ya leído se conserva (volver a él lo pinta en seguida y no vuelve a pedir nada)',
+      antes === 11 && nombre1 === 'Clara Ventura' && ped1 === 2 && repite.burbujas === 11 && repite.pedidas === 2 && repite.cargando === 0, JSON.stringify({antes, nombre1, ped1, repite}));
+    await pa.evaluate(() => { location.hash = '#/cuenta'; }); await pa.waitForSelector('[data-accion=cierra-sesion]'); await pa.click('[data-accion=cierra-sesion]'); await pa.waitForFunction(() => location.hash === '#/entrar'); await pa.waitForSelector('#c-correo');
+    const tras1 = await pa.evaluate(() => ({burbujas: document.querySelectorAll('.burbuja').length, texto: document.body.innerText, html: document.body.outerHTML}));
+    cuenta = 2; o2.lento = 1500;
+    await pa.fill('#c-correo', 'agente@prueba.local'); await pa.fill('#c-clave-e', 'prueba-1234'); await pa.click('[data-accion=entrar]'); await pa.waitForFunction(() => location.hash === '#/inicio'); await pa.waitForSelector('.r7-yo');
+    await pa.evaluate(c => { location.hash = '#/chat/' + c; }, C.a);
+    const cargando2 = await pa.waitForSelector('.cn-estado[aria-busy=true]', {timeout: 1200}).then(() => true, () => false);
+    const mientras = await pa.evaluate(() => ({burbujas: document.querySelectorAll('.burbuja').length, texto: document.body.innerText, html: document.body.outerHTML, cab: (document.querySelector('.cab-t') || {}).textContent}));
+    const hasta = pa.pedidas.length; await pa.waitForSelector('.hl-hilo', {timeout: 5000}).catch(() => {}); await pa.espera();
+    const dom2 = await filas(pa), txt2 = await pa.evaluate(() => document.body.innerText);
+    chequea('hilo (pantalla) · al salir no queda hilo en la pantalla ni en el DOM; al entrar otra cuenta y abrir el mismo chat dice «Cargando…» sin ninguna burbuja ni nada de la anterior (ni «Clara Ventura» ni sus textos), lo vuelve a pedir y pinta lo de la nueva; testigo: lo de la nueva cuenta sí sale y lo anterior sí estaba antes de salir',
+      antes === 11 && tras1.burbujas === 0 && !/Clara Ventura|Buenos días/.test(tras1.texto + tras1.html) &&
+      cargando2 === true && mientras.burbujas === 0 && !/Clara Ventura|Buenos días|\[teléfono\]/.test(mientras.texto + mientras.html) && mientras.cab === '' && hasta === 4 &&
+      dom2.length === 11 && dom2.every(f => f.texto === null || /^«Segunda cuenta \d+»$/.test(f.texto)) && (await pa.innerText('.cab-t')) === 'Otra Persona' && !/Clara Ventura|Buenos días/.test(txt2) && pa.pedidas.length === 4,
+      JSON.stringify({antes, tras1: tras1.burbujas, cargando2, mientras: mientras.burbujas, cab: mientras.cab, hasta, n2: dom2.length, ped: pa.pedidas.length}));
 
     // ---- mientras carga y si falla: las frases de Hoy ----
     const pl = await nueva({lento: 1500}); await pl.evaluate(c => { location.hash = '#/chat/' + c; }, C.a); await pl.waitForSelector('.cn-estado[aria-busy=true]');

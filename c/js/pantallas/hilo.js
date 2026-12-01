@@ -18,7 +18,7 @@
   const reiniciaHoy = VETA.hoyReinicia;
   VETA.hoyReinicia = function () { gen++; Object.keys(H).forEach(k => { delete H[k]; }); return typeof reiniciaHoy === 'function' ? reiniciaHoy.apply(this, arguments) : undefined; };
 
-  // rótulos de lo que no es texto: la palabra del contrato, sin prosa (frases sin decidir: ver el parte de la fase)
+  // rótulos de lo que no es texto: la palabra del contrato, sin prosa (PROVISIONALES: no constan como propuesta en hilo/PIDE.md; se preguntan antes de contar la fila 2)
   const TIPO = {audio: 'Audio', imagen: 'Imagen', documento: 'Documento'};
   const rotulo = m => [TIPO[m.tipo], m.transcrito ? 'Transcrito' : '', m.omitido ? 'Omitido' : '', m.borrado ? 'Borrado' : ''].filter(Boolean).join(' · ');
   const cuando = m => A.fechaCita(m.fecha); // «27 nov, 18:42»: la hora de Madrid de la cadena, sin segundos
