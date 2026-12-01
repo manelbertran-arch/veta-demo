@@ -10,6 +10,8 @@
    Forzar un error:    ?forzar=401|404|409|422|500|503 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
    401 no contractual: ?forzar=401&crudo=html|vacio|detail (cuerpo HTML, vacío o {"detail":..}, sin `error`).
    Respuesta lenta:    ?lento=<ms> (máx. 5000) retrasa la respuesta de cualquier ruta /api/v1/ (para carreras).
+   El hilo (fase 1 «Arnés» de conexion/hilo/PLAN.md): GET chats/{chat} y GET chats/{chat}/mensajes?limite&antes|despues|alrededor, con la forma de chats.md y chats_mensajes.md COMPARADA con
+   el servidor real (clientes.py, 1-dic-2026); donde el papel y el real difieren manda el real. Pre-token de segundo paso (SIN CONTRATO): `Bearer pre_2fa_prueba` → 401 segundo_paso en estas rutas.
    Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa · POST /_prueba/cambia {id, texto?, estado?, sin_telefono?} · POST /_prueba/fraccion {on}
    Lo que el contrato no da va marcado `// SIN CONTRATO`. `cita` = la del servidor real: {texto « », fecha ISO con zona, mensaje, chat} o null. */
 'use strict';
@@ -46,6 +48,50 @@ const madrid = (d = new Date(), frac = FRAC.on) => { // ISO con desplazamiento d
   const off = Math.round((new Date(d.toLocaleString('en-US', {timeZone: 'Europe/Madrid'})) - new Date(d.toLocaleString('en-US', {timeZone: 'UTC'}))) / 36e5);
   return p + (off < 0 ? '-' : '+') + String(Math.abs(off)).padStart(2, '0') + ':00';
 };
+const iso = d => madrid(d, false);
+
+// ---- el hilo: seis chats inventados (A y B son los de `cita.chat` de las tarjetas); orden cronológico, claves de chats_mensajes.md ----
+const ALFA = 'abcdefghijklmnopqrstuvwxyz234567';
+const b32 = buf => [...Buffer.from(buf)].map(x => x.toString(2).padStart(8, '0')).join('').match(/.{1,5}/g).map(g => ALFA[parseInt(g.padEnd(5, '0'), 2)]).join('');
+const deb32 = s => Buffer.from([...s].map(c => ALFA.indexOf(c).toString(2).padStart(5, '0')).join('').match(/.{8}/g).map(g => parseInt(g, 2)));
+const loc = t => b32(crypto.createHash('sha256').update(t).digest()).slice(0, 26); // localizador opaco de 26 a-z2-7
+const CHAT = {a: 'h3f5d7b2n4m6q2w5e3r7t4y6u2', b: 'j6k3l5m2n4b7v3c5x2z6a4s7d3', grande: loc('hilo-grande'), vacio: loc('hilo-vacio'), ajeno: loc('hilo-ajeno'), excluido: loc('hilo-excluido')};
+const MSG_A = 'x7k2m4q6v5b3n2c4x6z7l5k3j2', MSG_B = 'b4n7v2c6x5z3l7k2j5h4g6f3d2'; // `cita.mensaje` de las tarjetas A y B
+const PRE_TOKEN = 'pre_2fa_prueba'; // SIN CONTRATO: el pre-token de quien aún no ha dado el segundo paso (el real lo distingue por su reclamo `etapa`)
+const m = (de, fecha, tipo, texto, x = {}) => ({de, fecha, tipo, texto: texto === null ? null : `«${texto}»`, transcrito: false, omitido: false, borrado: false, ...x});
+const HILOS = (() => {
+  const grande = Array.from({length: 130}, (_, i) => { const f = new Date(Date.UTC(2026, 9, 1, 7, 0) + i * 6 * 36e5), c = i % 2 === 0; // 1-oct → 2-nov: cruza el cambio de hora
+    return i % 25 === 3 ? m('contacto', iso(f), 'imagen', null, {omitido: true}) : m(c ? 'contacto' : 'agente', iso(f), 'texto', `Mensaje ${i + 1} de la conversación larga.`); });
+  const hilos = {
+    [CHAT.a]: {nombre: 'Clara Ventura', mensajes: [
+      m('contacto', '2026-11-20T10:05:00+01:00', 'texto', 'Buenos días, vi el anuncio del piso de la calle Ejemplo.'),
+      m('agente', '2026-11-20T10:12:00+01:00', 'texto', 'Hola Clara, claro. ¿Cuándo te va bien que te llame?'),
+      m('contacto', '2026-11-20T10:20:00+01:00', 'audio', 'Mañana por la tarde me va mejor, a partir de las cinco.', {transcrito: true}),
+      m('agente', '2026-11-21T17:30:00+01:00', 'texto', 'Te escribo desde el [teléfono] de la oficina y quedamos.'),
+      m('contacto', '2026-11-22T09:00:00+01:00', 'imagen', null, {omitido: true}),
+      m('contacto', '2026-11-22T09:03:00+01:00', 'otro', null, {borrado: true}),
+      m('agente', '2026-11-22T12:40:00+01:00', 'audio', null, {omitido: true}),
+      m('agente', '2026-11-23T11:00:00+01:00', 'documento', null, {omitido: true}),
+      m('contacto', '2026-11-24T19:15:00+01:00', 'texto', 'Gracias. ¿Y el jueves por la tarde podría verlo?'),
+      m('contacto', '2026-11-27T18:42:00+01:00', 'texto', '¿Sigue disponible el piso de la calle Ejemplo? Me interesa verlo.', {id: MSG_A}),
+      m('agente', '2026-11-27T19:02:00+01:00', 'texto', 'Sí, sigue disponible. Te propongo el jueves a las 18:00.')]},
+    [CHAT.b]: {nombre: null, mensajes: [ // contacto sin nombre servible: `autor` null también en sus mensajes
+      m('contacto', '2026-11-25T16:00:00+01:00', 'texto', 'Hola, soy yo otra vez.'),
+      m('contacto', '2026-11-26T10:05:00+01:00', 'audio', 'Te dejo un audio con lo que necesitamos.', {transcrito: true, id: MSG_B}),
+      m('agente', '2026-11-26T10:30:00+01:00', 'texto', 'He escuchado tu audio. Te confirmo los detalles en cuanto los tenga.'),
+      m('contacto', '2026-11-26T10:30:00+01:00', 'texto', 'Perfecto, quedo a la espera.')]}, // mismo minuto que el anterior: el orden dentro del minuto no es fiable
+    [CHAT.grande]: {nombre: 'Berta Roca', mensajes: grande},
+    [CHAT.vacio]: {nombre: 'Marta Soler', mensajes: []},
+    [CHAT.ajeno]: {nombre: 'Persona Ajena', ajeno: true, mensajes: [m('contacto', '2026-11-20T10:00:00+01:00', 'texto', 'Esto es de otra agente.')]},
+    [CHAT.excluido]: {nombre: 'Persona Excluida', excluido: true, mensajes: [m('contacto', '2026-11-20T10:00:00+01:00', 'texto', 'Este contacto no se lee.')]}};
+  for (const [c, h] of Object.entries(hilos)) h.mensajes.forEach((x, i) => { x.id = x.id || loc(`${c}:${i}`); });
+  return hilos;
+})();
+// cursor opaco de 85 a-z2-7 (53 bytes: versión, posición y sello ligado al chat); nada legible, nada de otro chat
+const SECRETO = crypto.randomBytes(32), sello = (chat, pos) => crypto.createHmac('sha384', SECRETO).update(`${chat}|${pos}`).digest();
+const cursor = (chat, pos) => { const b = Buffer.alloc(5); b[0] = 1; b.writeUInt32BE(pos, 1); return b32(Buffer.concat([b, sello(chat, pos)])); };
+const abreCursor = (chat, c, n) => { if (!/^[a-z2-7]{85}$/.test(c)) return null; const b = deb32(c); if (b32(b) !== c || b[0] !== 1) return null; const pos = b.readUInt32BE(1);
+  return pos < n && crypto.timingSafeEqual(b.subarray(5), sello(chat, pos)) ? pos : null; };
 const VOCAB_ESTADO = ['hecha', 'para-manana', 'mal', 'no-hace-falta', 'resuelto'], VOCAB_RES = ['reply', 'visit', 'exclusive', 'none'], ALCANCES = ['siempre', 'solo_este_cliente', 'vez'];
 const MENSAJE_422 = 'El cuerpo no es un JSON válido.';
 
@@ -135,6 +181,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
     if (ruta === 'leido' && M === 'GET') return tok ? json(req, res, 200, {canales: [{nombre: 'Ventas [teléfono]', hace: madrid(new Date(Date.now() - 36e5), false)}], hoy: {chats: 7, audios: 2, porEscuchar: 1}}) : E401(req, res); // SIN CONTRATO: valores; la forma es la de leido.md:6
     if (ruta === 'veta-hoy' && M === 'GET') return tok ? json(req, res, 200, {cerradas: 3, vigiladas: 5}) : E401(req, res); // SIN CONTRATO: los valores (la forma es la de veta_hoy.md:7)
     if ((m = /^hoy\/([^/]+)(?:\/(borrador|estado|resultado|wa-link|enviado|aprender))?$/.exec(ruta))) return tarjetaRuta(req, res, texto, tok, m[1], m[2] || '');
+    if ((m = /^chats\/([^/]+)(\/mensajes)?$/.exec(ruta))) return chatRuta(req, res, url, tok, m[1], !!m[2]);
     return E404(req, res); // 404 y 405 dan no_existe
   }
 
@@ -242,6 +289,38 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
     }
   }
 
+  // El hilo. Orden de comprobación del servidor REAL (clientes.py): método (405) → sesión (401) → `limite` y selectores (422) → chat (404) → cursor (422) → `alrededor` (404).
+  function chatRuta(req, res, url, tok, chat, conMensajes) {
+    if (req.method !== 'GET') return error(req, res, 405, 'no_existe'); // el real da 405 con el cuerpo de no_existe
+    if (req.headers.authorization === 'Bearer ' + PRE_TOKEN) return error(req, res, 401, 'segundo_paso');
+    if (!tok) return E401(req, res);
+    const q = url.searchParams, pedidos = ['antes', 'despues', 'alrededor'].filter(n => q.has(n)); let lim = 50;
+    if (conMensajes && q.has('limite')) { // como pydantic: «5.0», «+5», «05» y « 5 » valen; el último `limite` manda; vacío o «1e1» no son enteros
+      const v = q.getAll('limite').pop(), n = /^\s*[+-]?\d+(\.0*)?\s*$/.test(v) ? Number(v.trim()) : null;
+      if (n === null) return E422(req, res, null, [{campo: 'query.limite', mensaje: 'Tiene que ser un número entero.'}]);
+      if (n < 1 || n > 100) return E422(req, res, null, [{campo: 'query.limite', mensaje: 'Dato no válido.'}]);
+      lim = n;
+    }
+    if (conMensajes && pedidos.length > 1) return E422(req, res, null, pedidos.map(campo => ({campo, mensaje: 'Pide solo uno de antes, despues o alrededor.'}))); // también con valor vacío, antes de mirar el chat
+    const h = /^[a-z2-7]{26}$/.test(chat) ? HILOS[chat] : null;
+    if (!h || h.ajeno || h.excluido) return E404(req, res); // inexistente, mal formado, ajeno y excluido: el MISMO cuerpo (ni un byte distinto)
+    const ms = h.mensajes, n = ms.length, fechas = ms.map(x => x.fecha);
+    if (!conMensajes) return json(req, res, 200, {chat, nombre: h.nombre, lleva: null, desde: fechas[0] || null, hasta: fechas[n - 1] || null}); // `lleva` null = «aún no se sirve»
+    let desde = Math.max(0, n - lim), hasta = n, ancla = -1;
+    if (pedidos[0] === 'antes' || pedidos[0] === 'despues') {
+      const c = q.getAll(pedidos[0]).pop(), pos = abreCursor(chat, c, n);
+      if (pos === null) return E422(req, res, null, [{campo: pedidos[0], mensaje: 'Cursor no válido.'}]);
+      if (pedidos[0] === 'antes') { hasta = pos; desde = Math.max(0, pos - lim); } else { desde = pos + 1; hasta = Math.min(n, desde + lim); }
+    } else if (pedidos[0] === 'alrededor') {
+      const id = q.getAll('alrededor').pop(); ancla = ms.findIndex(x => x.id === id);
+      if (ancla < 0) return E404(req, res); // no es un mensaje de ESTE chat: el mismo 404
+      const k = Math.floor((lim - 1) / 2); desde = Math.max(0, ancla - k); hasta = Math.min(n, ancla + 1 + (lim - 1 - k)); // sin rebalanceo: un lado corto da menos de `limite`
+    }
+    const tramo = ms.slice(desde, hasta).map((x, i) => ({id: x.id, de: x.de, autor: x.de === 'contacto' ? h.nombre : null, fecha: x.fecha, tipo: x.tipo, texto: x.texto,
+      transcrito: x.transcrito, omitido: x.omitido, borrado: x.borrado, marcado: desde + i === ancla}));
+    json(req, res, 200, {chat, mensajes: tramo, anterior: tramo.length && desde > 0 ? cursor(chat, desde) : null, siguiente: tramo.length && hasta < n ? cursor(chat, hasta - 1) : null});
+  }
+
   function abrir(req, res, texto) { // formulario: un solo campo `vale`; 303 a una URL local de pega, NUNCA a wa.me
     const p = new URLSearchParams(texto), vs = p.getAll('vale');
     const v = vs.length === 1 && [...p.keys()].length <= 8 ? vales.get(vs[0]) : null;
@@ -279,7 +358,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
   }
 
   return new Promise(ok => srv.listen(puerto, '127.0.0.1', () => ok({
-    url: `http://127.0.0.1:${srv.address().port}`, puerto: srv.address().port, ids: ID, reinicia, cierra: () => new Promise(r => { // corta las conexiones vivas y nunca espera más de 5 s
+    url: `http://127.0.0.1:${srv.address().port}`, puerto: srv.address().port, ids: ID, chats: CHAT, mensajeA: MSG_A, reinicia, cierra: () => new Promise(r => { // corta las conexiones vivas y nunca espera más de 5 s
       const t = setTimeout(r, 5000); srv.close(() => { clearTimeout(t); r(); });
       if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
     })

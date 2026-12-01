@@ -10,7 +10,8 @@
    I) fase 6: cerrar una tarjeta (estado), anotar el resultado, «¿Lo escribo siempre así?» (aprender) y las lecturas «Veta ha hecho hoy» (veta-hoy, leido).
    J) fase 7: con servidor la pantalla no ofrece nada que el servidor no sirva (Cerrar el día, Montse te pregunta, Deshacer, h01, h02) y la maqueta sí lo ve.
    K) Cuenta C1/C2: con servidor la cabecera dice lo de GET yo y no se ofrece lo que el servidor no sirve (cerrar sesión, desconectar, volver a empezar, chats).
-   HUMO_SOLO=E, I, J o K corre solo esa parte (para probar mutantes; sale 1 a propósito).
+   L) fase 1 del hilo («Arnés»): GET chats/{chat} y GET chats/{chat}/mensajes del servidor falso (límites, cursores, `alrededor`, 404 indistinguibles, 422, 401, 500/503).
+   HUMO_SOLO=E, I, J, K o L corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -1249,7 +1250,90 @@ async function parteK(app, api) {
   } finally { await navegador.close(); }
 }
 
-// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..K) sin lanzar.
+// Fase 1 del hilo («Arnés», conexion/hilo/PLAN.md §2.1): GET chats/{chat} y GET chats/{chat}/mensajes del servidor falso, con la forma y los errores del servidor real. Sin app ni navegador.
+async function parteL(api) {
+  const lee = async (r, tok, o = {}) => { const x = await fetchP(api.url + '/api/v1/' + r, {headers: tok ? {Authorization: 'Bearer ' + tok} : {}, ...o}), crudo = await x.text(); let j = null; try { j = JSON.parse(crudo); } catch (e) { /* no es JSON */ } return {st: x.status, h: x.headers, crudo, j}; };
+  const tok = (await (await fetchP(api.url + '/api/v1/sesion', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({correo: 'agente@prueba.local', contrasena: 'prueba-1234'})})).json()).token;
+  const C = api.chats, ms = (c, q = '', t = tok) => lee(`chats/${c}/mensajes${q ? '?' + q : ''}`, t), cab = (c, t = tok) => lee(`chats/${c}`, t);
+  const cod = x => x.st + ' ' + (x.j && x.j.error ? x.j.error.codigo : '?'), campos = x => (x.j && x.j.error && x.j.error.campos ? x.j.error.campos.map(c => c.campo) : []).join(',');
+  const claves = o => JSON.stringify(Object.keys(o)), ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/, ID26 = /^[a-z2-7]{26}$/, CUR = /^[a-z2-7]{85}$/;
+  const CLAVES_M = '["id","de","autor","fecha","tipo","texto","transcrito","omitido","borrado","marcado"]';
+  const firma = x => [x.st, x.crudo, ...['content-type', 'cache-control', 'veta-api', 'content-length'].map(k => x.h.get(k))].join('|'); // el cuerpo y las cabeceras, byte a byte
+
+  // la cabecera
+  const ca = await cab(C.a), cb = await cab(C.b), cv = await cab(C.vacio);
+  chequea('hilo · cabecera: 200 con chat, nombre, lleva, desde y hasta en ese orden; `lleva` null («aún no se sirve»); desde y hasta son ISO con zona y el primero es anterior al último', ca.st === 200 && claves(ca.j) === '["chat","nombre","lleva","desde","hasta"]' && ca.j.chat === C.a && ca.j.nombre === 'Clara Ventura' && ca.j.lleva === null && ISO.test(ca.j.desde) && ISO.test(ca.j.hasta) && ca.j.desde < ca.j.hasta, JSON.stringify(ca.j));
+  chequea('hilo · cabecera, los dos lados: `nombre` null si el contacto no tiene nombre servible (testigo: otro chat sí lo trae) y chat vacío = desde y hasta null (testigo: los que tienen mensajes los traen)', cb.st === 200 && cb.j.nombre === null && ca.j.nombre !== null && cv.st === 200 && cv.j.desde === null && cv.j.hasta === null && ca.j.desde !== null && cb.j.desde !== null, JSON.stringify([cb.j, cv.j]));
+
+  // los mensajes de un chat con casos a los dos lados
+  const la = await ms(C.a), L = la.j.mensajes, lb = await ms(C.b), LB = lb.j.mensajes, ver = x => x.de === 'contacto';
+  chequea('hilo · mensajes: 200 con chat, mensajes, anterior y siguiente; cada mensaje con sus diez claves SIEMPRE presentes y en orden, `id` de 26 y `fecha` ISO con zona', la.st === 200 && claves(la.j) === '["chat","mensajes","anterior","siguiente"]' && la.j.chat === C.a && L.length === 11 && L.every(x => claves(x) === CLAVES_M && ID26.test(x.id) && ISO.test(x.fecha)), claves(la.j) + ' ' + L.length);
+  chequea('hilo · orden cronológico, el más antiguo primero (sin selector = el tramo más reciente: aquí el chat entero, que cabe)', L.every((x, i) => !i || L[i - 1].fecha <= x.fecha) && L[0].fecha === ca.j.desde && L[L.length - 1].fecha === ca.j.hasta);
+  chequea('hilo · `de` solo contacto o agente, y salen los dos (testigo)', L.every(x => x.de === 'contacto' || x.de === 'agente') && L.some(ver) && L.some(x => x.de === 'agente'));
+  chequea('hilo · `autor`: el nombre en los del contacto y null en los de la agente; si el contacto no tiene nombre servible, null también en los suyos (testigo: en A sí hay nombre)', L.filter(ver).every(x => x.autor === 'Clara Ventura') && L.filter(x => !ver(x)).every(x => x.autor === null) && LB.filter(ver).length > 0 && LB.every(x => x.autor === null));
+  chequea('hilo · `texto` con «» pegadas (sin espacios dentro, sin comillas añadidas) y `null` SOLO en omitidos y borrados; salen los dos casos (testigo), también el marcador [teléfono] tal cual', L.every(x => x.texto === null ? x.omitido || x.borrado : /^«\S.*\S»$/s.test(x.texto) && !x.omitido && !x.borrado) && L.some(x => x.texto === null) && L.some(x => x.texto !== null) && L.some(x => /\[teléfono\]/.test(x.texto || '')));
+  chequea('hilo · `transcrito` solo en audio con texto; `omitido` sin texto y no borrado; `borrado` es tipo otro y sin texto; salen los tres casos (testigo)', L.every(x => !x.transcrito || (x.tipo === 'audio' && x.texto !== null)) && L.every(x => !x.omitido || (x.texto === null && !x.borrado)) && L.every(x => !x.borrado || (x.tipo === 'otro' && x.texto === null)) &&
+    L.some(x => x.transcrito) && L.some(x => x.omitido) && L.some(x => x.borrado) && L.some(x => x.tipo === 'audio' && x.omitido));
+  chequea('hilo · sin `alrededor`, `marcado` es false en todos (y ninguno sale marcado)', L.every(x => x.marcado === false) && LB.every(x => x.marcado === false));
+  const hoy = (await lee('hoy', tok)).j, ci = hoy.tarjetas[0].cita, ch = await cab(ci.chat), cm = await ms(ci.chat, 'alrededor=' + ci.mensaje + '&limite=3');
+  chequea('hilo · el `chat` y el `mensaje` de la cita de Hoy sirven tal cual: la cabecera da 200 y `alrededor` marca ese mensaje y solo ese', ch.st === 200 && cm.st === 200 && cm.j.mensajes.filter(x => x.marcado).map(x => x.id).join() === ci.mensaje && cm.j.mensajes.length === 3 && cm.j.mensajes.filter(x => x.marcado)[0].texto === ci.texto, JSON.stringify(cm.j.mensajes.map(x => [x.id, x.marcado])));
+  const vac = await ms(C.vacio);
+  chequea('hilo · chat vacío: 200 con mensajes [] y anterior y siguiente null (testigo: el chat con mensajes sí trae lista)', vac.st === 200 && JSON.stringify(vac.j) === JSON.stringify({chat: C.vacio, mensajes: [], anterior: null, siguiente: null}) && L.length > 0);
+
+  // el límite: 50 por defecto, 100 como máximo
+  const g1 = await ms(C.grande), g100 = await ms(C.grande, 'limite=100'), g1m = await ms(C.grande, 'limite=1');
+  chequea('hilo · `limite`: 50 por defecto y 100 como máximo (el chat largo tiene más de 100); con `limite=1` uno solo', g1.j.mensajes.length === 50 && g100.j.mensajes.length === 100 && g1m.j.mensajes.length === 1, [g1, g100, g1m].map(x => x.j.mensajes.length).join('/'));
+  const l0 = await ms(C.grande, 'limite=0'), l101 = await ms(C.grande, 'limite=101'), lab = await ms(C.grande, 'limite=abc'), lvac = await ms(C.grande, 'limite='), l5 = await ms(C.grande, 'limite=5.0'), l5b = await ms(C.grande, 'limite=%205');
+  chequea('hilo · `limite` fuera de rango (0 o 101), no numérico o vacío: 422 datos_mal con `campo` `query.limite`; testigo: 100 y 1 pasan', [l0, l101, lab, lvac].every(x => cod(x) === '422 datos_mal' && campos(x) === 'query.limite') && g100.st === 200 && g1m.st === 200, [l0, l101, lab, lvac].map(x => cod(x) + campos(x)).join(' | '));
+  chequea('hilo · `limite` entero con forma laxa (`5.0`, ` 5`) vale como en el real; `1e1` y `50x` no (testigo de que el 422 no es de todo lo raro)', l5.st === 200 && l5.j.mensajes.length === 5 && l5b.st === 200 && l5b.j.mensajes.length === 5 && cod(await ms(C.grande, 'limite=1e1')) === '422 datos_mal' && cod(await ms(C.grande, 'limite=50x')) === '422 datos_mal');
+
+  // los cursores: hacia atrás con `anterior` y hacia delante con `siguiente`, sin repetir ni saltar nada
+  const atras = [g1.j]; let r = g1.j, vueltas = 0;
+  while (r.anterior && vueltas++ < 9) { const x = await ms(C.grande, 'antes=' + r.anterior); atras.unshift(x.j); r = x.j; }
+  const planoAtras = atras.flatMap(p => p.mensajes.map(x => x.id)), delante = [atras[0]]; r = atras[0]; vueltas = 0;
+  while (r.siguiente && vueltas++ < 9) { const x = await ms(C.grande, 'despues=' + r.siguiente); delante.push(x.j); r = x.j; }
+  const planoDelante = delante.flatMap(p => p.mensajes.map(x => x.id));
+  chequea('hilo · cursores hacia atrás (`antes` con `anterior`): de lo reciente al primero, 130 mensajes distintos, el último tramo sin `anterior` y el reciente sin `siguiente`', planoAtras.length === 130 && new Set(planoAtras).size === 130 && atras[0].anterior === null && g1.j.siguiente === null && atras.length === 3, atras.map(p => p.mensajes.length).join('/'));
+  chequea('hilo · cursores hacia delante (`despues` con `siguiente`): del primero al último, los MISMOS 130 en el mismo orden, el último tramo sin `siguiente`', planoDelante.join() === planoAtras.join() && delante[delante.length - 1].siguiente === null && delante.length === 3, delante.map(p => p.mensajes.length).join('/'));
+  const curs = [...atras, ...delante].flatMap(p => [p.anterior, p.siguiente]).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i);
+  chequea('hilo · `anterior` y `siguiente` son cursores opacos de 85 a-z2-7 (todos distintos, sin el localizador del chat ni el de un mensaje a la vista)', curs.length >= 4 && new Set(curs).size === curs.length && curs.every(c => CUR.test(c) && !c.includes(C.grande.slice(0, 8)) && !planoAtras.some(id => c.includes(id.slice(0, 8)))), String(curs.length));
+  const cMal = ['zzz', 'a'.repeat(85), g1.j.anterior.slice(0, -1) + (g1.j.anterior.slice(-1) === 'a' ? 'b' : 'a'), g1.j.anterior.slice(0, 40)];
+  const malos = []; for (const c of cMal) { malos.push(await ms(C.a, 'antes=' + c)); malos.push(await ms(C.a, 'despues=' + c)); }
+  chequea('hilo · cursor malo (ilegible, con la forma pero inventado, manipulado, truncado, o de otro chat): 422 datos_mal con `campo` `antes` o `despues`; testigo: el cursor bueno de ese chat da 200', malos.every((x, i) => cod(x) === '422 datos_mal' && campos(x) === (i % 2 ? 'despues' : 'antes')) && cod(await ms(C.grande, 'antes=' + g1.j.anterior)) === '200 ?' && cod(await ms(C.a, 'antes=' + g1.j.anterior)) === '422 datos_mal', malos.map(x => cod(x) + campos(x)).join(' | '));
+  chequea('hilo · el cursor se comprueba DESPUÉS del 404 del chat: cursor malo sobre un chat que no existe da 404 (no 422), así no sirve para sondear; testigo: sobre un chat propio da 422', cod(await ms('a'.repeat(26), 'antes=zzz')) === '404 no_existe' && cod(await ms(C.ajeno, 'antes=zzz')) === '404 no_existe' && cod(await ms(C.a, 'antes=zzz')) === '422 datos_mal');
+
+  // dos selectores a la vez
+  const dos = await ms(C.a, 'antes=x&despues=y'), tres = await ms(C.a, 'antes=x&despues=y&alrededor=' + L[0].id), vacios = await ms(C.a, 'antes=&despues='), alAnte = await ms(C.a, 'alrededor=' + L[0].id + '&antes=x');
+  chequea('hilo · dos selectores a la vez (antes y despues, con alguno vacío, o alrededor con otro): 422 datos_mal con un `campo` por cada selector presente; testigo: cada uno solo, 200', [dos, tres, vacios, alAnte].every(x => x.st === 422 && x.j.error.codigo === 'datos_mal') && campos(dos) === 'antes,despues' && campos(tres) === 'antes,despues,alrededor' && campos(vacios) === 'antes,despues' && campos(alAnte) === 'antes,alrededor' && (await ms(C.grande, 'despues=' + atras[0].siguiente)).st === 200 && (await ms(C.a, 'alrededor=' + L[0].id)).st === 200, [dos, tres, vacios, alAnte].map(campos).join(' | '));
+  chequea('hilo · `limite` malo y los dos selectores se comprueban ANTES del chat (422 aunque el chat no exista) y `limite` va antes que los selectores; testigo: con un chat que no existe y todo bien, 404', cod(await ms('a'.repeat(26), 'limite=0')) === '422 datos_mal' && cod(await ms('a'.repeat(26), 'antes=x&despues=y')) === '422 datos_mal' && campos(await ms(C.a, 'limite=0&antes=x&despues=y')) === 'query.limite' && cod(await ms('a'.repeat(26), 'limite=5')) === '404 no_existe');
+
+  // `alrededor`
+  const planoId = planoAtras, i60 = 60, al = await ms(C.grande, 'alrededor=' + planoId[i60] + '&limite=11'), al10 = await ms(C.grande, 'alrededor=' + planoId[i60] + '&limite=10');
+  chequea('hilo · `alrededor`: el mensaje pedido sale `marcado` y es el único; con `limite=11` van 5 antes, el mensaje y 5 después (contiguos); con `limite=10`, 4 antes y 5 después', al.st === 200 && al.j.mensajes.map(x => x.id).join() === planoId.slice(i60 - 5, i60 + 6).join() && al.j.mensajes.filter(x => x.marcado).map(x => x.id).join() === planoId[i60] && al10.j.mensajes.map(x => x.id).join() === planoId.slice(i60 - 4, i60 + 6).join() && al.j.anterior !== null && al.j.siguiente !== null, al.j.mensajes.length + '/' + al10.j.mensajes.length);
+  const alIni = await ms(C.grande, 'alrededor=' + planoId[0] + '&limite=11'), alFin = await ms(C.grande, 'alrededor=' + planoId[129] + '&limite=11');
+  chequea('hilo · `alrededor` sin rebalanceo: cerca del primero o del último un lado se queda corto y el tramo trae MENOS de `limite` (6), con `anterior` null al principio y `siguiente` null al final; testigo: en el centro trae 11', alIni.j.mensajes.length === 6 && alIni.j.anterior === null && alIni.j.siguiente !== null && alFin.j.mensajes.length === 6 && alFin.j.siguiente === null && alFin.j.anterior !== null && al.j.mensajes.length === 11);
+  const ajenoMsg = (await ms(C.grande)).j.mensajes[0].id, alMalos = [await ms(C.a, 'alrededor=' + 'a'.repeat(26)), await ms(C.a, 'alrededor=' + ajenoMsg), await ms(C.a, 'alrededor=zzz'), await ms(C.a, 'alrededor=')];
+  chequea('hilo · `alrededor` que no designa nada (inexistente, de otro chat, mal formado o vacío): 404 no_existe; testigo: uno del propio chat da 200', alMalos.every(x => cod(x) === '404 no_existe') && (await ms(C.a, 'alrededor=' + L[3].id)).st === 200 && (await ms(C.grande, 'alrededor=' + ajenoMsg)).st === 200, alMalos.map(cod).join(' | '));
+
+  // un chat ajeno o excluido es EXACTAMENTE igual que uno que no existe
+  const no = [await cab('a'.repeat(26)), await cab('x'), await cab(C.ajeno), await cab(C.excluido), await ms('a'.repeat(26)), await ms(C.ajeno), await ms(C.excluido), await ms(C.a, 'alrededor=' + 'a'.repeat(26))];
+  const f401 = await cab(C.a, ''), f404 = firma(no[0]);
+  chequea('hilo · chat ajeno, excluido, inexistente o mal formado: 404 no_existe con el MISMO cuerpo y las mismas cabeceras, byte a byte, en la cabecera y en los mensajes (y igual al 404 de `alrededor`)', no.every(x => x.st === 404 && firma(x) === f404), no.map(firma).filter(f => f !== f404).join(' || '));
+  chequea('hilo · testigo de la comparación byte a byte: un 401 NO tiene la misma firma que el 404, y el chat propio da 200, no 404', f404 !== firma(f401) && ca.st === 200 && (await cab(C.vacio)).st === 200);
+
+  // sesión, método y fallos
+  const s401 = [await cab(C.a, ''), await ms(C.a, '', 'malo'), await ms(C.a, 'limite=0', ''), await ms('a'.repeat(26), 'antes=x&despues=y', '')], pre = [await cab(C.a, 'pre_2fa_prueba'), await ms(C.a, '', 'pre_2fa_prueba')];
+  chequea('hilo · sin sesión o con token malo: 401 sin_sesion (también con `limite` mal o dos selectores, que van después); testigo con token bueno: 200 y 422', s401.every(x => cod(x) === '401 sin_sesion') && ca.st === 200 && cod(await ms(C.a, 'limite=0')) === '422 datos_mal');
+  chequea('hilo · el pre-token de quien no ha dado el segundo paso: 401 segundo_paso en las dos rutas, distinto de sin_sesion (testigo: el token malo da sin_sesion)', pre.every(x => cod(x) === '401 segundo_paso') && cod(s401[1]) === '401 sin_sesion');
+  const p405 = [await lee(`chats/${C.a}`, tok, {method: 'POST'}), await lee(`chats/${C.a}/mensajes`, tok, {method: 'POST'})];
+  chequea('hilo · POST a las dos rutas: 405 con el cuerpo de no_existe (como el real); testigo: GET da 200', p405.every(x => cod(x) === '405 no_existe') && ca.st === 200 && la.st === 200);
+  const fz = [await cab(C.a + '?forzar=500'), await lee(`chats/${C.a}/mensajes?forzar=500`, tok), await lee(`chats/${C.a}?forzar=503`, tok), await lee(`chats/${C.a}/mensajes?forzar=503`, tok)];
+  chequea('hilo · 500 y 503 forzables en las dos rutas: `fallo` con su estado; testigo: sin forzar, 200', cod(fz[0]) === '500 fallo' && cod(fz[1]) === '500 fallo' && cod(fz[2]) === '503 fallo' && cod(fz[3]) === '503 fallo' && ca.st === 200 && la.st === 200, fz.map(cod).join(' | '));
+  const todas = [ca, la, cv, g1, no[0], no[2], dos, l0, s401[0], pre[0], p405[0], fz[0], fz[2], alMalos[0]];
+  chequea('hilo · `Veta-API: 1` y `Cache-Control: no-store` en las respuestas, 200 y errores de toda clase (se comprueban en la respuesta, no se mandan)', todas.every(x => x.h.get('veta-api') === '1' && x.h.get('cache-control') === 'no-store') && todas.some(x => x.st === 200) && todas.some(x => x.st >= 400), todas.map(x => x.st + ':' + x.h.get('veta-api') + ':' + x.h.get('cache-control')).join(' '));
+}
+
+// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..L) sin lanzar.
 // Cualquier otra salida (límite global, HUMO_SOLO, excepción, autoprueba) imprime otra cosa.
 let completo = false;
 const informe = () => {
@@ -1278,6 +1362,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     } else {
     if (process.env.HUMO_SOLO === 'E') { await parteE(sApp, sApi); throw new Error('HUMO_SOLO=E: solo la fase 2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
+    if (process.env.HUMO_SOLO === 'L') { await parteL(sApi); throw new Error('HUMO_SOLO=L: solo el hilo, fase 1 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'K') { await parteK(sApp, sApi); throw new Error('HUMO_SOLO=K: solo Cuenta C1/C2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
@@ -1295,6 +1380,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     await parteI(sApp, sApi);
     await parteJ(sApp, sApi);
     await parteK(sApp, sApi);
+    await parteL(sApi);
     completo = true;
     }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
