@@ -16,3 +16,4 @@ html[data-conectado] #barra, html[data-conectado] #lateral { display: none; }
 .cn-linea { margin: 0; font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t2); }
 .cn-msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pant-CN1 .pant-cuerpo, .pant-CN2 .pant-cuerpo { display: flex; flex-direction: column; gap: var(--e4); }
+.cn-pregunta, .cn-ok { margin: 0; font: 600 var(--f-cuerpo)/var(--l-lee) var(--body); color: var(--t1); }

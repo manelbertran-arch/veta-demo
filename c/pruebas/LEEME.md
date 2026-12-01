@@ -22,3 +22,5 @@ Fases 2 y 3 (con servidor): `humo.js` partes (E) entrar/salir y (F) la lista de 
 
 Fase 4 (con servidor): `humo.js` parte (G) abrir una tarjeta de Hoy (`#/tarjeta/<id>`, GET hoy/{id}), cambiar su mensaje (`#/tarjeta/<id>/mensaje`, POST borrador con sello) y sus errores.
 El servidor falso añade `POST /_prueba/cambia {id, texto?, estado?}` (otra persona cambia la tarjeta a espaldas de la app) y un teléfono tecleado deja el borrador no íntegro.
+
+Fase 5 (con servidor): `humo.js` parte (H) enviar: la ventana se abre en el mismo toque (`window.open` envuelto para registrarlo), `wa-link`, formulario a `abrir` con solo `vale`, «¿Lo has enviado?» y `enviado`; todos los rechazos y que nada conste como enviado si algo falla.

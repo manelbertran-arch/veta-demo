@@ -395,6 +395,7 @@
       const t = VETA.adaptador.detalle(d);
       if (!t || t.id !== id) return falloDet(id, {codigo: 'fallo'});
       if (!t.pendiente) return quita(id, fraseError({codigo: 'conflicto'}, 'leer'));
+      if (st.t && st.t.sello !== t.sello) { st.vale = false; st.bloqueo = false; } // otro mensaje: el vale de WhatsApp de antes ya no vale
       Object.assign(st, {fase: 'ok', t, t0: Date.now(), error: ''}); VETA.repinta();
     }, e => { if (mia !== gen) return; st.cargando = false; falloDet(id, e); });
   }
@@ -413,6 +414,9 @@
     if (!st || st.fase === 'nuevo' || st.fase === 'cargando') return `<div class="cn-estado" role="status" aria-busy="true"><p>Cargando…</p></div>`;
     if (st.fase === 'error') return `<div class="cn-estado" role="alert"><p>${esc(st.error)}</p>` + UI.boton({tipo: 'secundario', texto: 'Probar otra vez', accion: 'cn-det-reintenta', ancho: false}) + '</div>';
     if (st.fase === 'quitada') return `<div class="cn-estado" role="alert"><p>${esc(st.aviso)}</p></div>`;
+    if (st.fase === 'enviada') {
+      return `<p class="cn-ok" role="status">${esc(st.hora ? 'Enviado a las ' + st.hora + '.' : 'Enviado.')}</p>` + (st.enviado ? R7.tarjeta({de: 'Lo que enviaste', texto: st.enviado, clase: 'cn-msg'}) : '');
+    }
     const t = st.t, lin = A.envio(t).linea;
     const cita = t.cita
       ? `<blockquote class="cn-cita"><p class="cn-cita-t">${esc(t.cita.texto)}</p><footer class="cn-cita-f">${esc(t.cita.cuando)}</footer></blockquote>`
@@ -420,18 +424,72 @@
     return (st.aviso ? `<p class="cn-aviso cn-error" role="alert">${esc(st.aviso)}</p>` : '') + cita +
       (t.borrador.trim() ? R7.tarjeta({veta: true, de: 'El mensaje', texto: t.borrador, clase: 'cn-msg'}) : '') +
       (lin ? `<p class="cn-linea">${esc(lin)}</p>` : '') +
-      (A.puedeEditar(t) ? R7.enlace({texto: 'Cambiar el mensaje', ir: 'tarjeta/' + p.id + '/mensaje'}) : '');
+      (st.vale ? `<p class="cn-pregunta" role="status">¿Lo has enviado?</p>` + R7.enlace({texto: 'Abrir WhatsApp con el mensaje', accion: 'cn-abre-wa'}) : '') +
+      (A.puedeEditar(t) && !st.vale ? R7.enlace({texto: 'Cambiar el mensaje', ir: 'tarjeta/' + p.id + '/mensaje'}) : '');
+  }
+  // ---- enviar (PIDE §5 ter): wa-link → formulario a abrir en una ventana abierta en el MISMO toque → «¿Lo has enviado?» → enviado. VETA no envía nada sola ----
+  const VENTANA = 'veta_wa', NO_WA = 'Ahora no se puede abrir WhatsApp desde aquí.';
+  const sinBloqueo = ['ya_resuelta', 'borrador_cambiado', 'borrador_con_datos']; // estos se resuelven releyendo la tarjeta; los demás cierran la vía: no se ofrece reintentar
+  const puedeEnviar = st => !!st && st.fase === 'ok' && !st.bloqueo && VETA.adaptador.envio(st.t).ok;
+  function abreWa(p) {
+    const st = DET[p.id]; if (!puedeEnviar(st) || st.enviando || st.marcando) return;
+    st.aviso = '';
+    // la ventana se abre AQUÍ, en el mismo toque y antes de esperar nada: tras el fetch el navegador la bloquearía
+    let w = null; try { w = window.open('', VENTANA); if (w) w.opener = null; } catch (e) { w = null; }
+    if (!w) { st.vale = false; st.aviso = NO_WA; VETA.repinta(); return; }
+    st.enviando = true; st.vale = false; VETA.repinta();
+    const mia = gen, cierra = () => { try { w.close(); } catch (e) { /* ya cerrada */ } };
+    VETA.api.waLink(p.id, st.t.sello).then(d => {
+      if (mia !== gen) return cierra(); st.enviando = false;
+      if (!d || typeof d.abrir !== 'string' || typeof d.vale !== 'string' || !d.vale) { cierra(); st.aviso = FALLO_SRV; return VETA.repinta(); }
+      if (!VETA.api.abrirWa(d.abrir, d.vale, VENTANA)) { cierra(); st.aviso = NO_WA; return VETA.repinta(); } // no se abrió: no se pregunta «¿Lo has enviado?»
+      st.vale = true; VETA.repinta();
+    }, e => {
+      cierra(); if (mia !== gen) return; st.enviando = false;
+      if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+      if (e && e.codigo === 'no_existe') return quita(p.id, fraseError(e, 'wa-link'));
+      st.aviso = fraseError(e, 'wa-link');
+      if (e && e.codigo === 'conflicto') { if (!e.motivo || sinBloqueo.indexOf(e.motivo) >= 0) cargaDet(p.id); else st.bloqueo = true; } // otro sello = se relee y se puede volver a tocar
+      VETA.repinta();
+    });
+  }
+  function marcaEnviado(p) {
+    const st = DET[p.id]; if (!st || st.fase !== 'ok' || !st.vale || st.marcando) return; // solo tras un 200 de wa-link en esta vista
+    st.aviso = ''; st.marcando = true; VETA.repinta(); const mia = gen;
+    VETA.api.enviado(p.id).then(d => {
+      if (mia !== gen) return; st.marcando = false;
+      if (!d || d.id !== p.id || d.estado !== 'enviada') { st.aviso = FALLO_SRV; return VETA.repinta(); } // lo que el servidor no confirma no se da por enviado
+      const h = /^\d{4}-\d\d-\d\dT(\d\d:\d\d)/.exec(typeof d.enviado_en === 'string' ? d.enviado_en : '');
+      Object.assign(st, {fase: 'enviada', vale: false, hora: h ? h[1] : null, enviado: typeof d.texto_enviado === 'string' ? d.texto_enviado : ''});
+      SRV.tarjetas = SRV.tarjetas.filter(x => x.id !== p.id); SRV.t = 0; delete BORR[p.id];
+      VETA.repinta();
+    }, e => {
+      if (mia !== gen) return; st.marcando = false;
+      if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+      if (e && e.codigo === 'no_existe') return quita(p.id, fraseError(e, 'enviado'));
+      st.aviso = fraseError(e, 'enviado');
+      if (e && e.codigo === 'conflicto') { st.vale = false; if (['recordatorio_propio', 'audio_sin_revisar', 'borrador_con_marca'].indexOf(e.motivo) >= 0) st.bloqueo = true; else cargaDet(p.id); }
+      VETA.repinta(); // con fallo o sin red se deja volver a tocar «Lo he enviado»: no se marca nada que el servidor no haya aceptado
+    });
   }
   if (VETA.conectado()) VETA.pantalla('CN1', { // sin servidor esta pantalla no existe: la maqueta no cambia
     ruta: 'tarjeta/:id', destino: 'hoy', centra: false,
     titulo: p => { const st = DET[p.id], l = SRV.tarjetas.find(x => x.id === p.id); return (st && st.t && st.t.nombre) || (l && l.nombre) || 'Una cosa de hoy'; },
     sub: p => { const st = DET[p.id]; return st && st.t && st.t.motivo ? st.t.motivo : ''; },
     pinta: p => cuerpoDet(p),
+    nota: p => { const st = DET[p.id]; return puedeEnviar(st) && !st.vale ? 'envio' : ''; },
+    botonFijo: p => {
+      const st = DET[p.id]; if (!st) return '';
+      if (st.fase === 'enviada') return R7.sigue();
+      if (st.fase !== 'ok') return '';
+      if (st.vale) return R7.botones({texto: 'Lo he enviado', accion: 'cn-enviado', deshabilitado: !!st.marcando});
+      return puedeEnviar(st) ? R7.botones({texto: 'Abrir WhatsApp con el mensaje', accion: 'cn-abre-wa', deshabilitado: !!st.enviando}) : '';
+    },
     alMontar: (el, p) => {
       const st = detDe(p.id);
       if (st.fase === 'nuevo' || (st.fase === 'ok' && Date.now() - st.t0 > REFRESCA_DET)) cargaDet(p.id);
     },
-    acciones: {'cn-det-reintenta'(ev, el, p) { detDe(p.id).fase = 'nuevo'; VETA.repinta(); }}
+    acciones: {'cn-det-reintenta'(ev, el, p) { detDe(p.id).fase = 'nuevo'; VETA.repinta(); }, 'cn-abre-wa'(ev, el, p) { abreWa(p); }, 'cn-enviado'(ev, el, p) { marcaEnviado(p); }}
   });
 
   const gancho = () => ({

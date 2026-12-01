@@ -628,6 +628,121 @@ async function parteG(app, api) {
   } finally { await navegador.close(); }
 }
 
+
+// Fase 5: enviar. wa-link → ventana abierta en el mismo toque → formulario POST a abrir con solo `vale` → «¿Lo has enviado?» → enviado
+async function parteH(app, api) {
+  const navegador = await chromium.launch(), errores = [], ID = api.ids;
+  const cors = {'Access-Control-Allow-Origin': app.url};
+  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
+  const cambia = o => fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
+  const ERR = (codigo, motivo) => ({error: Object.assign({codigo, mensaje: 'x'}, motivo ? {motivo} : {})});
+  const ruta = (p, met, re, status, cuerpo) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback()
+    : ro.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo)}));
+  const WAL = /\/wa-link$/, ENV = /\/enviado$/;
+  const TEXTO_A = 'Hola Clara, te escribo por el piso de la calle Ejemplo. ¿Te va bien verlo el jueves por la tarde?';
+  const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.', SINRED = 'Sin conexión. Prueba otra vez cuando tengas red.';
+  const nueva = async (bloqueaVentana) => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+    await p.addInitScript(({b, bloquea}) => { window.VETA_API_BASE = b; window.__abre = []; const o = window.open.bind(window);
+      window.open = function (...a) { window.__abre.push({a, ev: window.event && window.event.type}); return bloquea ? null : o(...a); }; }, {b: api.url, bloquea: !!bloqueaVentana});
+    p.pops = []; p.on('popup', x => p.pops.push(x)); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
+  const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); };
+  const LISTO = '.pant-CN1 :is(.cn-cita,.cn-sin,.cn-estado:not([aria-busy]))';
+  const abre = async (p, id) => { await p.click(`[data-ir="tarjeta/${id}"]`); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, id); await p.waitForSelector(LISTO); };
+  const fijo = p => p.evaluate(() => (document.querySelector('.fijo') || {}).innerText || '');
+  const posts = async re => (await reg()).filter(x => x.metodo === 'POST' && re.test(x.ruta));
+  const aviso = p => p.innerText('.pant-CN1 .cn-error');
+  const toca = async p => { await p.click('[data-accion=cn-abre-wa]'); };
+  const hastaVale = async p => { await toca(p); await p.waitForSelector('[data-accion=cn-enviado]'); };
+  try {
+    await intenta('envío completo', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a);
+      chequea('tarjeta enviable (Clara): botón «Abrir WhatsApp con el mensaje», la promesa «No sale hasta que tú lo envíes.» y todavía ningún «Lo he enviado»', /Abrir WhatsApp con el mensaje/.test(await fijo(p)) && /No sale hasta que tú lo envíes\./.test(await fijo(p)) && !/Lo he enviado/.test(await p.innerText('body')));
+      const pop = p.waitForEvent('popup').catch(() => null); await toca(p); const w = await pop; if (!w) throw new Error('no se abrió ninguna ventana'); await w.waitForURL(/\/_prueba\/pega\/wa/); await p.waitForSelector('[data-accion=cn-enviado]');
+      const ab = await p.evaluate(() => window.__abre);
+      chequea('la ventana la abre la pantalla EN EL MISMO TOQUE (window.open dentro del evento click, con nombre), antes de pedir el vale', ab.length === 1 && ab[0].ev === 'click' && ab[0].a[1] === 'veta_wa', JSON.stringify(ab));
+      const wl = await posts(WAL), ar = await posts(/\/abrir\/wa$/);
+      chequea('POST wa-link con {sello} (el del mensaje leído) en el cuerpo, nunca en la URL', wl.length === 1 && JSON.parse(wl[0].cuerpo).sello === sha(TEXTO_A) && !/sello/.test(wl[0].ruta) && wl[0].bearer);
+      chequea('abrir: formulario POST x-www-form-urlencoded con SOLO el campo `vale`, sin Bearer, y la ventana acaba en la página de WhatsApp (de pega)', ar.length === 1 && /^vale=[^&]+$/.test(ar[0].cuerpo) && /x-www-form-urlencoded/.test(ar[0].tipo) && !ar[0].bearer && /Aquí iría WhatsApp/.test(await w.innerText('body')), JSON.stringify(ar[0]));
+      chequea('tras abrir pregunta «¿Lo has enviado?» con «Lo he enviado»; y NO ha marcado nada: ningún POST enviado y la tarjeta sigue pendiente', /¿Lo has enviado\?/.test(await p.innerText('.pant-CN1')) && /Lo he enviado/.test(await fijo(p)) && (await posts(ENV)).length === 0);
+      await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.cn-ok');
+      const en = await posts(ENV), ok = await p.innerText('.pant-CN1 .cn-ok') + ' ' + await p.innerText('.pant-CN1 .cn-msg');
+      chequea('«Lo he enviado»: POST enviado sin cuerpo; se ve «Enviado a las HH:MM.» y lo enviado tal como lo devolvió el servidor', en.length === 1 && en[0].cuerpo === '' && /^Enviado a las \d\d:\d\d\./.test(ok) && ok.includes(TEXTO_A), ok.slice(0, 160));
+      await p.click('.fijo .r7-boton'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
+      chequea('y la tarjeta ya no está en Hoy', (await p.$$('.cn-tj')).length === 2 && !(await p.$(`[data-ir="tarjeta/${ID.a}"]`)));
+      await p.context().close();
+    });
+    await intenta('no enviables', async () => {
+      const p = await nueva(); await entra(p);
+      await abre(p, ID.c); chequea('sin cita ni sello (Berta): ningún botón de enviar', !(await p.$('[data-accion=cn-abre-wa]')) && (await fijo(p)) === '');
+      await p.goBack(); await p.waitForSelector('.cn-lista'); await abre(p, ID.b);
+      chequea('audio por revisar (Oriol): ningún botón de enviar', !(await p.$('[data-accion=cn-abre-wa]')));
+      await p.goBack(); await p.waitForSelector('.cn-lista'); await abre(p, ID.a);
+      await p.click('.pant-CN1 .r7-enlace'); await p.waitForSelector('#a-msg'); await p.fill('#a-msg', 'Llámame al 600 123 456'); await p.click('[data-accion=cn-guarda]');
+      await p.waitForFunction(() => /Lleva datos que aquí no se enseñan/.test((document.querySelector('.pant-CN1') || {innerText: ''}).innerText));
+      chequea('borrador no íntegro: ningún botón de enviar', !(await p.$('[data-accion=cn-abre-wa]')) && (await fijo(p)) === '' && (await p.evaluate(() => window.__abre)).length === 0 && (await posts(WAL)).length === 0);
+      await p.context().close();
+    });
+    await intenta('wa-link rechazado', async () => {
+      const casos = [['audio_sin_revisar', 'Audio por revisar. Se revisa y se envía desde la web.', true], ['prohibido', 'Este envío no está permitido.', true], ['no_enviable', 'Esto no se envía desde aquí.', true],
+        ['recordatorio_propio', 'Nota para ti. No se envía.', true], ['comprobacion_no_superada', 'Esto no está listo para enviar.', true], ['borrador_con_marca', 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', true],
+        ['borrador_cambiado', 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.', false], [undefined, 'Esto no se puede enviar desde aquí.', false]];
+      for (const [motivo, frase, cierraVia] of casos) {
+        const p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', WAL, 409, ERR('conflicto', motivo));
+        await toca(p); await p.waitForSelector('.pant-CN1 .cn-error'); await p.waitForTimeout(150);
+        const pop = p.pops[0];
+        chequea(`wa-link 409 ${motivo || '(sin motivo)'}: «${frase.slice(0, 38)}…», se cierra la ventana, NO se pregunta «¿Lo has enviado?» ni se marca nada` + (cierraVia ? ' y no se vuelve a ofrecer' : ' y se relee la tarjeta para reintentar'),
+          (await aviso(p)) === frase && !!pop && pop.isClosed() && !(await p.$('[data-accion=cn-enviado]')) && (await posts(ENV)).length === 0 && (await posts(/\/abrir\/wa$/)).length === 0 && (cierraVia ? !(await p.$('[data-accion=cn-abre-wa]')) : !!(await p.$('[data-accion=cn-abre-wa]'))), String(await aviso(p)));
+        await p.context().close();
+      }
+      let p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', WAL, 500, ERR('fallo')); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error'); await p.waitForTimeout(150);
+      chequea('wa-link 500: frase de fallo, ventana cerrada, nada marcado y se puede volver a tocar', (await aviso(p)) === FALLO && p.pops[0].isClosed() && !!(await p.$('[data-accion=cn-abre-wa]')) && !(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await p.route(u => WAL.test(u.pathname), ro => ro.request().method() !== 'POST' ? ro.fallback() : ro.abort()); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error'); await p.waitForTimeout(150);
+      chequea('wa-link sin red: «Sin conexión. Prueba otra vez cuando tengas red.», ventana cerrada, nada marcado y reintentable', (await aviso(p)) === SINRED && p.pops[0].isClosed() && !!(await p.$('[data-accion=cn-abre-wa]')) && !(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'POST', WAL, 404, ERR('no_existe')); await toca(p); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
+      chequea('wa-link 404: «Esto no está en tu lista.», vuelve a Hoy sin la tarjeta y con la ventana cerrada', /Esto no está en tu lista\./.test(await p.innerText('body')) && (await p.$$('.cn-tj')).length === 2 && p.pops[0].isClosed()); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await ruta(p, 'POST', WAL, 401, ERR('sin_sesion')); await toca(p); await p.waitForSelector('#cn-err:not([hidden])');
+      chequea('wa-link 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.» y la ventana cerrada', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && p.pops[0].isClosed()); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a);
+      await ruta(p, 'POST', WAL, 200, {abrir: 'https://otro.example/api/v1/abrir/wa', vale: 'x.y.z'}); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error'); await p.waitForTimeout(150);
+      chequea('wa-link da 200 pero `abrir` apunta a otro origen: «Ahora no se puede abrir WhatsApp desde aquí.», no se envía el formulario, ventana cerrada y no pregunta «¿Lo has enviado?»', (await aviso(p)) === 'Ahora no se puede abrir WhatsApp desde aquí.' && p.pops[0].isClosed() && !(await p.$('[data-accion=cn-enviado]')) && (await posts(/\/abrir\/wa$/)).length === 0); await p.context().close();
+      p = await nueva(true); await entra(p); await abre(p, ID.a); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error');
+      chequea('si el navegador no deja abrir la ventana: «Ahora no se puede abrir WhatsApp desde aquí.», no se pide ningún vale y no se pregunta «¿Lo has enviado?»', (await aviso(p)) === 'Ahora no se puede abrir WhatsApp desde aquí.' && (await posts(WAL)).length === 0 && !(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await p.evaluate(() => { const b = document.querySelector('[data-accion=cn-abre-wa]'); b.click(); b.click(); }); await p.waitForSelector('[data-accion=cn-enviado]');
+      chequea('dos toques seguidos a «Abrir WhatsApp»: un solo vale y una sola ventana', (await posts(WAL)).length === 1 && (await p.evaluate(() => window.__abre.length)) === 1); await p.context().close();
+    });
+    await intenta('enviado rechazado', async () => {
+      let p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await ruta(p, 'POST', ENV, 500, ERR('fallo')); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-error');
+      chequea('enviado 500: frase de fallo, NO consta como enviado (sigue en Hoy y pendiente en el servidor) y se puede reintentar', (await aviso(p)) === FALLO && !!(await p.$('[data-accion=cn-enviado]')) && !(await p.$('.cn-ok')));
+      await p.unrouteAll({behavior: 'ignoreErrors'}); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.cn-ok');
+      chequea('reintentarlo tras el fallo lo marca (una sola vez en el servidor)', (await posts(ENV)).length === 1); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await p.route(u => ENV.test(u.pathname), ro => ro.request().method() !== 'POST' ? ro.fallback() : ro.abort()); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-error');
+      chequea('enviado sin red: «Sin conexión. Prueba otra vez cuando tengas red.» y no consta como enviado', (await aviso(p)) === SINRED && !(await p.$('.cn-ok')) && !!(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await ruta(p, 'POST', ENV, 200, {}); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-error');
+      chequea('enviado 200 sin la forma del contrato: no se da por enviado', !(await p.$('.cn-ok')) && (await aviso(p)) === FALLO); await p.context().close();
+      for (const [motivo, frase] of [['audio_sin_revisar', 'Audio por revisar. Se revisa y se envía desde la web.'], ['borrador_con_marca', 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.'], ['recordatorio_propio', 'Nota para ti. No se envía.']]) {
+        p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await ruta(p, 'POST', ENV, 409, ERR('conflicto', motivo)); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-error');
+        chequea(`enviado 409 ${motivo}: su frase, no consta como enviado y ya no se ofrece «Lo he enviado» ni enviar`, (await aviso(p)) === frase && !(await p.$('.cn-ok')) && !(await p.$('[data-accion=cn-enviado]')) && !(await p.$('[data-accion=cn-abre-wa]'))); await p.context().close();
+      }
+      p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'POST', ENV, 409, ERR('conflicto', 'ya_resuelta')); await p.click('[data-accion=cn-enviado]');
+      await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
+      chequea('enviado 409 ya_resuelta: se relee, «Esto ya no está pendiente aquí.» y vuelve a Hoy sin la tarjeta', /Esto ya no está pendiente aquí\./.test(await p.innerText('body')) && (await p.$$('.cn-tj')).length === 2); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); const MAL = '<img src=x onerror="window.__xss=1">&amp;';
+      await ruta(p, 'POST', ENV, 200, {id: ID.a, estado: 'enviada', enviado_en: '2026-11-30T09:23:01+01:00', texto_enviado: MAL}); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.cn-ok');
+      const h = await p.evaluate(() => ({ok: document.querySelector('.cn-ok').textContent, imgs: document.querySelectorAll('img[src="x"], [onerror]').length, xss: window.__xss || 0, t: document.querySelector('.pant-CN1 .cn-msg p').textContent}));
+      chequea('«Enviado a las 09:23.» con la hora tal como viene (Madrid) y lo enviado escapado: texto, sin nodos ni scripts', h.ok === 'Enviado a las 09:23.' && h.imgs === 0 && h.xss === 0 && h.t === MAL, JSON.stringify(h)); await p.context().close();
+    });
+    await intenta('editar anula el vale', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p);
+      chequea('con el vale abierto no se ofrece cambiar el mensaje (primero se dice si se envió)', !(await p.$('.pant-CN1 .r7-enlace[data-ir]')));
+      await p.evaluate(() => VETA.cn.detDe(Object.keys(VETA.cn.DET)[0]).vale = false); await p.evaluate(() => VETA.repinta());
+      await p.click('.pant-CN1 .r7-enlace[data-ir]'); await p.waitForSelector('#a-msg'); await p.fill('#a-msg', 'Otro texto'); await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await p.waitForSelector('.pant-CN1 .cn-msg');
+      chequea('tras guardar otro mensaje hay que volver a abrir WhatsApp: el botón es «Abrir WhatsApp…» y ya no «Lo he enviado»', /Abrir WhatsApp con el mensaje/.test(await fijo(p)) && !(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
+    });
+    chequea('sin errores de página en toda la fase 5', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
@@ -643,6 +758,7 @@ async function parteG(app, api) {
     await parteE(sApp, sApi);
     await parteF(sApp, sApi);
     await parteG(sApp, sApi);
+    await parteH(sApp, sApi);
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally { await sApp.cierra(); await sApi.cierra(); }
   console.log(filas.join('\n'));
