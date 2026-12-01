@@ -17,6 +17,7 @@ const {chromium} = require('playwright');
 const crypto = require('crypto');
 const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
 
+const fetchP = (u, o = {}) => fetch(u, {signal: AbortSignal.timeout(5000), ...o}); // los /_prueba/* del propio guion nunca esperan más de 5 s
 const filas = []; let fallos = 0;
 const chequea = (nombre, ok, detalle = '') => { filas.push(`${ok ? 'OK ' : 'FALLA'} ${nombre}${detalle ? ' · ' + detalle : ''}`); if (!ok) fallos++; };
 const ONCE = ['id', 'orden', 'tipo', 'nombre', 'motivo', 'estado', 'cita', 'borrador', 'borrador_integro', 'borrador_sello', 'audio_revisado'];
@@ -107,16 +108,16 @@ async function parteB(api) {
   chequea('wa-link con sello bueno: 200 {abrir relativo, vale}', r.status === 200 && wl.abrir === '/api/v1/abrir/wa' && !!wl.vale);
   r = await u('abrir/wa', {method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({vale: wl.vale})});
   chequea('abrir con vale: 303 a una URL local de pega, nunca wa.me', r.status === 303 && !/wa\.me/.test(r.headers.get('location')) && r.headers.get('location').startsWith(api.url), r.headers.get('location'));
-  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: true})});
+  await fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: true})});
   chequea('wa-link con un contacto sin teléfono: 409 conflicto/sin_telefono (diagnóstico del backend, tras la guarda de audio)', (await cod(await post(`hoy/${a.id}/wa-link`, {sello: a.borrador_sello}, tok))) === '409 conflicto/sin_telefono');
-  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: false})});
+  await fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: false})});
   chequea('wa-link con audio_revisado false: 409 conflicto/audio_sin_revisar', (await cod(await post(`hoy/${b.id}/wa-link`, {sello: b.borrador_sello}, tok))) === '409 conflicto/audio_sin_revisar');
   chequea('wa-link sin sello (cuerpo vacío): 422 datos_mal/sello_ausente', (await cod(await u(`hoy/${a.id}/wa-link`, {method: 'POST', headers: {Authorization: 'Bearer ' + tok}}))) === '422 datos_mal/sello_ausente');
   chequea('estado con vocablo ajeno: 422 datos_mal', (await cod(await post(`hoy/${a.id}/estado`, {estado: 'enviada'}, tok))) === '422 datos_mal');
   r = await post(`hoy/${a.id}/borrador`, {texto: 'Hola, [Teléfono] y [telefono] no son marcas.', sello: a.borrador_sello}, tok);
   chequea('borrador con `[Teléfono]` o `[telefono]` (otra mayúscula o sin tilde): no es marca, 200 (hoy_borrador.md)', r.status === 200, String(r.status));
   chequea('borrador con `[teléfono]`: 422 datos_mal/borrador_con_marca', (await cod(await post(`hoy/${a.id}/borrador`, {texto: 'Llama al [teléfono] de Jordi', sello: (await r.json()).borrador_sello}, tok))) === '422 datos_mal/borrador_con_marca');
-  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, texto: 'Llámame al 612 345 678 hoy.'})});
+  await fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, texto: 'Llámame al 612 345 678 hoy.'})});
   r = await post(`hoy/${a.id}/enviado`, null, tok, {body: ''}); const env = await r.json();
   chequea('enviado: texto_enviado sale REDACTADO (el teléfono del crudo no sale), como dice hoy_envio.md', r.status === 200 && env.texto_enviado === 'Llámame al [teléfono] hoy.' && !/\d{3}/.test(env.texto_enviado), JSON.stringify(env));
   const FRACC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}[+-]\d\d:\d\d$/;
@@ -143,7 +144,7 @@ async function parteB(api) {
 // Fase 1: VETA.api con app y API en orígenes distintos. `app` sirve la maqueta; `api` es el API falso con CORS para `app`.
 async function parteC(app, api, muerta) {
   const navegador = await chromium.launch(), peticiones = [], errores = [];
-  const reinicia = () => fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+  const reinicia = () => fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
   try {
     await reinicia();
     const pg = await navegador.newPage();
@@ -181,7 +182,7 @@ async function parteC(app, api, muerta) {
     chequea('funciones finas: tarjeta, guardarBorrador (sello nuevo), estado, waLink, enviado, resultado, aprender, leido, vetaHoy',
       fine.tarjeta && fine.tarjeta.id === a.id && fine.guardar && fine.guardar.borrador_sello && fine.estado && fine.estado.estado === 'no-hace-falta' && wl && wl.abrir === '/api/v1/abrir/wa' && wl.vale &&
       fine.enviado && fine.enviado.estado === 'enviada' && fine.resultado && fine.resultado.resultado === 'reply' && fine.aprender && fine.aprender.registrado === true && fine.leido && fine.leido.hoy && fine.vetaHoy && fine.vetaHoy.cerradas === 3, JSON.stringify(fine).slice(0, 200));
-    const reg = await (await fetch(api.url + '/_prueba/registro')).json();
+    const reg = await (await fetchP(api.url + '/_prueba/registro')).json();
     const sinCuerpo = reg.find(x => x.ruta.endsWith('/enviado'));
     chequea('rutas y cuerpos exactos: enviado sin cuerpo, borrador {texto, sello}, wa-link {sello}, estado {estado}', sinCuerpo && sinCuerpo.metodo === 'POST' && sinCuerpo.cuerpo === '' &&
       reg.some(x => x.ruta === `/api/v1/hoy/${a.id}/borrador` && x.cuerpo === JSON.stringify({texto: 'Hola, te llamo mañana.', sello: a.borrador_sello})) &&
@@ -226,7 +227,7 @@ async function parteC(app, api, muerta) {
     const [pop, lanzo] = await Promise.all([pg.waitForEvent('popup', {timeout: 4000}).catch(() => null),
       ev(([x, v]) => { window.open('', 'veta_wa_prueba'); return VETA.api.abrirWa(x, v, 'veta_wa_prueba'); }, [w.abrir, w.vale]).catch(() => 'contexto destruido')]);
     const llego = pop ? await pop.waitForURL(u => u.origin === api.url && u.pathname === '/_prueba/pega/wa', {timeout: 4000}).then(() => true, () => false) : false;
-    const reg2 = await (await fetch(api.url + '/_prueba/registro')).json(), post = reg2.filter(x => x.ruta === '/api/v1/abrir/wa').pop();
+    const reg2 = await (await fetchP(api.url + '/_prueba/registro')).json(), post = reg2.filter(x => x.ruta === '/api/v1/abrir/wa').pop();
     chequea('abrirWa: envía el formulario a la ventana con nombre (la propia ventana no navega), solo el campo vale, sin Bearer, y quita el formulario',
       lanzo === true && llego && pg.url() === urlApp && (await ev(() => document.forms.length)) === formas && post && post.metodo === 'POST' && post.bearer === false && /^application\/x-www-form-urlencoded/.test(post.tipo) && post.cuerpo === 'vale=' + encodeURIComponent(w.vale),
       `lanzo=${lanzo} llego=${llego} app=${pg.url()} · ${JSON.stringify(post)}`);
@@ -237,7 +238,7 @@ async function parteC(app, api, muerta) {
 // Fase 1 (cierre): defectos hallados en la verificación independiente de api.js. Cada caso usa una página propia: si falla, no arrastra a los demás.
 async function parteD(app, api) {
   const navegador = await chromium.launch(), K = 'veta_api_v1';
-  const reinicia = () => fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+  const reinicia = () => fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
   const nueva = async () => {
     const pg = await navegador.newPage();
     await pg.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
@@ -311,7 +312,7 @@ async function parteD(app, api) {
     chequea('cuerpo cíclico: rechaza {0, fallo} (sin lanzar) y no deja el temporizador vivo', r.res && r.res.codigo === 'fallo' && r.res.estado === 0 && r.vivos === 0, JSON.stringify(r));
     await pg.close();
     // 3 y 6) abrirWa: sin destino no envía; solo se envía al origen de la base y a /api/v1/abrir/wa
-    const registroAbrir = async () => (await (await fetch(api.url + '/_prueba/registro')).json()).filter(x => /abrir\/wa/.test(x.ruta)).length;
+    const registroAbrir = async () => (await (await fetchP(api.url + '/_prueba/registro')).json()).filter(x => /abrir\/wa/.test(x.ruta)).length;
     const intentoAbrir = async (abrir, conDestino) => {
       await reinicia(); const p = await nueva(), otras = [];
       const w = await p.evaluate(async () => { const h = (await VETA.api.hoy()).tarjetas[0]; return VETA.api.waLink(h.id, h.borrador_sello); });
@@ -333,7 +334,7 @@ async function parteD(app, api) {
 // Fase 2: entrar y salir de verdad con el formulario de correo de #/entrar, contra VETA.api (app y API en orígenes distintos)
 async function parteE(app, api) {
   const navegador = await chromium.launch(), errores = [];
-  const reinicia = () => fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+  const reinicia = () => fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
   const cors = {'Access-Control-Allow-Origin': app.url};
   const nueva = async () => { const c = await navegador.newContext(), p = await c.newPage(); await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
     p.on('pageerror', e => errores.push('pageerror: ' + e.message)); await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); return p; };
@@ -388,7 +389,7 @@ async function parteE(app, api) {
     const cu = await p.innerText('body');
     chequea('Cuenta: la oficina que dice el servidor, «Cerrar sesión» y la línea fija; nada de la maqueta', /Oficina de pruebas/.test(cu) && /Cierra también tu sesión en la web y en tus otros dispositivos\./.test(cu) && !/Laura|Idioma|Desconectar WhatsApp/.test(cu), cu.slice(0, 160));
     await p.click('[data-accion=cierra-sesion]'); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#c-correo');
-    const reg = await (await fetch(api.url + '/_prueba/registro')).json();
+    const reg = await (await fetchP(api.url + '/_prueba/registro')).json();
     chequea('salir: llama a POST sesion/salir, borra el token y vuelve a Entrar sin frase', reg.some(x => x.metodo === 'POST' && /sesion\/salir$/.test(x.ruta)) && (await p.evaluate(() => sessionStorage.getItem('veta_api_v1'))) === null && (await err(p)) === '');
     await p.reload(); await p.waitForSelector('#c-correo');
     chequea('tras salir, recargar no recupera la sesión', (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion())));
@@ -401,7 +402,7 @@ async function parteE(app, api) {
     // 401 en una ruta con sesión: «Tu sesión ha caducado»
     await llena(p, 'agente@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio');
     await p.evaluate(() => { VETA.api.yo().catch(() => VETA.sesionCaducada()); }); // una lectura cualquiera con el token ya muerto
-    await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+    await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
     await p.evaluate(() => VETA.api.yo().catch(() => VETA.sesionCaducada())); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#cn-err:not([hidden])');
     chequea('401 con sesión: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await err(p)) === 'Tu sesión ha caducado. Entra de nuevo.' && !(await p.evaluate(() => VETA.api.haySesion())), await err(p));
     chequea('sin errores de página en toda la fase 2', errores.length === 0, errores.slice(0, 3).join(' | '));
@@ -419,7 +420,7 @@ async function parteF(app, api) {
     : ro.fulfill({status, contentType: 'application/json', headers: cors, body: typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)}));
   const entra = async (p, esperaLista = true) => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
     await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); if (esperaLista) await p.waitForFunction(() => document.querySelector('.cn-lista, .cn-estado:not([aria-busy])') || (document.querySelector('.r7-hola-f') || {}).textContent); };
-  const nueva = async (inicio) => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage();
+  const nueva = async (inicio) => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage();
     await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); if (inicio) await inicio(p); return p; };
   const frase = p => p.innerText('.r7-hola-f');
   try {
@@ -508,15 +509,15 @@ const intenta = async (nombre, f) => { try { await f(); } catch (e) { chequea(no
 async function parteG(app, api) {
   const navegador = await chromium.launch(), errores = [], ID = api.ids;
   const cors = {'Access-Control-Allow-Origin': app.url};
-  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
-  const cambia = o => fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
+  const reg = async () => (await fetchP(api.url + '/_prueba/registro')).json();
+  const cambia = o => fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
   const ERR = (codigo, motivo) => ({error: Object.assign({codigo, mensaje: 'x'}, motivo ? {motivo} : {})});
   const ruta = (p, met, re, status, cuerpo) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback()
     : ro.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo)}));
   const DET = /^\/api\/v1\/hoy\/[a-z2-7]{26}$/, BOR = /^\/api\/v1\/hoy\/[a-z2-7]{26}\/borrador$/;
   const TJ = extra => Object.assign({id: ID.a, orden: 1, tipo: 'seller', nombre: 'Clara Ventura', motivo: 'Seguimiento', estado: 'pendiente',
     cita: {texto: '«Hola»', fecha: '2026-11-27T18:42:00+01:00', mensaje: 'm'.repeat(26), chat: 'c'.repeat(26)}, borrador: 'Hola', borrador_integro: true, borrador_sello: 's'.repeat(64), audio_revisado: null}, extra);
-  const nueva = async () => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+  const nueva = async () => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
     await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
   const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
     await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); };
@@ -679,15 +680,15 @@ async function parteG(app, api) {
 async function parteH(app, api) {
   const navegador = await chromium.launch(), errores = [], ID = api.ids;
   const cors = {'Access-Control-Allow-Origin': app.url};
-  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
-  const cambia = o => fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
+  const reg = async () => (await fetchP(api.url + '/_prueba/registro')).json();
+  const cambia = o => fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
   const ERR = (codigo, motivo) => ({error: Object.assign({codigo, mensaje: 'x'}, motivo ? {motivo} : {})});
   const ruta = (p, met, re, status, cuerpo) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback()
     : ro.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo)}));
   const WAL = /\/wa-link$/, ENV = /\/enviado$/;
   const TEXTO_A = 'Hola Clara, te escribo por el piso de la calle Ejemplo. ¿Te va bien verlo el jueves por la tarde?';
   const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.', SINRED = 'Sin conexión. Prueba otra vez cuando tengas red.';
-  const nueva = async (bloqueaVentana) => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+  const nueva = async (bloqueaVentana) => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
     await p.addInitScript(({b, bloquea}) => { window.VETA_API_BASE = b; window.__abre = []; const o = window.open.bind(window);
       window.open = function (...a) { window.__abre.push({a, ev: window.event && window.event.type}); return bloquea ? null : o(...a); }; }, {b: api.url, bloquea: !!bloqueaVentana});
     p.pops = []; p.on('popup', x => p.pops.push(x)); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
@@ -731,7 +732,7 @@ async function parteH(app, api) {
     });
     await intenta('hora con y sin fracción de segundo', async () => {
       for (const frac of [true, false]) {
-        const p = await nueva(); await fetch(api.url + '/_prueba/fraccion', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({on: frac})});
+        const p = await nueva(); await fetchP(api.url + '/_prueba/fraccion', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({on: frac})});
         await entra(p); await abre(p, ID.a); await hastaVale(p); const resp = p.waitForResponse(r => ENV.test(new URL(r.url()).pathname)); await p.click('[data-accion=cn-enviado]');
         const j = await (await resp).json(); await p.waitForSelector('.cn-ok', {timeout: 1500}).catch(() => null);
         const m = /T(\d\d:\d\d)/.exec(j.enviado_en || ''), ok = await p.innerText('.pant-CN1 .cn-ok', {timeout: 500}).catch(() => '');
@@ -822,15 +823,15 @@ async function parteH(app, api) {
 async function parteI(app, api) {
   const navegador = await chromium.launch(), errores = [], ID = api.ids;
   const cors = {'Access-Control-Allow-Origin': app.url};
-  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
-  const cambia = o => fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
+  const reg = async () => (await fetchP(api.url + '/_prueba/registro')).json();
+  const cambia = o => fetchP(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
   const ERR = (codigo, motivo) => ({error: Object.assign({codigo, mensaje: 'x'}, motivo ? {motivo} : {})});
   const ruta = (p, met, re, status, cuerpo) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback()
     : ro.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo)}));
   const sinRed = (p, met, re) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback() : ro.abort());
   const EST = /\/estado$/, RES = /\/resultado$/, APR = /\/aprender$/, ENV = /\/enviado$/, LEI = /\/leido$/, VH = /\/veta-hoy$/;
   const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.', SINRED = 'Sin conexión. Prueba otra vez cuando tengas red.';
-  const nueva = async () => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+  const nueva = async () => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
     await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
   const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
     await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); };
@@ -1035,14 +1036,14 @@ async function parteI(app, api) {
 // en modo maqueta (si no, «no está» en modo conectado no probaría nada) y de que con servidor no hay ni rastro, ni por pantalla ni por ruta ni por hoja.
 async function parteJ(app, api) {
   const navegador = await chromium.launch(), errores = [], ID = api.ids;
-  const nueva = async conServidor => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+  const nueva = async conServidor => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
     if (conServidor) await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
   // lo que cuenta como «ofrecido»: texto del DOM entero (visible o no), acciones y hojas tocables
   const rastro = p => p.evaluate(() => ({texto: document.documentElement.textContent, hojas: [...document.querySelectorAll('[data-hoja]')].map(e => e.dataset.hoja),
     acciones: [...document.querySelectorAll('[data-accion]')].map(e => e.dataset.accion), chat: !!document.querySelector('[data-chat],.burbujas,.burbuja')}));
   const vigilaHojas = p => p.evaluate(() => { if (window.__hojas) return; window.__hojas = []; const h = VETA.hoja; VETA.hoja = (id, d) => { window.__hojas.push(id); return h(id, d); }; });
   const hojasAbiertas = p => p.evaluate(() => window.__hojas || []);
-  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
+  const reg = async () => (await fetchP(api.url + '/_prueba/registro')).json();
   const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
     await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); await vigilaHojas(p); };
   // el estado de la maqueta, como lo dejaría un usuario: la cola de Laura hecha (?momento=fin, el atajo de la propia maqueta) y Montse (dirección) preguntando por una operación suya
@@ -1119,10 +1120,22 @@ async function parteJ(app, api) {
   } finally { await navegador.close(); }
 }
 
+const informe = () => {
+  console.log(filas.join('\n'));
+  console.log(fallos ? `\nHUMO: ${fallos} comprobación(es) fallan.` : `\nHUMO: ${filas.length} comprobaciones, todas bien.`);
+};
+const TOPE_S = Number(process.env.HUMO_TOPE_S) > 0 ? Number(process.env.HUMO_TOPE_S) : 600; // límite global; HUMO_TOPE_S lo cambia
+setTimeout(() => { informe(); console.log(`HUMO: límite global agotado (${TOPE_S} s)`); process.exit(2); }, TOPE_S * 1000).unref(); // unref: no alarga una corrida buena
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
   try {
+    if (process.env.HUMO_AUTOPRUEBA === 'cuelgue') { // autoprueba del arnés: deja una conexión abierta a medias y comprueba que el proceso termina igual
+      const sock = require('net').connect(sApp.puerto, '127.0.0.1'); sock.on('error', () => {});
+      await new Promise(r => sock.on('connect', r)); sock.write('POST /_prueba/cambia HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"id":'); // petición activa a medias (cuerpo que no llega): ni está ociosa ni se cierra sola
+      chequea('autoprueba: conexión colgada contra el servidor falso (el proceso debe terminar igualmente)', true);
+    } else {
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
@@ -1139,9 +1152,12 @@ async function parteJ(app, api) {
     await parteH(sApp, sApi);
     await parteI(sApp, sApi);
     await parteJ(sApp, sApi);
+    }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
-  finally { await sApp.cierra(); await sApi.cierra(); }
-  console.log(filas.join('\n'));
-  console.log(fallos ? `\nHUMO: ${fallos} comprobación(es) fallan.` : `\nHUMO: ${filas.length} comprobaciones, todas bien.`);
-  process.exit(fallos ? 1 : 0);
+  finally {
+    informe(); // el informe sale ANTES de cerrar: un cierre que se cuelga no puede taparlo
+    const rc = fallos ? 1 : 0;
+    try { await Promise.race([Promise.allSettled([sApp.cierra(), sApi.cierra()]), new Promise(r => setTimeout(r, 6000))]); } catch (e) { /* el rc sale igual */ }
+    process.exit(rc);
+  }
 })();

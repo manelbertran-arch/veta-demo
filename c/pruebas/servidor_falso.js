@@ -274,7 +274,10 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
   }
 
   return new Promise(ok => srv.listen(puerto, '127.0.0.1', () => ok({
-    url: `http://127.0.0.1:${srv.address().port}`, puerto: srv.address().port, ids: ID, reinicia, cierra: () => new Promise(r => srv.close(r))
+    url: `http://127.0.0.1:${srv.address().port}`, puerto: srv.address().port, ids: ID, reinicia, cierra: () => new Promise(r => { // corta las conexiones vivas y nunca espera más de 5 s
+      const t = setTimeout(r, 5000); srv.close(() => { clearTimeout(t); r(); });
+      if (typeof srv.closeAllConnections === 'function') srv.closeAllConnections();
+    })
   })));
 }
 
