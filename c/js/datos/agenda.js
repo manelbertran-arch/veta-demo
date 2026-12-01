@@ -13,7 +13,7 @@
    VETA.agenda (la API de los carriles A-D; solo Laura, papel agente):
      ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
-     deshazEnlace(c) · cosaSinVuelta(cosa) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
+     deshazEnlace(c) · cosaSinVuelta(cosa) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · puedeRecuperar(id) · recupera(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
      citaPresupuesto(c) · sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
@@ -191,6 +191,9 @@
   const ANULABLE = ['confirmada', 'esperando-propietario', 'propuesta'];
   A.puedeAnular = id => { const v = A.visita(id); return !!v && !v.pasada && ANULABLE.indexOf(v.estado) >= 0; };
   A.anula = id => (A.puedeAnular(id) ? cambia(id, () => ({estado: 'anulada'})).estado : null);
+  // N4 · «Recuperar la visita»: una anulada vuelve al estado que tenía antes de anularla (la hora y el propietario también) y vuelve a salir en las listas
+  A.puedeRecuperar = id => { const v = A.visita(id), ov = lee('ag.v.' + id, null); return !!v && !v.pasada && v.estado === 'anulada' && !!ov && (ov.prev || []).length > 0; };
+  A.recupera = id => (A.puedeRecuperar(id) ? A.deshaz(id).estado : null);
   // el selector de «Avisar al propietario»: es un ajuste de la visita, no una acción que se deshaga
   A.ponPropietario = (id, modo) => {
     if (['no', 'avisar', 'preguntar'].indexOf(modo) < 0) return null;

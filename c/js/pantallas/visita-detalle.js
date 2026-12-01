@@ -5,7 +5,7 @@
        encaje solo si existen los dos datos) · piso con cómo llegar · «Para entrar» (portal y llaves) · «Propietario» (nombre y teléfono) · «Notas del piso» ·
        «Avisar al propietario» · «Lo que ha salido» · «Grabar una nota de voz». Pie: pendiente → «Proponer otra hora» / «Aprobar»; esperando al propietario →
        «El propietario ha dicho que sí»; con otra hora propuesta → «{Toni} ha dicho que sí» (simulado) y «Proponer otra hora» (I3). Una visita puesta, esperando al
-       propietario o con otra hora propuesta, mientras no haya pasado, lleva «Cambiar la visita»: «Proponer otra hora» y «Anular la visita» (con «Deshacer»).
+       propietario o con otra hora propuesta, mientras no haya pasado, lleva «Cambiar la visita»: «Proponer otra hora» y «Anular la visita» (con «Deshacer»). Una anulada tiene pie con «Recuperar la visita» (N4): vuelve al estado que tenía y a las listas.
      · las 4 de Verdi (r7a2) conservan su cara de siempre y suman los mismos bloques de piso: «Para entrar», «Propietario», «Notas del piso» y la nota de voz.
    Nada sale de la demo: el teléfono y Google Maps solo avisan; «Aprobar» y «Deshacer» los pone VETA.ag (data-ag-aprueba) y el dato, VETA.agenda.
    Al propietario nunca se le dice el nombre del comprador (los mensajes salen de VETA.agenda.mensajes). */
@@ -91,7 +91,8 @@
     },
     botonFijo: p => {
       const v = deAgenda(p); if (!v) return base.botonFijo(p);
-      if (v.pasada || v.estado === 'anulada') return '';
+      if (v.estado === 'anulada') return A().puedeRecuperar(v.id) ? r7.botones({texto: 'Recuperar la visita', accion: 'recupera'}) : '';   // N4: la anulada tiene vuelta atrás después de los 5 s del aviso
+      if (v.pasada) return '';
       if (v.estado === 'propuesta') return r7.botones({texto: `${quien(v)} ${plural(v) ? 'han' : 'ha'} dicho que sí`, accion: 'acepta'}, {texto: 'Proponer otra hora', hoja: 'ag-otra-hora', datos: {id: v.id}});
       if (v.estado === 'pendiente') return r7.botones({texto: 'Aprobar', accion: 'aprueba', icono: 'check'}, {texto: 'Proponer otra hora', hoja: 'ag-otra-hora', datos: {id: v.id}})
         .replace('data-accion="aprueba"', `data-ag-aprueba="${esc(v.id)}"`);   // lo recoge el oyente único de VETA.ag (aprueba + aviso con «Deshacer»)
@@ -112,6 +113,12 @@
         const v = deAgenda(p); if (!v || !A().anula(v.id)) return;
         VETA.repinta();
         VETA.aviso('Visita anulada.', {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
+      },
+      // N4 · «Recuperar la visita»: vuelve a lo que era (confirmada, esperando al propietario u otra hora propuesta) y a las listas. Sin diálogo, como «Anular la visita»
+      recupera(ev, el, p) {
+        const v = deAgenda(p); if (!v || !A().recupera(v.id)) return;
+        VETA.repinta();
+        VETA.aviso('Visita recuperada.');
       },
       voz() { VETA.dictar('libre'); },
       modo(ev, el, p) { const v = deAgenda(p); if (v && A().ponPropietario(v.id, el.dataset.valor)) VETA.repinta(); },
