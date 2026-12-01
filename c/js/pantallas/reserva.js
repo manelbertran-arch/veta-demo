@@ -38,7 +38,7 @@
       const corto = a.corto(c), e = enviado(c);
       // ya enviado: el final de siempre (✓ + qué + hora + Deshacer), lo que salió y la puerta a lo que ve el cliente
       if (e) {
-        return r7.hecho({texto: 'Enlace enviado a ' + corto, hora: VETA.fecha.hora(e.hora), deshacer: 'deshaz'}) +
+        return r7.hecho({texto: 'Enlace enviado a ' + corto, hora: VETA.fecha.hora(e.hora), deshacer: a.puedeDeshacerEnlace(c) ? 'deshaz' : null}) +
           r7.tarjeta({i: 1, de: 'A ' + corto, texto: a.mensajeEnlace(c, e.piso)}) +
           r7.enlace({i: 2, texto: 'Ver lo que ve ' + corto, accion: 'ver'});
       }

@@ -182,7 +182,14 @@
     return A.visita(id);
   };
   // una visita pedida por el enlace: nace «pendiente» (la agente decide siempre)
+  // I2 (auditoría) · UNA petición viva por cliente y piso: si vuelve a abrir el enlace y elige otra hora, la que tenía sin confirmar se mueve a la nueva; no se apila otra
   A.pide = (c, piso, iso) => {
+    const l = lee('ag.nuevas', []), viva = l.find(x => { if (x.cliente !== c || x.piso !== piso) return false; const v = A.visita(x.id); return !!v && !v.pasada && (v.estado === 'pendiente' || v.estado === 'propuesta'); });
+    if (viva) {
+      pon('ag.nuevas', l.map(x => (x.id === viva.id ? Object.assign({}, x, {iso, pedidaISO: ahoraISO()}) : x)));
+      const ov = lee('ag.v.' + viva.id, null); if (ov) pon('ag.v.' + viva.id, Object.assign({}, ov, {estado: 'pendiente', iso}));
+      return viva.id;
+    }
     const seq = lee('ag.seq', 0) + 1; pon('ag.seq', seq);
     const id = 'ag-n' + seq;
     pon('ag.nuevas', lee('ag.nuevas', []).concat([{id, cliente: c, piso, iso, estado: 'pendiente', via: 'enlace', pedidaISO: ahoraISO()}]));
@@ -239,6 +246,8 @@
     const e = lee('ag.enlaces', {}); e[c] = {piso, hora: ahoraISO(), cosa: s ? s.cosa : null, orden: k ? k.orden : null}; pon('ag.enlaces', e);
     return e[c];
   };
+  // I2 · con una hora ya pedida por ese enlace no se deshace el envío (quedarían peticiones huérfanas y Marta «sin contestar» a la vez): la pantalla no ofrece «Deshacer»
+  A.puedeDeshacerEnlace = c => !!A.enlace(c) && !lee('ag.nuevas', []).some(x => x.cliente === c && !!A.visita(x.id));
   A.deshazEnlace = c => {
     const e = lee('ag.enlaces', {}), x = e[c]; if (!x) return;
     if (x.cosa && enlaceVivo(x)) M().deshaz(x.cosa);   // un enlace que el núcleo ya deshizo no vuelve a tocar la cosa
