@@ -19,7 +19,9 @@ const CTYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8'};
 const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
-const SELLO_MAL = /\[(teléfono|correo|dirección|cuenta)\]?/i; // marca de redacción, entera o truncada
+// marca de redacción, entera o truncada (hoy_borrador.md: `[teléfono]`, `[correo]`, `[dirección]`, `[teléfono…`). Distingue mayúsculas y tilde: `[Teléfono]` y `[telefono]` NO son marcas (texto de la agente).
+const SELLO_MAL = /\[(teléfono|correo|dirección|cuenta)\]?/; // `cuenta`: SIN CONTRATO (el contrato no la nombra)
+const TEL = /\d{3}[ .]?\d{3}[ .]?\d{3}/g, redacta = x => String(x).replace(TEL, '[teléfono]'); // SIN CONTRATO: la forma de «dato» que se redacta (aquí, un teléfono)
 
 // ---- los datos: tres tarjetas inventadas, once claves, sin euros ----
 const ID = {a: 'k3j5q7m2x4v6b2n4c6d2f4g6h2', b: 'p2q3r4s5t6u7a2b3c4d5e6f7g2', c: 'm7n6b5v4c3x2z7l6k5j4h3g2f4'};
@@ -182,8 +184,8 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
         if (!b.texto.trim()) return E422(req, res, 'borrador_vacio');
         if (b.texto.length > 4096) return E422(req, res, 'borrador_largo');
         // un teléfono tecleado se guarda, pero el borrador vuelve a servirse redactado y ya no es íntegro (hoy_borrador.md: «un texto con un teléfono tecleado se guarda, pero vuelve `false`»)
-        const TEL = /\d{3}[ .]?\d{3}[ .]?\d{3}/g, tel = TEL.test(b.texto);
-        t._crudo = b.texto; t.borrador = tel ? b.texto.replace(TEL, '[teléfono]') : b.texto; t.borrador_integro = !tel;
+        const tel = redacta(b.texto) !== b.texto;
+        t._crudo = b.texto; t.borrador = redacta(b.texto); t.borrador_integro = !tel;
         t.borrador_sello = tel ? null : sha(b.texto); // SIN CONTRATO: el sello del 200 cuando el texto guardado ya no es íntegro (aquí null: «no nulo solo si íntegro»)
         return json(req, res, 200, {id: t.id, borrador_integro: t.borrador_integro, borrador_sello: t.borrador_sello});
       }
@@ -217,13 +219,13 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
         return json(req, res, 200, {abrir: '/api/v1/abrir/wa', vale});
       }
       case 'enviado': {
-        if (t.estado === 'enviada') return json(req, res, 200, {id: t.id, estado: 'enviada', enviado_en: t.enviado_en, texto_enviado: t._crudo});
+        if (t.estado === 'enviada') return json(req, res, 200, {id: t.id, estado: 'enviada', enviado_en: t.enviado_en, texto_enviado: redacta(t._crudo)});
         if (t.estado !== 'pendiente' && t.estado !== 'aplazada') return E409(req, res, 'ya_resuelta');
         if (t.tipo === 'recordatorio') return E409(req, res, 'recordatorio_propio');
         if (SELLO_MAL.test(t._crudo)) return E409(req, res, 'borrador_con_marca');
         if (t.audio_revisado === false) return E409(req, res, 'audio_sin_revisar');
         t.estado = 'enviada'; t.enviado_en = madrid();
-        return json(req, res, 200, {id: t.id, estado: 'enviada', enviado_en: t.enviado_en, texto_enviado: t._crudo});
+        return json(req, res, 200, {id: t.id, estado: 'enviada', enviado_en: t.enviado_en, texto_enviado: redacta(t._crudo)});
       }
       case 'aprender': {
         if (!esObj(c.valor) || !ALCANCES.includes(b.alcance)) return E422(req, res, null, [{campo: 'alcance', mensaje: 'Valor no admitido.'}]); // SIN CONTRATO: `mensaje` del 422 de aprender
@@ -246,7 +248,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
     if (ruta === '/_prueba/registro') return json(req, res, 200, registro);
     if (ruta === '/_prueba/cambia' && req.method === 'POST') { // otra persona (la web) cambia la tarjeta a espaldas de la app: {id, texto?, estado?}
       const b = JSON.parse(texto || '{}'), t = tarjetas.find(x => x.id === b.id); if (!t) return E404(req, res);
-      if (typeof b.texto === 'string') { t._crudo = t.borrador = b.texto; t.borrador_sello = sha(b.texto); }
+      if (typeof b.texto === 'string') { t._crudo = b.texto; t.borrador = redacta(b.texto); t.borrador_integro = t.borrador === b.texto; t.borrador_sello = t.borrador_integro ? sha(b.texto) : null; }
       if (typeof b.estado === 'string') t.estado = b.estado;
       return json(req, res, 200, {ok: true});
     }

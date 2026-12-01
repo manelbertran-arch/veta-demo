@@ -56,7 +56,7 @@ async function parteA(base) {
     // base: solo un origen absoluto http(s) activa la capa; cualquier otra cosa es modo maqueta (nunca peticiones)
     const bs = await pg.evaluate(() => {
       const act = v => { window.VETA_API_BASE = v; return VETA.api.activa(); };
-      const malos = ['/', '/api', 'api.example.com', 'ftp://x.test', 'javascript:1', 'http://', '   ', 42].map(v => [String(v), act(v)]).filter(x => x[1]);
+      const malos = ['/', '/api', 'api.example.com', 'ftp://x.test', 'javascript:1', 'http://', '   ', 42, 'http://127.0.0.1:9/api', 'https://api.example.com/v1/', 'https://api.example.com/?a=1', 'https://api.example.com/#x', 'https://u:p@api.example.com'].map(v => [String(v), act(v)]).filter(x => x[1]);
       const buenos = ['http://127.0.0.1:9', 'http://127.0.0.1:9/', ' https://api.example.com '].map(v => act(v));
       delete window.VETA_API_BASE; return {malos, buenos, final: VETA.api.activa()};
     });
@@ -109,6 +109,12 @@ async function parteB(api) {
   chequea('wa-link con audio_revisado false: 409 conflicto/audio_sin_revisar', (await cod(await post(`hoy/${b.id}/wa-link`, {sello: b.borrador_sello}, tok))) === '409 conflicto/audio_sin_revisar');
   chequea('wa-link sin sello (cuerpo vacío): 422 datos_mal/sello_ausente', (await cod(await u(`hoy/${a.id}/wa-link`, {method: 'POST', headers: {Authorization: 'Bearer ' + tok}}))) === '422 datos_mal/sello_ausente');
   chequea('estado con vocablo ajeno: 422 datos_mal', (await cod(await post(`hoy/${a.id}/estado`, {estado: 'enviada'}, tok))) === '422 datos_mal');
+  r = await post(`hoy/${a.id}/borrador`, {texto: 'Hola, [Teléfono] y [telefono] no son marcas.', sello: a.borrador_sello}, tok);
+  chequea('borrador con `[Teléfono]` o `[telefono]` (otra mayúscula o sin tilde): no es marca, 200 (hoy_borrador.md)', r.status === 200, String(r.status));
+  chequea('borrador con `[teléfono]`: 422 datos_mal/borrador_con_marca', (await cod(await post(`hoy/${a.id}/borrador`, {texto: 'Llama al [teléfono] de Jordi', sello: (await r.json()).borrador_sello}, tok))) === '422 datos_mal/borrador_con_marca');
+  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, texto: 'Llámame al 612 345 678 hoy.'})});
+  r = await post(`hoy/${a.id}/enviado`, null, tok, {body: ''}); const env = await r.json();
+  chequea('enviado: texto_enviado sale REDACTADO (el teléfono del crudo no sale), como dice hoy_envio.md', r.status === 200 && env.texto_enviado === 'Llámame al [teléfono] hoy.' && !/\d{3}/.test(env.texto_enviado), JSON.stringify(env));
   const f = {};
   for (const k of [401, 404, 409, 422, 500]) f[k] = await cod(await get('hoy?forzar=' + k, tok));
   chequea('errores forzados por query: 401 · 404 · 409 · 422 · 500', f[401] === '401 sin_sesion' && f[404] === '404 no_existe' && f[409] === '409 conflicto' && f[422] === '422 datos_mal' && f[500] === '500 fallo', JSON.stringify(f));
@@ -466,7 +472,7 @@ async function parteF(app, api) {
     p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.fulfill({status: 401, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"sin_sesion","mensaje":"x"}}'})));
     await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234'); await p.click('[data-accion=entrar]');
     await p.waitForSelector('#cn-err:not([hidden])', {timeout: 4000}).catch(() => {});
-    chequea('GET hoy con 401: borra la sesión y vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion()))); await p.context().close();
+    chequea('GET hoy con 401: borra la sesión y vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err', {timeout: 1000}).catch(() => '(sin aviso)')) === 'Tu sesión ha caducado. Entra de nuevo.' && (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion()))); await p.context().close();
     // 4) refresco con la lista ya leída: si falla, se conserva y se avisa
     let corta = false;
     p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => { if (ro.request().method() !== 'GET') return ro.fallback(); return corta ? ro.abort() : ro.fallback(); }));
@@ -608,6 +614,8 @@ async function parteG(app, api) {
       await prueba('Mi texto sin red', 'Sin conexión. Prueba otra vez cuando tengas red.', 'sin red al guardar: «Sin conexión. Prueba otra vez cuando tengas red.», lo tecleado se queda');
       await p.unrouteAll({behavior: 'ignoreErrors'}); await ruta(p, 'POST', BOR, 500, ERR('fallo'));
       await prueba('Mi texto con 500', FALLO, '500 al guardar: la frase de fallo, lo tecleado se queda y se puede reintentar');
+      await p.click('.cab-atras'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await aEditor(p, ID.a);
+      chequea('5xx al guardar el mensaje, salir del editor y volver: sigue lo tecleado', (await p.inputValue('#a-msg')) === 'Mi texto con 500', await p.inputValue('#a-msg'));
       await p.unrouteAll({behavior: 'ignoreErrors'});
       await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a);
       chequea('tras el fallo, reintentar guarda lo tecleado', /Mi texto con 500/.test(await p.innerText('.pant-CN1 .cn-msg')) && (await guardaPosts()).length === 4, String((await guardaPosts()).length)); // los rechazos de la red y del 500 no llegaron al servidor falso
@@ -681,7 +689,7 @@ async function parteH(app, api) {
     await intenta('envío completo', async () => {
       const p = await nueva(); await entra(p); await abre(p, ID.a);
       chequea('tarjeta enviable (Clara): botón «Abrir WhatsApp con el mensaje», la promesa «No sale hasta que tú lo envíes.» y todavía ningún «Lo he enviado»', /Abrir WhatsApp con el mensaje/.test(await fijo(p)) && /No sale hasta que tú lo envíes\./.test(await fijo(p)) && !/Lo he enviado/.test(await p.innerText('body')));
-      const pop = p.waitForEvent('popup').catch(() => null); await toca(p); const w = await pop; if (!w) throw new Error('no se abrió ninguna ventana'); await w.waitForURL(/\/_prueba\/pega\/wa/); await p.waitForSelector('[data-accion=cn-enviado]');
+      const pop = p.waitForEvent('popup').catch(() => null); await toca(p); const w = await pop; if (!w) throw new Error('no se abrió ninguna ventana'); await w.waitForURL(/\/_prueba\/pega\/wa/); await p.waitForSelector('[data-accion=cn-enviado]', {timeout: 1500}).catch(() => {}); // la espera no aborta: que falle la aserción de abajo
       const ab = await p.evaluate(() => window.__abre);
       chequea('la ventana la abre la pantalla EN EL MISMO TOQUE (window.open dentro del evento click, con nombre), antes de pedir el vale', ab.length === 1 && ab[0].ev === 'click' && ab[0].a[1] === 'veta_wa', JSON.stringify(ab));
       const wl = await posts(WAL), ar = await posts(/\/abrir\/wa$/);
@@ -733,6 +741,17 @@ async function parteH(app, api) {
       chequea('si el navegador no deja abrir la ventana: «Ahora no se puede abrir WhatsApp desde aquí.», no se pide ningún vale y no se pregunta «¿Lo has enviado?»', (await aviso(p)) === 'Ahora no se puede abrir WhatsApp desde aquí.' && (await posts(WAL)).length === 0 && !(await p.$('[data-accion=cn-enviado]'))); await p.context().close();
       p = await nueva(); await entra(p); await abre(p, ID.a); await p.evaluate(() => { const b = document.querySelector('[data-accion=cn-abre-wa]'); b.click(); b.click(); }); await p.waitForSelector('[data-accion=cn-enviado]');
       chequea('dos toques seguidos a «Abrir WhatsApp»: un solo vale y una sola ventana', (await posts(WAL)).length === 1 && (await p.evaluate(() => window.__abre.length)) === 1); await p.context().close();
+      for (const [como, pon] of [['500', p => ruta(p, 'POST', WAL, 500, ERR('fallo'))], ['sin red', p => p.route(u => WAL.test(u.pathname), ro => ro.request().method() !== 'POST' ? ro.fallback() : ro.abort())]]) {
+        p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await pon(p); await toca(p); await p.waitForSelector('.pant-CN1 .cn-error');
+        const sigue = !!(await p.$('[data-accion=cn-enviado]')); let ok = false;
+        if (sigue) { await p.click('[data-accion=cn-enviado]'); ok = !!(await p.waitForSelector('.cn-ok').catch(() => null)); }
+        chequea(`un segundo vale que falla (${como}) tras abrir WhatsApp: «Lo he enviado» sigue y confirma el envío ya abierto`, sigue && ok && (await posts(ENV)).length === 1, JSON.stringify([sigue, ok])); await p.context().close();
+      }
+    });
+    await intenta('enviado redactado', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await cambia({id: ID.a, texto: 'Llámame al 612 345 678 hoy.'}); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.cn-ok');
+      const v = await p.innerText('.pant-CN1');
+      chequea('«Lo que enviaste» muestra lo que devuelve el servidor, redactado: [teléfono] sí, las cifras del teléfono no', /Llámame al \[teléfono\] hoy\./.test(v) && !/612|345 678/.test(v), v.slice(0, 160)); await p.context().close();
     });
     await intenta('enviado rechazado', async () => {
       let p = await nueva(); await entra(p); await abre(p, ID.a); await hastaVale(p); await ruta(p, 'POST', ENV, 500, ERR('fallo')); await p.click('[data-accion=cn-enviado]'); await p.waitForSelector('.pant-CN1 .cn-error');
