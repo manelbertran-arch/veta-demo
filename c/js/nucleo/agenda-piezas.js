@@ -9,6 +9,7 @@
    - semaforo(color, {accion, de})  el punto de Operaciones (se toca para cambiarlo si lleva `accion`)
    - enlaceToca(c)        «Enviar enlace para reservar visita» en la tarjeta de quien escribe (solo comprador/inquilino, cosa pendiente de mensaje u oportunidad)
    - filtros(l, o)        VETA.r7.filtros con clase `ag-filtros`: parten en filas en vez de deslizar
+   - avisa(texto)         un aviso que solo informa y NO pisa a uno con «Deshacer» (I4): WhatsApp, Maps y el teléfono callan mientras se pueda deshacer
    Nada sale de la demo: WhatsApp y Maps solo avisan. Iconos del núcleo (iconos.js no se toca): chat, pin, check, cal, mic. */
 (function () {
   'use strict';
@@ -90,12 +91,16 @@
   // ---- filtros que parten en filas ----
   ag.filtros = (l, o) => R7().filtros(l, o).replace('class="r7-filtros"', 'class="r7-filtros ag-filtros"');
 
+  // ---- I4 · un aviso que solo informa («En esta demo WhatsApp no se abre») no pisa a uno que lleva «Deshacer»: el aviso del núcleo tiene un solo hueco y, al perder el
+  // «Deshacer» por tocar un icono de al lado, una aprobación hecha por error quedaba sin vuelta atrás ----
+  ag.avisa = texto => { if (document.querySelector('#aviso.on .aviso-d')) return false; VETA.aviso(texto); return true; };
+
   // ---- un único oyente para los tres iconos ----
   document.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('[data-ag-wa],[data-ag-mapa],[data-ag-aprueba]');
     if (!b || b.closest('[inert]') || b.disabled) return;
-    if (b.hasAttribute('data-ag-wa')) { VETA.aviso('En esta demo WhatsApp no se abre.'); return; }
-    if (b.hasAttribute('data-ag-mapa')) { VETA.aviso('En esta demo Google Maps no se abre.'); return; }
+    if (b.hasAttribute('data-ag-wa')) { ag.avisa('En esta demo WhatsApp no se abre.'); return; }
+    if (b.hasAttribute('data-ag-mapa')) { ag.avisa('En esta demo Google Maps no se abre.'); return; }
     const a = A(), id = b.getAttribute('data-ag-aprueba'), v = a.visita(id); if (!v) return;
     const e = a.aprueba(id); if (!e) return;
     const dueno = (a.pisoInfo(v.piso) || {}).propietario;

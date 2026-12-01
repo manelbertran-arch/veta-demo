@@ -18,7 +18,9 @@
 .ag-ic{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--e1) var(--e2) var(--e1) 0}
 .ag-ib{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-pill);color:var(--t2);-webkit-tap-highlight-color:transparent;transition:background-color 120ms ease-out}
 .ag-ib:active{background:var(--tinte);transition-duration:0s}
-.ag-ib-ok{color:var(--hecho)}
+.ag-ib-ok{color:var(--hecho);background:var(--hecho-b)}
+/* I4 (auditoría) · Aprobar no va pegado a Maps y WhatsApp: un toque de más no aprueba una visita. En columna se separa hacia abajo; en fila (Hoy), hacia el lado */
+.ag-ic .ag-ib-ok{margin:var(--e3) 0 0 0}
 
 /* ---- tarjeta de visita ---- */
 .ag-tarj{flex:none;display:flex;align-items:stretch;border-radius:var(--r-3);background:var(--s1);box-shadow:var(--sombra);outline:1px solid var(--borde);outline-offset:-1px;overflow:hidden}

@@ -94,7 +94,7 @@
       return '';
     },
     acciones: Object.assign({}, base.acciones, {
-      llama() { VETA.aviso('En esta demo no se marca ningún teléfono.'); },
+      llama() { VETA.ag.avisa('En esta demo no se marca ningún teléfono.'); },
       // «{Toni} ha dicho que sí» a la otra hora (simulado): queda como si la aprobaras (con «Preguntar antes», primero el propietario)
       acepta(ev, el, p) {
         const v = deAgenda(p), e = v && A().clienteDice(v.id); if (!e) return;
