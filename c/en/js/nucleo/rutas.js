@@ -79,7 +79,10 @@
     ['G21', 'oficina', 'Veta', 'oficina', 'D', 'oficina.js', 'R0', null, {grupo: G.D}],
     // carril sitios · los dos sitios nuevos de la agente (esqueleto; el contenido lo pone otro carril). `soloPapel`: la ruta `operaciones` es de dirección (G17) y de la agente (S2); resuelve() elige por perfil
     ['S1', 'pisos', 'Flats', 'pisos', 'A', 'pisos.js', 'R0', null, {grupo: G.A, soloPapel: 'agente'}],
-    ['S2', 'operaciones', 'Deals', 'operaciones', 'A', 'operaciones-mias.js', 'R0', null, {grupo: G.A, soloPapel: 'agente'}]
+    ['S2', 'operaciones', 'Deals', 'operaciones', 'A', 'operaciones-mias.js', 'R0', null, {grupo: G.A, soloPapel: 'agente'}],
+    // revisión de Gintare (1-dic): el enlace para reservar (lo ve la agente) y lo que ve quien lo abre
+    ['A25', 'reserva/:cliente', 'Booking link', 'visitas', 'A', 'reserva.js', 'A21', 'reserva/marta', {grupo: G.A, soloPapel: 'agente'}],
+    ['A26', 'reservar/:cliente', 'Pick a time', 'visitas', 'A', 'reserva.js', 'A25', 'reservar/marta', {completa: true, grupo: G.A, soloPapel: 'agente'}]
   ];
   const MAPA = {};
   FILAS.forEach(([cod, ruta, titulo, destino, paq, archivo, padre, ejemplo, o]) => {
@@ -196,7 +199,7 @@
   VETA.vedada = vedada;   // “Cómo funciona Veta” (A19) filtra con esto las filas que cada papel no puede abrir
   // ronda 8 · los sitios de la barra (y del menú de ordenador): Inicio y las raíces del papel (agente: cinco más Hoy = seis; dirección: tres más Inicio); en el centro, el micro (Dictar).
   // “hoy” y “decidir” ya no son sitios (son el Inicio); sus nombres se quedan en SITIOS por si alguien los lee.
-  const CAJAS = {agente: ['visitas', 'clientes', 'pisos', 'operaciones', 'veta'], direccion: ['equipo', 'operaciones', 'oficina']};
+  const CAJAS = {agente: ['visitas', 'operaciones', 'clientes', 'pisos', 'veta'], direccion: ['equipo', 'operaciones', 'oficina']};
   const SITIOS = {inicio: {texto: 'Home', icono: 'casa'}, hoy: {texto: 'Your turn', largo: 'Your turn', icono: 'hoy'}, visitas: {texto: 'Viewings', icono: 'cal'},
     clientes: {texto: 'Clients', icono: 'clientes'}, pisos: {texto: 'Flats', icono: 'pin'}, veta: {texto: 'Veta', icono: 'marca'}, decidir: {texto: 'Decide', icono: 'check'},
     equipo: {texto: 'Team', icono: 'equipo'}, operaciones: {texto: 'Deals', icono: 'caja'}, oficina: {texto: 'Veta', icono: 'marca'}};

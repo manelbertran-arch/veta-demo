@@ -1,0 +1,21 @@
+/* Veta demo · revisión de Gintare (1-dic) · css/p-visitas-agenda.css · carril C
+   Estilos de js/pantallas/visitas-agenda.js (A21) y visita-detalle.js (A22). Solo variables de base.css y temas.css; claro y oscuro salen de ellas.
+   Las piezas comunes (tarjeta de visita, pastilla de estado, iconos, filtros que parten en filas) están en agenda.css. */
+
+/* ---- A21 · grupos con cabecera pegajosa ----
+   La cabecera se pega a lo alto de .desplaza (top:0). Va a todo el ancho de la pantalla y semitransparente con desenfoque: la columna lleva el halo del
+   sitio y un fondo liso se vería como una banda; así las tarjetas pasan por debajo sin cortar nada. Sin «overflow» en ningún antepasado: si no, no se pega. */
+.ag-gr{display:flex;flex-direction:column;gap:var(--e1)}
+.ag-gr+.ag-gr{margin-top:var(--e2)}
+.ag-gr-l{display:flex;flex-direction:column;gap:var(--e3)}
+.ag-cab{position:sticky;top:0;z-index:2;display:flex;align-items:baseline;gap:var(--e2);margin:0 calc(-1 * var(--margen));padding:var(--e2) var(--margen);
+  background:color-mix(in srgb,var(--fondo) 84%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  color:var(--t2);font:700 var(--f-apoyo)/1.2 var(--body)}
+.ag-cab-x{color:var(--t3);font:500 var(--f-mini)/1.2 var(--body)}
+
+/* ---- A22 · la cara de una visita de la agenda ---- */
+.avd-est{display:flex;flex-wrap:wrap;align-items:center;gap:var(--e2) var(--e3)}
+.avd-est-x{color:var(--t2);font:500 var(--f-apoyo)/1.2 var(--body)}
+.avd-pedida{color:var(--t3);font:500 var(--f-apoyo)/var(--l-fila) var(--body)}
+.avd-frase{padding:0 var(--e1);color:var(--t2);font:500 var(--f-apoyo)/var(--l-fila) var(--body);text-wrap:pretty}
+.r7-elegir+.avd-frase{margin-top:var(--e2)}

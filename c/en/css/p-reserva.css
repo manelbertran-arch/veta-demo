@@ -1,0 +1,22 @@
+/* Veta demo · revisión de Gintare (1-dic) · css/p-reserva.css · carril A
+   Estilos de js/pantallas/reserva.js (A25 y A26). Solo variables de base.css y temas.css. Las horas en botones y los filtros que parten en filas
+   vienen de css/agenda.css (.ag-horas, .ag-hora-b, .ag-filtros): aquí no se repiten. */
+
+/* la franja de A26: lo que sigue es lo que ve quien abre el enlace, no la app de la agente */
+.rs-franja{display:flex;align-items:center;gap:var(--e2);margin:0;padding:var(--e2) var(--e3);border-radius:var(--r-1);background:var(--s2);color:var(--t2);font:700 var(--f-apoyo)/var(--l-fila) var(--body)}
+.rs-franja .ic{flex:none}
+.r7-centro>.rs-franja{order:-2}
+
+/* A26 · un día es un grupo: su fecha y debajo sus horas (que parten en filas); un poco más de aire entre día y día que en una lista */
+.pant-A26 .r7-grupo{gap:var(--e3)}
+.pant-A26 .r7-grupo+.r7-grupo{margin-top:var(--e2)}
+.pant-A26 .r7-rotulo{padding-top:0}
+
+/* A26 · petición enviada */
+.rs-ok-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--hecho-b);color:var(--hecho)}
+.rs-ok-t{margin:0;font:500 var(--f-titulo)/var(--l-tit) var(--display);letter-spacing:-.02em}
+.pant-A26 .r7-ficha p{margin:0}
+.rs-ok-v{font-weight:700}
+.pant-A26 .r7-ficha p:not(.rs-ok-v){color:var(--t2)}
+
+/* A25 · nada propio más: piso (r7.elegir), margen (ag.filtros), frase (r7.sub), tarjeta (r7.tarjeta) */

@@ -45,6 +45,12 @@ var red=p.mov==='reducido'||s.mov==='reducido'||/[?&]mov=reducido/.test(location
 <link rel="stylesheet" href="css/r7-d2.css">
 <!-- ronda 8: el fichero del carril E, el último -->
 <link rel="stylesheet" href="css/r8-entrada.css">
+<!-- revisión de Gintare (1-dic) -->
+<link rel="stylesheet" href="css/agenda.css">
+<link rel="stylesheet" href="css/p-reserva.css">
+<link rel="stylesheet" href="css/p-inicio-agente.css">
+<link rel="stylesheet" href="css/p-visitas-agenda.css">
+<link rel="stylesheet" href="css/p-operaciones-semaforo.css">
 <link rel="stylesheet" href="css/imprimir.css" media="print">
 </head>
 <body>
@@ -98,6 +104,9 @@ var red=p.mov==='reducido'||s.mov==='reducido'||/[?&]mov=reducido/.test(location
 <script src="js/datos/r7-c.js"></script>
 <script src="js/datos/r7-d1.js"></script>
 <script src="js/nucleo/r7.js"></script>
+<!-- revisión de Gintare (1-dic): los datos de la agenda y las piezas comunes -->
+<script src="js/datos/agenda.js"></script>
+<script src="js/nucleo/agenda-piezas.js"></script>
 <!-- pantallas: núcleo, A, B, C, D -->
 <script src="js/pantallas/portada.js"></script>
 <script src="js/pantallas/muestrario.js"></script>
@@ -150,11 +159,19 @@ var red=p.mov==='reducido'||s.mov==='reducido'||/[?&]mov=reducido/.test(location
 <script src="js/pantallas/visita.js"></script>
 <script src="js/pantallas/decidir.js"></script>
 <script src="js/pantallas/oficina.js"></script>
+<!-- revisión de Gintare (1-dic): una pantalla por carril -->
+<script src="js/pantallas/reserva.js"></script>
+<script src="js/pantallas/inicio-agente.js"></script>
+<script src="js/pantallas/visitas-agenda.js"></script>
+<script src="js/pantallas/visita-detalle.js"></script>
+<script src="js/pantallas/operaciones-semaforo.js"></script>
 <!-- hojas: comunes (núcleo), A, B, C, D -->
 <script src="js/hojas/comunes.js"></script>
 <script src="js/hojas/dia.js"></script>
 <script src="js/hojas/clientes.js"></script>
 <script src="js/hojas/veta.js"></script>
 <script src="js/hojas/direccion.js"></script>
+<!-- revisión de Gintare (1-dic) -->
+<script src="js/hojas/agenda.js"></script>
 </body>
 </html>
