@@ -13,7 +13,7 @@
    VETA.agenda (la API de los carriles A-D; solo Laura, papel agente):
      ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
-     deshazEnlace(c) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
+     deshazEnlace(c) · cosaSinVuelta(cosa) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
      citaPresupuesto(c) · sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
@@ -266,6 +266,13 @@
   };
   // I2 · con una hora ya pedida por ese enlace no se deshace el envío (quedarían peticiones huérfanas y Marta «sin contestar» a la vez): la pantalla no ofrece «Deshacer»
   A.puedeDeshacerEnlace = c => !!A.enlace(c) && !lee('ag.nuevas', []).some(x => { const v = x.cliente === c && A.visita(x.id); return !!v && v.estado !== 'anulada'; });
+  // N2 (auditoría) · lo mismo visto desde la cosa: la tarjeta de Marta (y «Lo que has hecho hoy») no ofrecen el «Deshacer» del núcleo de un enlace que ya tiene hora pedida;
+  // si lo ofrecieran, Marta quedaría «sin contestar» y con una petición viva a la vez. Si la petición se anula, el enlace vuelve a poder deshacerse (en las dos pantallas a la vez)
+  A.cosaSinVuelta = cosa => {
+    if (!activo() || !cosa) return false;
+    const e = lee('ag.enlaces', {});
+    return Object.keys(e).some(c => e[c] && e[c].cosa === cosa && !!A.enlace(c) && !A.puedeDeshacerEnlace(c));
+  };
   A.deshazEnlace = c => {
     const e = lee('ag.enlaces', {}), x = e[c]; if (!x) return;
     if (x.cosa && enlaceVivo(x)) M().deshaz(x.cosa);   // un enlace que el núcleo ya deshizo no vuelve a tocar la cosa
