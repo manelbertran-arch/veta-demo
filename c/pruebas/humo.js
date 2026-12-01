@@ -12,6 +12,7 @@
    K) Cuenta C1/C2: con servidor la cabecera dice lo de GET yo y no se ofrece lo que el servidor no sirve (cerrar sesión, desconectar, volver a empezar, chats).
    L) fase 1 del hilo («Arnés»): GET chats/{chat} y GET chats/{chat}/mensajes del servidor falso (límites, cursores, `alrededor`, 404 indistinguibles, 422, 401, 500/503).
    M) fase 2 del hilo («Capa de red»): VETA.api.chat y VETA.api.mensajes — datos solo si la respuesta casa con la lista cerrada y trae Veta-API: 1 y no-store; sin base, sin peticiones; sin caché; cada error con su codigo.
+      Las reglas de forma de la capa de red solo están probadas contra el servidor falso, no contra una base real con `borrado`, `transcrito` y `nombre` null (ver c/pruebas/LEEME.md).
    HUMO_SOLO=E, I, J, K, L o M corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
@@ -1342,6 +1343,7 @@ async function parteL(api) {
 }
 
 // Hilo, fase 2 («Capa de red», PLAN.md §2.2): VETA.api.chat(chat) y VETA.api.mensajes(chat, {limite, antes|despues|alrededor}). Sin pantalla: se llama con page.evaluate.
+// OJO: lo que `borrado`, `transcrito` y `nombre` null hacen en el servidor REAL no está medido (la base sembrada no los tiene): estas reglas solo están probadas contra el servidor falso (ver LEEME.md).
 // Casi todo el bloque sirve la página DESDE el propio servidor falso (mismo origen, para deformar respuestas con page.route). Pero `Veta-API` NO es legible entre orígenes sin
 // Access-Control-Expose-Headers y el servidor real no lo pone: el último bloque corre la capa con la app y la API en orígenes distintos, como en producción (y el servidor falso tampoco lo expone).
 async function parteM(app, api) {
@@ -1381,6 +1383,11 @@ async function parteM(app, api) {
       la.ok && igual(Object.keys(la.ok), ['chat', 'mensajes', 'anterior', 'siguiente']) && L.length === 11 && L.every(x => igual(Object.keys(x), ['id', 'de', 'autor', 'fecha', 'tipo', 'texto', 'transcrito', 'omitido', 'borrado', 'marcado'])) &&
       L.some(x => x.de === 'contacto' && x.autor === 'Clara Ventura') && L.some(x => x.de === 'agente' && x.autor === null) && L.some(x => x.texto === null && x.omitido) && L.some(x => x.borrado) && L.some(x => x.transcrito) &&
       lg.ok && lg.ok.mensajes.length === 50 && /^[a-z2-7]{85}$/.test(lg.ok.anterior) && lg.ok.siguiente === null && lv.ok && igual(lv.ok, {chat: C.vacio, mensajes: [], anterior: null, siguiente: null}), JSON.stringify([la.err, lg.err, lv.err]));
+
+    // dos mensajes del MISMO minuto no son un desorden: el servidor real los sirve así (el orden dentro del minuto no es fiable) y la capa debe entregarlos
+    const mb = await llama(MS(C.b)), Lb = mb.ok ? mb.ok.mensajes : [], mismoMinuto = Lb.filter((x, i) => i > 0 && x.fecha === Lb[i - 1].fecha);
+    chequea('hilo (red) · mensajes(): un tramo con dos mensajes del mismo minuto (agente y contacto, misma `fecha`) SE ENTREGA con ambos; testigo: un tramo con las fechas en orden inverso («fuera de orden cronológico», abajo) sí es fallo',
+      !!mb.ok && mb.ok.chat === C.b && mismoMinuto.length >= 1 && Lb.some(x => x.de === 'agente' && x.fecha === mismoMinuto[0].fecha) && Lb.some(x => x.de === 'contacto' && x.fecha === mismoMinuto[0].fecha), JSON.stringify([mb.err, Lb.map(x => x.fecha)]));
 
     // los selectores, con los nombres del servidor real
     const m3 = await llama(MS(C.grande, "{limite: 3}")), cur = m3.ok && m3.ok.anterior;
