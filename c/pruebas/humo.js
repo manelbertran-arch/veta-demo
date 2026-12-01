@@ -1342,7 +1342,8 @@ async function parteL(api) {
 }
 
 // Hilo, fase 2 («Capa de red», PLAN.md §2.2): VETA.api.chat(chat) y VETA.api.mensajes(chat, {limite, antes|despues|alrededor}). Sin pantalla: se llama con page.evaluate.
-// La página se sirve DESDE el propio servidor falso (mismo origen): `Veta-API` no es legible entre orígenes sin Access-Control-Expose-Headers y el servidor real no lo pone.
+// Casi todo el bloque sirve la página DESDE el propio servidor falso (mismo origen, para deformar respuestas con page.route). Pero `Veta-API` NO es legible entre orígenes sin
+// Access-Control-Expose-Headers y el servidor real no lo pone: el último bloque corre la capa con la app y la API en orígenes distintos, como en producción (y el servidor falso tampoco lo expone).
 async function parteM(app, api) {
   const navegador = await chromium.launch(), C = api.chats;
   try {
@@ -1423,6 +1424,27 @@ async function parteM(app, api) {
     await mala('cabecera con `desde` y `hasta` a medias', d => ({...d, cuerpo: {...d.cuerpo, hasta: null}}), CH());
     await mala('cuerpo que no es un objeto (una lista)', d => ({...d, crudo: '[]'}), MS());
     await mala('cuerpo que no es JSON', d => ({...d, crudo: '<html>ok</html>'}), CH());
+    // el resto de la lista cerrada: cada regla con su deformación (la ÚNICA que la atrapa) y su testigo (la misma llamada sin deformar se entrega)
+    const enMsg = (i, cambio) => d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((x, j) => j === i ? {...x, ...cambio} : x)}}); // mensajes de `a`: 0 texto · 2 audio transcrito · 4 imagen omitida · 5 borrado · 6 audio omitido
+    const cuerpo = cambio => d => ({...d, cuerpo: {...d.cuerpo, ...cambio}});
+    const CUR = 'a'.repeat(85);
+    await mala('`siguiente` con formato de cursor malo (el testigo trae `siguiente` null; `anterior` malo se prueba arriba)', cuerpo({siguiente: 'abc'}), MS(C.grande));
+    await mala('`chat` de la CABECERA distinto del pedido (se pide uno y llega el de otro chat)', cuerpo({chat: C.b}), CH());
+    await mala('ids de mensaje repetidos (el segundo con el id del primero)', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((x, j) => j === 1 ? {...x, id: d.cuerpo.mensajes[0].id} : x)}}), MS());
+    await mala('lista vacía con `anterior` que no es null', cuerpo({anterior: CUR}), MS(C.vacio));
+    await mala('lista vacía con `siguiente` que no es null', cuerpo({siguiente: CUR}), MS(C.vacio));
+    await mala('`transcrito` en un mensaje que no es audio (un texto)', enMsg(0, {transcrito: true}), MS());
+    await mala('`transcrito` en un audio sin texto (omitido)', enMsg(6, {transcrito: true}), MS());
+    await mala('`borrado` con tipo distinto de «otro» («texto»)', enMsg(5, {tipo: 'texto'}), MS());
+    await mala('`borrado` y `omitido` a la vez', enMsg(5, {omitido: true}), MS());
+    await mala('`texto` no null en un mensaje `omitido`', enMsg(4, {texto: '«hola»'}), MS());
+    await mala('`texto` no null en un mensaje `borrado`', enMsg(5, {texto: '«hola»'}), MS());
+    await mala('más mensajes que el `limite` pedido cuando es menor de 50 (4 con `limite` 3; el testigo trae 3 de 3)', d => ({...d, cuerpo: {...d.cuerpo, mensajes: [...d.cuerpo.mensajes, {...d.cuerpo.mensajes[d.cuerpo.mensajes.length - 1], id: 'a'.repeat(26)}]}}), MS(C.grande, '{limite: 3}'));
+    await mala('`desde` posterior a `hasta` en la cabecera', d => ({...d, cuerpo: {...d.cuerpo, desde: d.cuerpo.hasta, hasta: d.cuerpo.desde}}), CH());
+    await mala('`nombre` que no es string ni null (un número)', cuerpo({nombre: 42}), CH());
+    await mala('`texto` sin la » final (con la « inicial)', enMsg(0, {texto: '«hola'}), MS());
+    await mala('`id` de mensaje de 25 caracteres', enMsg(0, {id: 'a'.repeat(25)}), MS());
+    await mala('`id` de mensaje con mayúsculas (26 caracteres, fuera de a-z2-7)', enMsg(0, {id: 'A'.repeat(26)}), MS());
     {
       const r = await con(d => ({...d, cuerpo: {...d.cuerpo, mensajes: [...lg.ok.mensajes, ...lg.ok.mensajes.slice(0, 1).map(m => ({...m, id: 'a'.repeat(26)}))]}}), MS(C.grande, '{limite: 50}'));
       chequea('hilo (red) · más mensajes que el `limite` (51 con `limite` 50): fallo {200, fallo}; testigo: 50 de 50 se entregan', sinDatos(r) && cod(r) === '200 fallo' && lg.ok.mensajes.length === 50 && ((await llama(MS(C.grande, '{limite: 50}'))).ok || {mensajes: []}).mensajes.length === 50, cod(r));
@@ -1432,11 +1454,14 @@ async function parteM(app, api) {
     const sinVeta = d => { const c = {...d.cab}; delete c['veta-api']; return {...d, cab: c}; };
     const veta2 = d => ({...d, cab: {...d.cab, 'veta-api': '2'}});
     const sinNoStore = d => ({...d, cab: {...d.cab, 'cache-control': 'max-age=60'}});
-    const rv = [await con(sinVeta, MS()), await con(sinVeta, CH()), await con(veta2, MS()), await con(veta2, CH()), await con(sinNoStore, MS()), await con(sinNoStore, CH())];
-    chequea('hilo (red) · falta `Veta-API` (o es otro valor), o `Cache-Control` no es no-store: fallo {200, fallo} sin datos, en las dos llamadas; testigo: con las dos cabeceras buenas se entrega',
+    const rv = [await con(veta2, MS()), await con(veta2, CH()), await con(sinNoStore, MS()), await con(sinNoStore, CH())];
+    const sv = [await con(sinVeta, MS()), await con(sinVeta, CH())];
+    chequea('hilo (red) · un `Veta-API` legible que no es «1», o un `Cache-Control` que no es no-store: fallo {200, fallo} sin datos, en las dos llamadas; testigo: con las dos cabeceras buenas se entrega',
       rv.every(r => sinDatos(r) && cod(r) === '200 fallo') && testigo.ok && testigoC.ok, rv.map(cod).join(' | '));
+    chequea('hilo (red) · sin `Veta-API` (como llega entre orígenes: el navegador no deja leerla) pero con no-store SE ENTREGA; sin no-store no; testigo: «2» legible sí es fallo',
+      sv.every(r => !!r.ok) && sv[0].ok.mensajes.length === 11 && sv[1].ok.chat === C.a && sinDatos(rv[2]) && sinDatos(rv[0]), sv.map(cod).join(' | '));
     const cn = await con(d => ({...d, cab: {...d.cab, 'cache-control': 'private, No-Store'}}), MS());
-    chequea('hilo (red) · `no-store` se reconoce como directiva dentro de una lista y sin mirar mayúsculas («private, No-Store»); testigo: «max-age=60» no vale', cn.ok && cn.ok.mensajes.length === 11 && sinDatos(rv[4]));
+    chequea('hilo (red) · `no-store` se reconoce como directiva dentro de una lista y sin mirar mayúsculas («private, No-Store»); testigo: «max-age=60» no vale', cn.ok && cn.ok.mensajes.length === 11 && sinDatos(rv[2]));
 
     // sin caché: dos llamadas iguales = dos peticiones
     await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); await llama("VETA.api.entrar('agente@prueba.local', 'prueba-1234')");
@@ -1470,6 +1495,27 @@ async function parteM(app, api) {
     const sa = await pm.evaluate(async c => { const o = []; for (const f of [() => VETA.api.chat(c), () => VETA.api.mensajes(c), () => VETA.api.mensajes(c, {limite: 5, alrededor: 'x'})]) { try { await f(); o.push({ok: true}); } catch (e) { o.push(e); } } return {o, activa: VETA.api.activa()}; }, C.a);
     chequea('hilo (red) · sin base (modo maqueta): chat() y mensajes() rechazan con {codigo: sin_api} y NO hacen ninguna petición a /api/; testigo: con base, las llamadas de arriba sí las hicieron',
       sa.activa === false && sa.o.length === 3 && sa.o.every(e => e && e.codigo === 'sin_api' && e.estado === 0) && peticiones.length === 0 && rc.length === 4 && pet.some(x => /\/chats\//.test(x.url.pathname)), JSON.stringify(sa) + ' ' + peticiones.length);
+
+    // entre orígenes (la app en un puerto, la API en otro, como en producción): `Veta-API` no es legible porque el servidor no la expone (el real tampoco), `Cache-Control` sí
+    const px = await navegador.newPage();
+    await px.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
+    await px.goto(`${app.url}/c/index.html`);
+    const cruza = js => px.evaluate(async cuerpo => { try { return {ok: await (new Function('VETA', 'return (' + cuerpo + ')'))(VETA)}; } catch (e) { return {err: e}; } }, js);
+    await cruza("VETA.api.entrar('agente@prueba.local', 'prueba-1234')");
+    const dir = await px.evaluate(async ([u, c]) => { const r = await fetch(u + '/api/v1/chats/' + c, {headers: {Authorization: 'Bearer ' + sessionStorage.getItem('veta_api_v1')}}); return {st: r.status, veta: r.headers.get('veta-api'), cc: r.headers.get('cache-control')}; }, [api.url, C.a]);
+    const pi = await navegador.newPage(); // el mismo origen: la página servida por la propia API
+    await pi.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
+    await pi.goto(`${api.url}/c/index.html`);
+    await pi.evaluate(() => VETA.api.entrar('agente@prueba.local', 'prueba-1234'));
+    const dirMismo = await pi.evaluate(async c => { const r = await fetch('/api/v1/chats/' + c, {headers: {Authorization: 'Bearer ' + sessionStorage.getItem('veta_api_v1')}}); return {st: r.status, veta: r.headers.get('veta-api'), cc: r.headers.get('cache-control')}; }, C.a);
+    chequea('hilo (red) · entre orígenes `Veta-API` no se puede leer (null) aunque el servidor la mande, y `Cache-Control: no-store` sí; testigo: en el mismo origen sí se lee «1» (la condición de la prueba de abajo es real)',
+      dir.st === 200 && dir.veta === null && dir.cc === 'no-store' && dirMismo.st === 200 && dirMismo.veta === '1' && dirMismo.cc === 'no-store', JSON.stringify([dir, dirMismo]));
+    const g0 = await cruza(MS(C.grande)), anc = g0.ok ? g0.ok.mensajes[10].id : '';
+    const xs = {cabecera: await cruza(CH()), reciente: await cruza(MS()), alrededor: await cruza(MS(C.grande, `{limite: 5, alrededor: '${anc}'}`)), limite: await cruza(MS(C.grande, '{limite: 3}')), antes: await cruza(MS(C.grande, `{antes: '${g0.ok && g0.ok.anterior}'}`))};
+    chequea('hilo (red) · entre orígenes, sin `Veta-API` legible, las cinco llamadas buenas SE ENTREGAN (cabecera, tramo reciente, alrededor, limite, antes); testigo: un chat ajeno da su 404 por la misma vía',
+      !!xs.cabecera.ok && xs.cabecera.ok.chat === C.a && !!xs.reciente.ok && xs.reciente.ok.mensajes.length === 11 && !!xs.alrededor.ok && xs.alrededor.ok.mensajes.filter(x => x.marcado).length === 1 && !!xs.limite.ok && xs.limite.ok.mensajes.length === 3 && !!xs.antes.ok && xs.antes.ok.mensajes.length === 50 &&
+      cod(await cruza(CH(C.ajeno))) === '404 no_existe', Object.entries(xs).map(([k, r]) => k + ':' + cod(r)).join(' '));
+    await px.close(); await pi.close();
   } finally { await navegador.close(); }
 }
 

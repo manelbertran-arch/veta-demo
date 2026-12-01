@@ -10,8 +10,11 @@
    - Un único sitio (pide) traduce cada respuesta: éxito → datos; error → rechaza con
      {estado, codigo, motivo, campos}. Nunca lanza una excepción cruda ni escribe nada en consola.
    - El hilo (chat y mensajes) no se guarda en ninguna caché: cada llamada es una petición. Su 200 solo se entrega si la respuesta trae
-     `Veta-API: 1` y `Cache-Control: no-store` (se COMPRUEBAN, no se mandan) y casa con la lista cerrada de claves y de valores
-     (VETA.adaptador); si no, rechaza con {estado: 200, codigo: 'fallo'}: ni hueco ni dato a medias. Un error se traduce como siempre. */
+     `Cache-Control: no-store` (se COMPRUEBA, no se manda), no trae un `Veta-API` distinto de «1» y casa con la lista cerrada de claves
+     y de valores (VETA.adaptador); si no, rechaza con {estado: 200, codigo: 'fallo'}: ni hueco ni dato a medias. Un error se traduce como siempre.
+     `Veta-API` NO se exige: entre orígenes el navegador solo deja leer las cabeceras de la lista segura de CORS más las de
+     `Access-Control-Expose-Headers`, y el servidor real no expone `Veta-API` (`get` da null aunque la mande). Ausente = «no se puede
+     leer»; una versión que sí se lee y no es «1» se rechaza. `Cache-Control` sí se ve (lista segura). */
 (function () {
   'use strict';
   const VETA = window.VETA = window.VETA || {};
@@ -42,12 +45,12 @@
   const sinApi = () => Promise.reject(fallo(0, 'sin_api'));
   const enc = s => encodeURIComponent(String(s));
 
-  const conSello = res => { // `Veta-API` es exactamente «1» y `Cache-Control` trae la directiva no-store
+  const conSello = res => { // `Cache-Control` trae la directiva no-store y `Veta-API`, si se puede leer (null = no legible entre orígenes), es exactamente «1»
     const v = res.headers.get('veta-api'), c = res.headers.get('cache-control');
-    return v === '1' && typeof c === 'string' && c.split(',').some(x => x.trim().toLowerCase() === 'no-store');
+    return (v === null || v === '1') && typeof c === 'string' && c.split(',').some(x => x.trim().toLowerCase() === 'no-store');
   };
   // Una petición, normalizada. ruta es relativa a /api/v1/ (sin barra inicial ni final).
-  function pide(metodo, ruta, cuerpo, sello) { // sello: exige en el 200 `Veta-API: 1` y `no-store` (se miran en la respuesta, no se mandan)
+  function pide(metodo, ruta, cuerpo, sello) { // sello: exige en el 200 `no-store` y ningún `Veta-API` distinto de «1» (se miran en la respuesta, no se mandan)
     if (!activa()) return sinApi();
     const cab = {}, t = elToken(); // el token con el que sale ESTA petición: solo ese puede ser borrado por su 401
     if (t) cab.Authorization = 'Bearer ' + t;
