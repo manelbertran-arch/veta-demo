@@ -7,11 +7,11 @@
           puerto 0 o sin puerto = uno libre. Sirve también los estáticos de la raíz del repo (para app y API en
           orígenes distintos se arranca dos veces, en dos puertos, y a la API se le da --origen = el de la app).
    Cuenta de pruebas:  agente@prueba.local / prueba-1234    (sinalta@prueba.local / prueba-1234 → 401 segundo_paso)
-   Forzar un error:    ?forzar=401|404|409|422|500 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
+   Forzar un error:    ?forzar=401|404|409|422|500|503 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
    401 no contractual: ?forzar=401&crudo=html|vacio|detail (cuerpo HTML, vacío o {"detail":..}, sin `error`).
    Respuesta lenta:    ?lento=<ms> (máx. 5000) retrasa la respuesta de cualquier ruta /api/v1/ (para carreras).
    Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa
-   Lo que el contrato no da va marcado `// SIN CONTRATO`. */
+   Lo que el contrato no da va marcado `// SIN CONTRATO`. `cita` = la del servidor real: {texto « », fecha ISO con zona, mensaje, chat} o null. */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
@@ -28,10 +28,10 @@ const TEXTO_B = 'Hola Oriol, he escuchado tu audio. Te confirmo los detalles del
 const TEXTO_C = 'Hola Berta, ¿cómo va todo? Quedamos en hablar esta semana del piso.';
 const semilla = () => [
   {id: ID.a, orden: 1, tipo: 'seller', nombre: 'Clara Ventura', motivo: 'Señal fresca (últimos 7 días)', estado: 'pendiente',
-    cita: {texto: '«¿Sigue disponible el piso de la calle Ejemplo? Me interesa verlo.»', fecha: '2026-11-27T18:42:00+01:00', mensaje: 'x7k2m4q6', chat: 'h3f5d7b2'}, // SIN CONTRATO: forma exacta de `cita` (texto, fecha, mensaje y chat según PIDE l.142/168; valores inventados)
+    cita: {texto: '«¿Sigue disponible el piso de la calle Ejemplo? Me interesa verlo.»', fecha: '2026-11-27T18:42:00+01:00', mensaje: 'x7k2m4q6v5b3n2c4x6z7l5k3j2', chat: 'h3f5d7b2n4m6q2w5e3r7t4y6u2'}, // `cita` como la sirve el real: {texto con « », fecha ISO con zona, mensaje, chat} o null, clave siempre presente (valores inventados)
     borrador: TEXTO_A, borrador_integro: true, borrador_sello: sha(TEXTO_A), audio_revisado: null, _crudo: TEXTO_A},
   {id: ID.b, orden: 2, tipo: 'revisar_audio', nombre: 'Oriol Sala', motivo: 'Seguimiento', estado: 'pendiente',
-    cita: {texto: '«Te dejo un audio con lo que necesitamos.»', fecha: '2026-11-26T10:05:00+01:00', mensaje: 'b4n8v2c6', chat: 'j9k3l5m1'},
+    cita: {texto: '«Te dejo un audio con lo que necesitamos.»', fecha: '2026-11-26T10:05:00+01:00', mensaje: 'b4n7v2c6x5z3l7k2j5h4g6f3d2', chat: 'j6k3l5m2n4b7v3c5x2z6a4s7d3'},
     borrador: TEXTO_B, borrador_integro: true, borrador_sello: sha(TEXTO_B), audio_revisado: false, _crudo: TEXTO_B},
   {id: ID.c, orden: 3, tipo: 'seller', nombre: 'Berta Roca', motivo: null, estado: 'pendiente',
     cita: null, borrador: TEXTO_C, borrador_integro: true, borrador_sello: null, audio_revisado: null, _crudo: TEXTO_C}
@@ -114,6 +114,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
       if (f === '409') return E409(req, res, motivo);
       if (f === '422') return E422(req, res, motivo, motivo ? undefined : [{campo: 'estado', mensaje: 'Valor no admitido.'}]);
       if (f === '500') return error(req, res, 500, 'fallo');
+      if (f === '503') return error(req, res, 503, 'fallo'); // base caída (sesion.md): 503 `fallo` en POST sesion, GET yo y rutas con token; no es sesión caducada
     }
     const M = req.method;
     if (ruta === 'sesion' && M === 'POST') return entrar(req, res, texto);
