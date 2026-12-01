@@ -8,7 +8,8 @@
    E) fase 2: entrar y salir. F) fase 3: la lista de Hoy. G) fase 4: el detalle de una tarjeta y su mensaje, leído y guardado en el servidor.
    H) fase 5: enviar (wa-link, abrir WhatsApp, «Lo he enviado»).
    I) fase 6: cerrar una tarjeta (estado), anotar el resultado, «¿Lo escribo siempre así?» (aprender) y las lecturas «Veta ha hecho hoy» (veta-hoy, leido).
-   HUMO_SOLO=I corre solo la parte I (para probar mutantes; sale 1 a propósito).
+   J) fase 7: con servidor la pantalla no ofrece nada que el servidor no sirva (Cerrar el día, Montse te pregunta, Deshacer, h01, h02) y la maqueta sí lo ve.
+   HUMO_SOLO=I (o J) corre solo la parte I (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -1030,10 +1031,99 @@ async function parteI(app, api) {
   } finally { await navegador.close(); }
 }
 
+// Fase 7: la regla «con servidor, nada que el servidor todavía no sirva; sin servidor, la maqueta igual». Testigos de que lo de la maqueta SE VE
+// en modo maqueta (si no, «no está» en modo conectado no probaría nada) y de que con servidor no hay ni rastro, ni por pantalla ni por ruta ni por hoja.
+async function parteJ(app, api) {
+  const navegador = await chromium.launch(), errores = [], ID = api.ids;
+  const nueva = async conServidor => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+    if (conServidor) await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
+  // lo que cuenta como «ofrecido»: texto del DOM entero (visible o no), acciones y hojas tocables
+  const rastro = p => p.evaluate(() => ({texto: document.documentElement.textContent, hojas: [...document.querySelectorAll('[data-hoja]')].map(e => e.dataset.hoja),
+    acciones: [...document.querySelectorAll('[data-accion]')].map(e => e.dataset.accion), chat: !!document.querySelector('[data-chat],.burbujas,.burbuja')}));
+  const vigilaHojas = p => p.evaluate(() => { if (window.__hojas) return; window.__hojas = []; const h = VETA.hoja; VETA.hoja = (id, d) => { window.__hojas.push(id); return h(id, d); }; });
+  const hojasAbiertas = p => p.evaluate(() => window.__hojas || []);
+  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
+  const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); await vigilaHojas(p); };
+  // el estado de la maqueta, como lo dejaría un usuario: la cola de Laura hecha (?momento=fin, el atajo de la propia maqueta) y Montse (dirección) preguntando por una operación suya
+  const FIN = () => { VETA.modelo.momentoFin(); VETA.repinta(); }, PREGUNTA = () => { const o = VETA.dir.ops().find(x => x.lleva === 'laura'); VETA.dir.pregunta(o.id, '¿Cómo va?'); VETA.repinta(); };
+  const VUELVE = async p => { await p.click('.r7-yo'); await p.waitForFunction(() => location.hash === '#/cuenta'); await p.goBack(); await p.waitForSelector('.cn-lista'); await p.waitForTimeout(300); };
+  const SALIDAS = ['hecha', 'resuelto', 'no-hace-falta', 'mal', 'para-manana'], RESULT = ['reply', 'visit', 'exclusive', 'none']; // los vocablos cerrados de hoy_estado.md
+  const ABRE = async (p, id) => { await p.click(`[data-ir="tarjeta/${id}"]`); await p.waitForSelector('.pant-CN1 :is(.cn-cita,.cn-sin)'); };
+  try {
+    await intenta('maqueta', async () => {
+      // dos estados que no coinciden (la pregunta de Montse cuenta como algo que te toca, y «Cerrar el día» solo sale con 0): cada uno con su página
+      const p = await nueva(false); await p.goto(`${app.url}/c/index.html?momento=fin`); await p.click('[data-accion=idioma][data-l=es]'); await p.waitForFunction(() => location.hash === '#/entrar'); await p.click('[data-accion=papel][data-de=laura]'); await p.waitForFunction(() => location.hash === '#/inicio');
+      await p.waitForSelector('[data-accion=cerrar-dia]');
+      chequea('maqueta: el botón «Cerrar el día» se VE (cola hecha con ?momento=fin, el atajo de la propia maqueta) y su acción es cerrar-dia', await p.isVisible('[data-accion=cerrar-dia]') && /Cerrar el día/.test(await p.innerText('.fijo')));
+      await p.context().close();
+      const q = await nueva(false); await q.goto(`${app.url}/c/index.html`); await CAMINO(q); await q.evaluate(PREGUNTA); await q.waitForSelector('[data-hoja=r8-pregunta]');
+      chequea('maqueta: la fila «Montse te pregunta» se VE (Montse pregunta por una operación de Laura, con el estado local de la maqueta) y abre r8-pregunta', await q.isVisible('[data-hoja=r8-pregunta]') && /Montse te pregunta/.test(await q.innerText('.pant')));
+      await q.context().close();
+    });
+    await intenta('conectado', async () => {
+      const p = await nueva(true); await entra(p); const sale = r => /Cerrar el día|te pregunta|Día cerrado/.test(r.texto) || r.acciones.includes('cerrar-dia') || r.hojas.includes('r8-pregunta');
+      await p.evaluate(FIN); await VUELVE(p); const r1 = await rastro(p), est1 = await p.evaluate(() => VETA.r6.tocan('laura').quedan === 0 && VETA.modelo.cola('laura').length > 0);
+      await p.evaluate(PREGUNTA); await VUELVE(p); const r = await rastro(p), est2 = await p.evaluate(() => VETA.A.preguntas('laura').length > 0);
+      chequea('conectado: con la maqueta en el estado en que sale «Cerrar el día» (cola hecha), ni el botón ni su texto están en el DOM de Inicio (ni visibles ni ocultos)', est1 && !sale(r1), JSON.stringify({est1, a: r1.acciones, h: r1.hojas}));
+      chequea('conectado: con Montse preguntando (estado de la maqueta), ni «Montse te pregunta» ni r8-pregunta están en el DOM de Inicio (ni visibles ni ocultos)', est2 && !sale(r), JSON.stringify({est2, a: r.acciones, h: r.hojas}));
+      chequea('conectado: Inicio muestra la lista del servidor (3 tarjetas) y ningún botón fijo', (await p.$$('.cn-tj')).length === 3 && !(await p.$('.fijo .r7-boton')), String((await p.$$('.cn-tj')).length));
+      // puntos 2 y 4: ninguna ruta de la maqueta (la tarjeta «hecha» con «Deshacer lo aprendido», el chat de origen…) se alcanza escribiéndola a mano
+      const ids = await p.evaluate(() => VETA.modelo.cola('laura').map(c => c.id)), malas = [];
+      for (const h of ids.map(i => 'toca/' + i).concat(ids.map(i => 'mensaje/' + i), ['toca', 'hoy', 'pregunta/montse', 'chat/x', 'cliente/marta', 'ficha/marta', 'visita/x', 'veta', 'dia', 'semana'])) {
+        await p.evaluate(h => { location.hash = '#/' + h; }, h); await p.waitForTimeout(120);
+        const q = await p.evaluate(() => { const t = document.querySelector('.pant') ? document.querySelector('.pant').textContent : ''; return {h: location.hash, d: !!document.querySelector('[data-accion=r6-desaprende],[data-accion=deshacer],[data-accion=no-lo-envie]'), t: /Deshacer|De dónde sale|conversación|Cerrar el día/.test(t)}; });
+        if (q.h !== '#/inicio' || q.d || q.t) malas.push(h + ' → ' + JSON.stringify(q));
+      }
+      chequea('conectado: escribir a mano las rutas de la maqueta (toca/<id>, mensaje/<id>, pregunta, chat, cliente, ficha…) lleva a Inicio y no pinta «Deshacer lo aprendido», «Deshacer» ni la conversación', ids.length > 3 && malas.length === 0, malas.slice(0, 3).join(' | '));
+      chequea('conectado: ninguna hoja de la maqueta (h01, h02, h03, r8-*, a-toca-mas…) se abrió en todo ese recorrido', (await hojasAbiertas(p)).length === 0, JSON.stringify(await hojasAbiertas(p)));
+      await p.context().close();
+    });
+    await intenta('conectado-tarjeta', async () => {
+      const p = await nueva(true); await entra(p); const HOJAS = ['cn-mas', 'cn-res'];
+      // recorrido: Inicio, tarjeta, «Más» con su hoja y editor del mensaje: nada de la maqueta y ningún acceso a la conversación
+      const malos = [], mira = async d => { const r = await rastro(p), raros = r.hojas.filter(h => !HOJAS.includes(h)), t = /Deshacer|De dónde sale|Ver la conversación|Ver el chat/i.test(r.texto), acc = r.acciones.filter(a => /desaprende|^deshacer$|no-lo-envie|cerrar-dia|^elige$/.test(a));
+        if (raros.length || r.chat || t || acc.length) malos.push(JSON.stringify({d, raros, chat: r.chat, t, acc})); };
+      await mira('inicio'); await ABRE(p, ID.a); await mira('tarjeta');
+      await p.click('[data-hoja="cn-mas"]'); await p.waitForSelector('#hoja.on .op'); await mira('mas');
+      const ofrecidas = await p.$$eval('#hoja .op .op-t', l => l.map(x => x.textContent));
+      await p.evaluate(() => VETA.cierraHoja({foco: false})); await p.waitForTimeout(200);
+      await p.click('.pant-CN1 .r7-enlace[data-ir]'); await p.waitForSelector('#a-msg'); await mira('editor');
+      chequea('conectado: en Inicio, tarjeta, «Más» y editor no hay hoja de la maqueta, ni enlace al chat, ni burbujas, ni «De dónde sale», ni «Deshacer»', malos.length === 0, malos.slice(0, 2).join(' | '));
+      // punto 3: los motivos de cierre ofrecidos son vocablos del contrato (ni uno más), y cada toque manda uno
+      const ES = await p.evaluate(() => VETA.adaptador.ESTADOS.map(o => [o.texto, o.estado]));
+      chequea('conectado: «Más» ofrece exactamente cuatro salidas y cada una es un vocablo de estado del contrato', JSON.stringify(ofrecidas) === JSON.stringify(ES.map(x => x[0])) && ES.length === 4 && ES.every(x => SALIDAS.includes(x[1])), JSON.stringify(ES));
+      await p.context().close();
+      const enviados = [];
+      for (const [texto] of ES) {
+        const q = await nueva(true); await entra(q); await ABRE(q, ID.a); await q.click('[data-hoja="cn-mas"]'); await q.waitForSelector('#hoja.on .op');
+        await q.click(`#hoja .op:has(.op-t:text-is("${texto}"))`); await q.waitForSelector('.pant-CN1 .cn-ok');
+        enviados.push(...(await reg()).filter(x => x.metodo === 'POST' && /\/estado$/.test(x.ruta)).map(x => JSON.parse(x.cuerpo).estado)); await q.context().close();
+      }
+      chequea('conectado: cada salida de «Más» envía un vocablo del contrato y los cuatro son distintos', enviados.length === 4 && enviados.every(v => SALIDAS.includes(v)) && new Set(enviados).size === 4, JSON.stringify(enviados));
+      // resultado de lo enviado: las opciones de la hoja y lo que mandan
+      const r = await nueva(true); await entra(r); await ABRE(r, ID.a); await r.click('[data-accion=cn-abre-wa]'); await r.waitForSelector('[data-accion=cn-enviado]'); await r.click('[data-accion=cn-enviado]'); await r.waitForSelector('.pant-CN1 .cn-ok');
+      await r.click('[data-accion=cn-resultado]'); await r.waitForSelector('#hoja.on .op');
+      const opsR = await r.$$eval('#hoja .op .op-t', l => l.map(x => x.textContent)), valores = await r.evaluate(() => ['seller', 'otro', undefined, null].map(t => VETA.adaptador.resultados(t).map(o => o.valor)));
+      const plano = valores.flat().filter(v => v !== null);
+      chequea('conectado: los resultados ofrecidos (con o sin vendedor) son vocablos del contrato (reply, visit, exclusive, none) y «Nada todavía» no manda nada', plano.length > 0 && plano.every(v => RESULT.includes(v)) && opsR.includes('Nada todavía') && opsR.length === 4 && valores.every(l => l.includes(null)), JSON.stringify({opsR, valores}));
+      const mandados = [];
+      for (const t of opsR.filter(x => x !== 'Nada todavía')) { const s = await nueva(true); await entra(s); await ABRE(s, ID.a); await s.click('[data-accion=cn-abre-wa]'); await s.waitForSelector('[data-accion=cn-enviado]'); await s.click('[data-accion=cn-enviado]'); await s.waitForSelector('.pant-CN1 .cn-ok');
+        await s.click('[data-accion=cn-resultado]'); await s.waitForSelector('#hoja.on .op'); await s.click(`#hoja .op:has(.op-t:text-is("${t}"))`); await s.waitForTimeout(250);
+        mandados.push(...(await reg()).filter(x => x.metodo === 'POST' && /\/resultado$/.test(x.ruta)).map(x => JSON.parse(x.cuerpo).resultado)); await s.context().close(); }
+      chequea('conectado: cada resultado ofrecido que manda algo manda un vocablo del contrato', mandados.length === 3 && mandados.every(v => RESULT.includes(v)), JSON.stringify(mandados));
+      chequea('conectado: enviar y anotar el resultado no abrieron más hojas que cn-mas y cn-res', (await hojasAbiertas(r)).every(h => HOJAS.includes(h)), JSON.stringify(await hojasAbiertas(r)));
+      await r.context().close();
+    });
+    chequea('sin errores de página en toda la fase 7', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
   try {
+    if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
     // CORS con origen exacto: se comprueba aquí, con el servidor que sí lo tiene configurado
@@ -1048,6 +1138,7 @@ async function parteI(app, api) {
     await parteG(sApp, sApi);
     await parteH(sApp, sApi);
     await parteI(sApp, sApi);
+    await parteJ(sApp, sApi);
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally { await sApp.cierra(); await sApi.cierra(); }
   console.log(filas.join('\n'));
