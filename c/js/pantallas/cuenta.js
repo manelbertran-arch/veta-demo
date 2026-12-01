@@ -11,12 +11,19 @@
   let cargandoYo = false;
   const existe = r => { try { return !!VETA.MAPA && Object.values(VETA.MAPA).some(m => m.ruta === r); } catch (e) { return false; } };
 
+  // con servidor, la cabecera dice solo lo que sirve GET yo: el papel y la oficina tal cual llega (con `nombre: null` no hay nombre que pintar).
+  // Un papel que no conocemos o una oficina que no llega no se pintan: callar antes que inventar.
+  const fraseYo = y => {
+    y = y || {}; const papel = y.papel === 'agente' ? 'Agente' : y.papel === 'direccion' ? 'Dirección' : '', of = typeof y.oficina === 'string' ? y.oficina.trim() : '';
+    return papel ? (of ? `${papel} · oficina de ${of}` : papel) : '';
+  };
+
   // ---- A15 · Cuenta ----
   // «Tu acceso» lo decide la cuenta (un acceso = una cuenta): va en el subtítulo, con tu nombre y tu oficina.
   // En dirección, «Conexiones y ajustes» y «Tus avisos» cuelgan de aquí; el primer día y el mapa salen de los chats de la agente.
   VETA.pantalla('A15', {
     titulo: 'Cuenta',
-    sub: () => { if (VETA.conectado()) return typeof (VETA.sesionYo || {}).oficina === 'string' ? VETA.sesionYo.oficina : ''; const yo = VETA.yo(), acceso = yo.papel === 'direccion' ? 'Dirección y agente' : 'Agente'; return `${yo.nombre} · ${acceso} · oficina de ${(VETA.datos.oficinas[yo.oficina] || {}).nombre || ''}`; },
+    sub: () => { if (VETA.conectado()) return fraseYo(VETA.sesionYo); const yo = VETA.yo(), acceso = yo.papel === 'direccion' ? 'Dirección y agente' : 'Agente'; return `${yo.nombre} · ${acceso} · oficina de ${(VETA.datos.oficinas[yo.oficina] || {}).nombre || ''}`; },
     // con servidor: solo la oficina que dice el servidor y «Cerrar sesión» (lo demás de Cuenta es de la maqueta)
     alMontar: () => {
       if (!VETA.conectado() || VETA.sesionYo || cargandoYo) return;

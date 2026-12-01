@@ -9,7 +9,8 @@
    H) fase 5: enviar (wa-link, abrir WhatsApp, «Lo he enviado»).
    I) fase 6: cerrar una tarjeta (estado), anotar el resultado, «¿Lo escribo siempre así?» (aprender) y las lecturas «Veta ha hecho hoy» (veta-hoy, leido).
    J) fase 7: con servidor la pantalla no ofrece nada que el servidor no sirva (Cerrar el día, Montse te pregunta, Deshacer, h01, h02) y la maqueta sí lo ve.
-   HUMO_SOLO=E, I o J corre solo esa parte (para probar mutantes; sale 1 a propósito).
+   K) Cuenta C1/C2: con servidor la cabecera dice lo de GET yo y no se ofrece lo que el servidor no sirve (cerrar sesión, desconectar, volver a empezar, chats).
+   HUMO_SOLO=E, I, J o K corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -1149,7 +1150,65 @@ async function parteJ(app, api) {
   } finally { await navegador.close(); }
 }
 
-// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..J) sin lanzar.
+const rastroC = p => p.evaluate(() => ({texto: document.documentElement.textContent, hojas: [...document.querySelectorAll('[data-hoja]')].map(e => e.dataset.hoja),
+  acciones: [...document.querySelectorAll('[data-accion]')].map(e => e.dataset.accion), reinicio: [...document.querySelectorAll('[data-hoja=c-confirma]')].some(e => /reinicio/.test(e.outerHTML))}));
+// K) fases C1 y C2 de Cuenta: con servidor la pantalla dice lo que sirve GET yo y no ofrece lo que el servidor no sirve. Cada punto, con su testigo en maqueta.
+async function parteK(app, api) {
+  const navegador = await chromium.launch(), errores = [], cors = {'Access-Control-Allow-Origin': app.url};
+  const nueva = async conServidor => { await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+    if (conServidor) await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); await p.goto(`${app.url}/c/index.html`); return p; };
+  const entra = async p => { await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.r7-yo'); };
+  const aCuenta = async (p, esperaSub = true) => { await p.click('.r7-yo'); await p.waitForFunction(() => location.hash === '#/cuenta'); await p.waitForSelector('[data-accion=cierra-sesion]'); if (esperaSub) await p.waitForSelector('.pant .r7-sub'); };
+  const sub = async p => (await p.$('.pant .r7-sub')) ? (await p.innerText('.pant .r7-sub')) : '';
+  const todo = p => p.evaluate(() => document.documentElement.textContent);
+  // la cuenta conectada con lo que diga `yo` (el servidor falso sirve siempre al agente; los otros casos del contrato se fuerzan aquí)
+  const conYo = async (yo, esperaSub) => { const p = await nueva(true); await entra(p); await p.route(u => u.pathname === '/api/v1/yo', ro => ro.fulfill({status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(yo)}));
+    await p.evaluate(() => { VETA.sesionYo = null; }); await aCuenta(p, esperaSub); if (!esperaSub) await p.waitForTimeout(400); return p; };
+  const maqueta = async () => { const m = await nueva(false); await CAMINO(m); await m.waitForSelector('.r7-yo'); await m.click('.r7-yo'); await m.waitForFunction(() => location.hash === '#/cuenta'); await m.waitForSelector('.pant .r7-sub'); return m; };
+  try {
+    // punto 1 · la cabecera es lo que sirve GET yo
+    const p1 = await nueva(true); await entra(p1); await aCuenta(p1); const s1 = await sub(p1), t1 = await todo(p1);
+    chequea('C1 punto 1 · con servidor (agente con oficina): la cabecera dice «Agente · oficina de Oficina de pruebas» y no hay ningún nombre fijo («Laura», «Martí») en la página', s1 === 'Agente · oficina de Oficina de pruebas' && !/Laura|Martí/.test(t1), JSON.stringify(s1));
+    // punto 2 · «Cerrar sesión»: POST sesion/salir, borra el token, vuelve a Entrar; el token viejo da 401
+    const tok = await p1.evaluate(() => sessionStorage.getItem('veta_api_v1')); // cada página nueva reinicia el servidor falso (y sus tokens): este bloque va antes de abrir otra
+    const vivo = (await fetchP(api.url + '/api/v1/yo', {headers: {Authorization: 'Bearer ' + tok}})).status; // el token es bueno antes de salir (testigo)
+    // se corta cualquier otra petición a la API: un 401 de Hoy también borra el token (sesionCaducada) y taparía a un «Cerrar sesión» que no lo borra
+    await p1.route(u => /^\/api\/v1\//.test(u.pathname) && u.pathname !== '/api/v1/sesion/salir', ro => ro.abort());
+    await p1.click('[data-accion=cierra-sesion]'); await p1.waitForFunction(() => location.hash === '#/entrar').catch(() => {}); await p1.waitForTimeout(200); // sin esperas que revienten: lo que falte lo dice la aserción
+    const reg = (await (await fetchP(api.url + '/_prueba/registro')).json()), salir = reg.filter(x => x.metodo === 'POST' && /\/api\/v1\/sesion\/salir$/.test(x.ruta));
+    const viejo = await fetchP(api.url + '/api/v1/yo', {headers: {Authorization: 'Bearer ' + tok}});
+    chequea('C1 punto 2 · con servidor, «Cerrar sesión»: un POST sesion/salir con Bearer, vuelve a Entrar, no queda token guardado ni en memoria, y el token viejo da 401 sin_sesion', !!tok && vivo === 200 && salir.length === 1 && salir[0].bearer && (await p1.evaluate(() => location.hash)) === '#/entrar' && !!(await p1.$('#c-correo')) && (await p1.evaluate(() => sessionStorage.getItem('veta_api_v1'))) === null && !(await p1.evaluate(() => VETA.api.haySesion())) && viejo.status === 401 && (await viejo.json()).error.codigo === 'sin_sesion', JSON.stringify({vivo, salir: salir.length, v: viejo.status, hash: await p1.evaluate(() => location.hash), token: await p1.evaluate(() => sessionStorage.getItem('veta_api_v1')) !== null}));
+    const dir = await conYo({nombre: null, papel: 'direccion', papeles: ['agente', 'direccion'], oficina: 'Demo Inmobiliaria BCN'});
+    chequea('C1 punto 1 · papel dirección con oficina: «Dirección · oficina de Demo Inmobiliaria BCN» (la oficina tal cual llega)', (await sub(dir)) === 'Dirección · oficina de Demo Inmobiliaria BCN' && !/Laura|Martí/.test(await todo(dir)), JSON.stringify(await sub(dir)));
+    const sinO = await conYo({nombre: null, papel: 'agente', papeles: ['agente']}), nulaO = await conYo({nombre: null, papel: 'agente', papeles: ['agente'], oficina: null});
+    chequea('C1 punto 1 · sin oficina (clave ausente o null): solo «Agente», sin «oficina de» ni «null» ni «undefined»', (await sub(sinO)) === 'Agente' && (await sub(nulaO)) === 'Agente' && !/oficina de|null|undefined/.test(await sub(sinO) + await sub(nulaO)), JSON.stringify([await sub(sinO), await sub(nulaO)]));
+    const dirSin = await conYo({nombre: null, papel: 'direccion', papeles: ['agente', 'direccion']}), raro = await conYo({nombre: null, papel: 'otro', papeles: ['otro'], oficina: 'X'}, false);
+    chequea('C1 punto 1 · dirección sin oficina: «Dirección»; un papel que no conocemos no pinta cabecera (callar antes que inventar)', (await sub(dirSin)) === 'Dirección' && (await sub(raro)) === '', JSON.stringify([await sub(dirSin), await sub(raro)]));
+    const m1 = await maqueta();
+    chequea('C1 punto 1 · testigo en maqueta (sin base): la cabecera SÍ lleva el nombre fijo «Laura Martí · Agente · oficina de Gràcia»', (await sub(m1)) === 'Laura Martí · Agente · oficina de Gràcia', JSON.stringify(await sub(m1)));
+    const m2 = await maqueta(), peticiones = []; m2.on('request', q => { if (/\/api\//.test(q.url())) peticiones.push(q.url()); });
+    await m2.click('[data-accion=cierra-sesion]'); await m2.waitForFunction(() => location.hash === '#/entrar');
+    chequea('C1 punto 2 · testigo en maqueta: «Cerrar sesión» SÍ está, sale a Entrar sin pedir nada a /api/', peticiones.length === 0 && (await m2.evaluate(() => location.hash)) === '#/entrar');
+    // punto 3 · ni «Desconectar WhatsApp» ni «Deshacer» (ni siquiera con la bandera de «desconectado» puesta: no se pintan)
+    const c3 = await nueva(true); await entra(c3); await aCuenta(c3); await c3.evaluate(() => VETA.c.desconecta()); await c3.waitForTimeout(300);
+    const cr3 = await rastroC(c3), t3 = cr3.texto;
+    chequea('C2 punto 3 · con servidor no se ofrece «Desconectar WhatsApp» ni «Deshacer» (ni «WhatsApp desconectado», ni la hoja c-confirma, ni «reconecta»), tampoco con la bandera puesta', !/Desconectar|Deshacer|WhatsApp desconectado/.test(t3) && !cr3.hojas.includes('c-confirma') && !cr3.acciones.includes('reconecta'), JSON.stringify({h: cr3.hojas, a: cr3.acciones}));
+    const m3 = await maqueta(), v3 = await m3.innerText('.pant'), h3 = await rastroC(m3);
+    await m3.evaluate(() => VETA.c.desconecta()); await m3.waitForSelector('[data-accion=reconecta]'); const d3 = await m3.innerText('.pant');
+    chequea('C2 punto 3 · testigo en maqueta: «Desconectar WhatsApp» SÍ se ve (abre c-confirma) y, tras desconectar, salen «WhatsApp desconectado» y «Deshacer»', /Desconectar WhatsApp/.test(v3) && h3.hojas.includes('c-confirma') && /WhatsApp desconectado/.test(d3) && /Deshacer/.test(d3));
+    // punto 4 · «Volver a empezar»
+    const h4 = await rastroC(c3);
+    chequea('C1 punto 4 · con servidor no se ofrece «Volver a empezar» ni la hoja de reinicio', !/Volver a empezar/.test(t3) && !h4.reinicio, JSON.stringify({hojas: h4.hojas, acciones: h4.acciones, reinicio: h4.reinicio}));
+    chequea('C1 punto 4 · testigo en maqueta: «Volver a empezar» SÍ se ve y abre c-confirma de reinicio', /Volver a empezar/.test(v3) && h3.reinicio, JSON.stringify({hojas: h3.hojas, reinicio: h3.reinicio}));
+    // punto 5 · «Chats que no leo» sin número (un «no sé» no es un 0)
+    chequea('C1 punto 5 · con servidor ningún número junto a «Chats que no leo» (ni un 0): ni la fila ni su cifra salen de la pantalla', !/Chats que no leo\s*\d/.test(t3) && !/Chats que no leo\s*\d/.test(await c3.innerText('.pant')) && !(await c3.$$eval('.pant .r7-fila', l => l.some(f => /Chats que no leo/.test(f.textContent) && /\d/.test(f.textContent)))));
+    chequea('C1 punto 5 · testigo en maqueta: «Chats que no leo» SÍ lleva su número (3)', /Chats que no leo\s*\n?\s*3\b/.test(v3), '');
+    chequea('sin errores de página en toda la parte K', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
+// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..K) sin lanzar.
 // Cualquier otra salida (límite global, HUMO_SOLO, excepción, autoprueba) imprime otra cosa.
 let completo = false;
 const informe = () => {
@@ -1178,6 +1237,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     } else {
     if (process.env.HUMO_SOLO === 'E') { await parteE(sApp, sApi); throw new Error('HUMO_SOLO=E: solo la fase 2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
+    if (process.env.HUMO_SOLO === 'K') { await parteK(sApp, sApi); throw new Error('HUMO_SOLO=K: solo Cuenta C1/C2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
     // CORS con origen exacto: se comprueba aquí, con el servidor que sí lo tiene configurado
@@ -1193,6 +1253,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     await parteH(sApp, sApi);
     await parteI(sApp, sApi);
     await parteJ(sApp, sApi);
+    await parteK(sApp, sApi);
     completo = true;
     }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
