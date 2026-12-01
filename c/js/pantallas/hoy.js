@@ -332,10 +332,14 @@
   // ---- Hoy con servidor (VETA.conectado()): la lista que sirve GET hoy, y nada de la maqueta ----
   // La tarjeta lleva solo lo que el servidor da: nombre, motivo y cita con su fecha. Sin cita no hay cita, ni fecha, ni motivo: «Sin cita verificable».
   const SRV = {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0};
+  const DET = {}, BORR = {}; // DET[id]: lo leído de GET hoy/{id} y lo que va pasando con esa tarjeta · BORR[id]: lo que la agente ha tecleado en el mensaje (un error no se lo quita)
   let gen = 0, vuelo = false;
-  const FALLO_SRV = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.';
+  const FALLO_SRV = VETA.adaptador.FALLO, fraseError = VETA.adaptador.fraseError;
   // al entrar, salir o caducar la sesión no queda nada de la persona anterior
-  VETA.hoyReinicia = () => { gen++; vuelo = false; Object.assign(SRV, {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0}); };
+  VETA.hoyReinicia = () => {
+    gen++; vuelo = false; Object.assign(SRV, {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0});
+    [DET, BORR].forEach(o => Object.keys(o).forEach(k => { delete o[k]; }));
+  };
   function cargaSrv() {
     if (vuelo || !VETA.api.haySesion()) return;
     vuelo = true; const mia = gen;
@@ -356,10 +360,12 @@
     SRV.t = Date.now(); VETA.repinta();
   }
   function tarjetaSrv(t) {
+    // el nombre abre la tarjeta (el botón se extiende a toda ella por CSS); un localizador que no es de 26 no se ofrece abrir: daría 404
+    const nom = t.abre ? `<button type="button" class="cn-abre" data-ir="${esc('tarjeta/' + t.id)}">${esc(t.nombre || 'Una cosa de hoy')}</button>` : esc(t.nombre);
     const cita = t.cita
       ? `<blockquote class="cn-cita"><p class="cn-cita-t">${esc(t.cita.texto)}</p><footer class="cn-cita-f">${esc(t.cita.cuando)}</footer></blockquote>`
       : `<p class="cn-sin">Sin cita verificable</p>`;
-    return `<article class="hy-tj cn-tj"><div class="hy-tj-tx"><h2 class="hy-tj-nom">${esc(t.nombre)}</h2>${t.motivo ? `<p class="hy-tj-pasa">${esc(t.motivo)}</p>` : ''}</div>${cita}</article>`;
+    return `<article class="hy-tj cn-tj"><div class="hy-tj-tx"><h2 class="hy-tj-nom">${nom}</h2>${t.motivo ? `<p class="hy-tj-pasa">${esc(t.motivo)}</p>` : ''}</div>${cita}</article>`;
   }
   function cuerpoSrv() {
     if (SRV.fase === 'error') {
@@ -370,6 +376,64 @@
     const aviso = SRV.viejo ? `<p class="cn-aviso" role="status">${esc(SRV.viejo === 'red' ? 'Sin conexión. Lo que ves puede no estar al día.' : FALLO_SRV)}</p>` : '';
     return aviso + (SRV.tarjetas.length ? `<section class="cn-lista" aria-label="Tu día">${SRV.tarjetas.map(tarjetaSrv).join('')}</section>` : '');
   }
+  // ---- una tarjeta con servidor: #/tarjeta/<id> (GET hoy/{id}). Lo que el servidor no da no se pinta; ningún identificador a la vista ----
+  const detDe = id => DET[id] || (DET[id] = {fase: 'nuevo', t: null, error: '', aviso: '', t0: 0, cargando: false, cambiado: false, guardando: false});
+  const enRuta = ruta => ((VETA.actual && VETA.actual()) || {}).ruta === ruta;
+  // la tarjeta ya no es de esta lista (404: no es tuya; 409: ya no está pendiente): se quita de Hoy, se dice y se vuelve. Si se estaba escribiendo
+  // el mensaje no se tira lo tecleado: el editor se queda con su frase y su texto
+  function quita(id, frase) {
+    const st = detDe(id); Object.assign(st, {fase: 'quitada', aviso: frase, cargando: false, guardando: false});
+    SRV.tarjetas = SRV.tarjetas.filter(x => x.id !== id); SRV.t = 0; // Hoy se relee al volver
+    if (enRuta('tarjeta/' + id)) { VETA.aviso(frase); VETA.ir('inicio'); } else VETA.repinta();
+  }
+  function cargaDet(id) {
+    const st = detDe(id); if (st.cargando || !VETA.api.haySesion()) return;
+    st.cargando = true; const mia = gen;
+    if (st.fase !== 'ok') { st.fase = 'cargando'; st.error = ''; }
+    VETA.api.tarjeta(id).then(d => {
+      if (mia !== gen) return; st.cargando = false;
+      const t = VETA.adaptador.detalle(d);
+      if (!t || t.id !== id) return falloDet(id, {codigo: 'fallo'});
+      if (!t.pendiente) return quita(id, fraseError({codigo: 'conflicto'}, 'leer'));
+      Object.assign(st, {fase: 'ok', t, t0: Date.now(), error: ''}); VETA.repinta();
+    }, e => { if (mia !== gen) return; st.cargando = false; falloDet(id, e); });
+  }
+  function falloDet(id, e) {
+    if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+    if (e && (e.codigo === 'no_existe' || e.codigo === 'conflicto')) return quita(id, fraseError(e, 'leer'));
+    const st = detDe(id), red = !!e && e.codigo === 'sin_red';
+    if (st.t) { st.fase = 'ok'; st.aviso = red ? 'Sin conexión. Lo que ves puede no estar al día.' : FALLO_SRV; } // se conserva lo ya leído, dicho
+    else { st.fase = 'error'; st.error = fraseError(e, 'leer'); }
+    VETA.repinta();
+  }
+  VETA.cn = {DET, BORR, detDe, carga: cargaDet, quita, enRuta, gen: () => gen};
+  const REFRESCA_DET = 30000; // un detalle ya leído se relee al abrirlo si tiene más de esto (ms)
+  function cuerpoDet(p) {
+    const st = DET[p.id], A = VETA.adaptador;
+    if (!st || st.fase === 'nuevo' || st.fase === 'cargando') return `<div class="cn-estado" role="status" aria-busy="true"><p>Cargando…</p></div>`;
+    if (st.fase === 'error') return `<div class="cn-estado" role="alert"><p>${esc(st.error)}</p>` + UI.boton({tipo: 'secundario', texto: 'Probar otra vez', accion: 'cn-det-reintenta', ancho: false}) + '</div>';
+    if (st.fase === 'quitada') return `<div class="cn-estado" role="alert"><p>${esc(st.aviso)}</p></div>`;
+    const t = st.t, lin = A.envio(t).linea;
+    const cita = t.cita
+      ? `<blockquote class="cn-cita"><p class="cn-cita-t">${esc(t.cita.texto)}</p><footer class="cn-cita-f">${esc(t.cita.cuando)}</footer></blockquote>`
+      : `<p class="cn-sin">Sin cita verificable</p>`;
+    return (st.aviso ? `<p class="cn-aviso cn-error" role="alert">${esc(st.aviso)}</p>` : '') + cita +
+      (t.borrador.trim() ? R7.tarjeta({veta: true, de: 'El mensaje', texto: t.borrador, clase: 'cn-msg'}) : '') +
+      (lin ? `<p class="cn-linea">${esc(lin)}</p>` : '') +
+      (A.puedeEditar(t) ? R7.enlace({texto: 'Cambiar el mensaje', ir: 'tarjeta/' + p.id + '/mensaje'}) : '');
+  }
+  if (VETA.conectado()) VETA.pantalla('CN1', { // sin servidor esta pantalla no existe: la maqueta no cambia
+    ruta: 'tarjeta/:id', destino: 'hoy', centra: false,
+    titulo: p => { const st = DET[p.id], l = SRV.tarjetas.find(x => x.id === p.id); return (st && st.t && st.t.nombre) || (l && l.nombre) || 'Una cosa de hoy'; },
+    sub: p => { const st = DET[p.id]; return st && st.t && st.t.motivo ? st.t.motivo : ''; },
+    pinta: p => cuerpoDet(p),
+    alMontar: (el, p) => {
+      const st = detDe(p.id);
+      if (st.fase === 'nuevo' || (st.fase === 'ok' && Date.now() - st.t0 > REFRESCA_DET)) cargaDet(p.id);
+    },
+    acciones: {'cn-det-reintenta'(ev, el, p) { detDe(p.id).fase = 'nuevo'; VETA.repinta(); }}
+  });
+
   const gancho = () => ({
     html: cuerpoSrv(), frase: SRV.fase === 'ok' ? VETA.adaptador.frase(SRV.tarjetas.length, SRV.hayMas) : '',
     acciones: {'cn-reintenta'() { SRV.fase = 'nuevo'; VETA.repinta(); }},

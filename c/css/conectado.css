@@ -7,3 +7,12 @@ html[data-conectado] #barra, html[data-conectado] #lateral { display: none; }
 .cn-cita-f, .cn-sin { font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t3); }
 .cn-estado { padding: var(--e5) var(--e4); text-align: center; font: 500 var(--f-cuerpo)/var(--l-lee) var(--body); color: var(--t2); display: flex; flex-direction: column; align-items: center; gap: var(--e3); }
 .cn-aviso { margin: 0 0 var(--e3); font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t2); }
+/* la tarjeta de Hoy se abre por su nombre (el botón se extiende a toda ella) y su detalle */
+.cn-tj { cursor: pointer; }
+.cn-abre { all: unset; box-sizing: border-box; cursor: pointer; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.cn-abre::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.cn-abre:focus-visible::after { outline: 2px solid var(--acento); outline-offset: 2px; }
+.cn-error { color: var(--t1); padding: var(--e3) var(--e4); border-radius: var(--r-3); background: var(--s1); box-shadow: inset 0 0 0 1px var(--borde); }
+.cn-linea { margin: 0; font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t2); }
+.cn-msg p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pant-CN1 .pant-cuerpo, .pant-CN2 .pant-cuerpo { display: flex; flex-direction: column; gap: var(--e4); }

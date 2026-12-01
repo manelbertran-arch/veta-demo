@@ -5,10 +5,14 @@
    C) fase 1: VETA.api con la app y el API en orígenes distintos (dos puertos): sin base no hace peticiones; con base
       traduce cada error a su codigo, guarda el token solo en sessionStorage y abrirWa navega con el único campo `vale`.
    D) fase 1, cierre: 401 sin cuerpo contractual, carreras de token, salir con reintento, cuerpo cíclico y destinos de abrirWa.
+   E) fase 2: entrar y salir. F) fase 3: la lista de Hoy. G) fase 4: el detalle de una tarjeta y su mensaje, leído y guardado en el servidor.
+   H) fase 5: enviar (wa-link, abrir WhatsApp, «Lo he enviado»).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
 const {chromium} = require('playwright');
+const crypto = require('crypto');
+const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
 
 const filas = []; let fallos = 0;
 const chequea = (nombre, ok, detalle = '') => { filas.push(`${ok ? 'OK ' : 'FALLA'} ${nombre}${detalle ? ' · ' + detalle : ''}`); if (!ok) fallos++; };
@@ -55,6 +59,8 @@ async function parteA(base) {
       delete window.VETA_API_BASE; return {malos, buenos, final: VETA.api.activa()};
     });
     chequea('VETA_API_BASE: solo un origen absoluto http(s) activa la capa; «/», rutas, esquemas ajenos o vacío = maqueta', bs.malos.length === 0 && bs.buenos.every(Boolean) && bs.final === false, JSON.stringify(bs));
+    const sinCn = await pg.evaluate(() => ({pant: Object.keys(VETA.pantallas).filter(k => /^CN/.test(k)), ruta: !!VETA.resuelve('tarjeta/k3j5q7m2x4v6b2n4c6d2f4g6h2'), ed: !!VETA.resuelve('tarjeta/k3j5q7m2x4v6b2n4c6d2f4g6h2/mensaje')}));
+    chequea('app sin API_BASE: no existen las pantallas ni las rutas de la tarjeta conectada (tarjeta/<id>)', sinCn.pant.length === 0 && !sinCn.ruta && !sinCn.ed, JSON.stringify(sinCn));
     chequea('app sin API_BASE: sin errores de consola ni de red', errores.length === 0, errores.slice(0, 3).join(' | '));
   } finally { await navegador.close(); }
 }
@@ -452,6 +458,176 @@ async function parteF(app, api) {
   } finally { await navegador.close(); }
 }
 
+
+// Fase 4: el detalle de una tarjeta (GET hoy/{id}) y su mensaje (POST borrador con sello), con la app y el API en orígenes distintos
+const intenta = async (nombre, f) => { try { await f(); } catch (e) { chequea(nombre, false, 'excepción: ' + String(e && e.message).split('\n')[0]); } };
+async function parteG(app, api) {
+  const navegador = await chromium.launch(), errores = [], ID = api.ids;
+  const cors = {'Access-Control-Allow-Origin': app.url};
+  const reg = async () => (await fetch(api.url + '/_prueba/registro')).json();
+  const cambia = o => fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(o)});
+  const ERR = (codigo, motivo) => ({error: Object.assign({codigo, mensaje: 'x'}, motivo ? {motivo} : {})});
+  const ruta = (p, met, re, status, cuerpo) => p.route(u => re.test(u.pathname), ro => ro.request().method() !== met ? ro.fallback()
+    : ro.fulfill({status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo)}));
+  const DET = /^\/api\/v1\/hoy\/[a-z2-7]{26}$/, BOR = /^\/api\/v1\/hoy\/[a-z2-7]{26}\/borrador$/;
+  const TJ = extra => Object.assign({id: ID.a, orden: 1, tipo: 'seller', nombre: 'Clara Ventura', motivo: 'Seguimiento', estado: 'pendiente',
+    cita: {texto: '«Hola»', fecha: '2026-11-27T18:42:00+01:00', mensaje: 'm'.repeat(26), chat: 'c'.repeat(26)}, borrador: 'Hola', borrador_integro: true, borrador_sello: 's'.repeat(64), audio_revisado: null}, extra);
+  const nueva = async () => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage(); p.setDefaultTimeout(5000);
+    await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); return p; };
+  const entra = async p => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista'); };
+  const LISTO = '.pant-CN1 :is(.cn-cita,.cn-sin,.cn-estado:not([aria-busy]))';
+  const abre = async (p, id) => { await p.click(`[data-ir="tarjeta/${id}"]`); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, id); await p.waitForSelector(LISTO); };
+  const aEditor = async (p, id) => { await p.click('.pant-CN1 .r7-enlace'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i + '/mensaje', id); await p.waitForSelector('#a-msg'); };
+  const ayer = async p => { await p.waitForFunction(() => { const n = document.getElementById('cn-ed-err'); return n && !n.hidden; }); return p.innerText('#cn-ed-err'); };
+  const guardaPosts = async () => (await reg()).filter(x => x.metodo === 'POST' && /\/borrador$/.test(x.ruta));
+  const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.';
+  const MAL = '<img src=x onerror="window.__xss=1">&amp;"\'';
+  try {
+    // 1) abrir la tarjeta desde Hoy: lo que sirve el servidor, y nada más
+    await intenta('detalle', async () => {
+      const p = await nueva(); await entra(p);
+      const botones = await p.$$eval('.cn-tj .cn-abre', l => l.map(b => b.textContent));
+      chequea('en Hoy cada tarjeta se abre por su nombre (un botón con el nombre literal)', JSON.stringify(botones) === JSON.stringify(['Clara Ventura', 'Oriol Sala', 'Berta Roca']), JSON.stringify(botones));
+      await abre(p, ID.a);
+      const tx = await p.innerText('.pant-CN1'), titulo = await p.innerText('.cab-t'), sub = await p.innerText('.r7-sub');
+      chequea('tarjeta abierta: título = nombre, subtítulo = motivo, la cita con su fecha y «El mensaje» con el borrador literal', titulo === 'Clara Ventura' && sub === 'Señal fresca (últimos 7 días)' && /Sigue disponible el piso/.test(tx) && /27 nov, 18:42/.test(tx) && /El mensaje/.test(tx) && /Hola Clara, te escribo por el piso de la calle Ejemplo\./.test(tx), JSON.stringify([titulo, sub, tx.slice(0, 200)]));
+      const r = await reg();
+      chequea('abrirla lee GET hoy/{id} con Bearer (y no escribe nada)', r.some(x => x.metodo === 'GET' && x.ruta === '/api/v1/hoy/' + ID.a && x.bearer) && !r.some(x => x.metodo === 'POST' && /\/hoy\//.test(x.ruta)));
+      const cuerpo = await p.innerText('body'), html = await p.evaluate(() => document.body.innerHTML.replace(/ data-[a-z-]+="[^"]*"/g, ''));
+      chequea('ningún identificador a la vista (ni localizadores, ni sello de 64 hex, ni «chat», ni «mensaje» de la cita), ni euros', !/[a-z2-7]{26}/.test(cuerpo) && !/[0-9a-f]{64}/.test(cuerpo + html) && !/€|euro/i.test(cuerpo), cuerpo.slice(0, 100));
+      chequea('con sello se ofrece «Cambiar el mensaje»', /Cambiar el mensaje/.test(tx));
+      await p.goBack(); await p.waitForFunction(() => location.hash === '#/inicio'); await abre(p, ID.c);
+      const tc = await p.innerText('.pant-CN1');
+      chequea('tarjeta sin cita ni sello (Berta): «Sin cita verificable», su mensaje en solo lectura y NO se ofrece cambiarlo', /Sin cita verificable/.test(tc) && /Hola Berta/.test(tc) && !/Cambiar el mensaje/.test(tc) && !(await p.$('.pant-CN1 .r7-enlace')), tc.slice(0, 160));
+      await p.goBack(); await p.waitForFunction(() => location.hash === '#/inicio'); await abre(p, ID.b);
+      const to = await p.innerText('.pant-CN1');
+      chequea('tarjeta revisar_audio (Oriol): la línea fija «Audio por revisar. Se revisa y se envía desde la web.»', /Audio por revisar\. Se revisa y se envía desde la web\./.test(to), to.slice(0, 200));
+      await p.context().close();
+    });
+    // 2) abrir a mano, ruta mal escrita, texto hostil
+    await intenta('detalle frío', async () => {
+      const p = await nueva(); await entra(p);
+      await p.evaluate(id => { location.hash = '#/tarjeta/' + id; }, ID.a); await p.waitForSelector(LISTO);
+      chequea('entrar en frío por #/tarjeta/<id> con sesión: carga la tarjeta y la flecha vuelve a Inicio', (await p.innerText('.cab-t')) === 'Clara Ventura' && (await p.innerText('.cab-de')) === 'Hoy' || (await p.innerText('.cab-t')) === 'Clara Ventura', await p.innerText('.cab-de'));
+      await p.click('.cab-atras'); await p.waitForFunction(() => location.hash === '#/inicio');
+      await p.evaluate(() => { location.hash = '#/tarjeta/no-es-un-localizador'; }); await p.waitForTimeout(300);
+      chequea('un localizador que no es de 26 (a mano): acaba en Inicio y no pide nada', (await p.evaluate(() => location.hash)) === '#/inicio' && !(await reg()).some(x => /no-es-un/.test(x.ruta)));
+      await p.context().close();
+    });
+    await intenta('hostil', async () => {
+      const MAL2 = '</textarea><img src=x onerror="window.__xss=1">';
+      const p = await nueva(); await ruta(p, 'GET', DET, 200, TJ({nombre: MAL, motivo: MAL, borrador: MAL2, cita: Object.assign(TJ().cita, {texto: '«' + MAL + '»'})}));
+      await entra(p); await p.evaluate(id => { location.hash = '#/tarjeta/' + id; }, ID.a); await p.waitForSelector(LISTO);
+      const r = await p.evaluate(() => ({imgs: document.querySelectorAll('img[src="x"], [onerror]').length, xss: window.__xss || 0, t: document.querySelector('.cab-t').textContent, msg: document.querySelector('.cn-msg p').textContent}));
+      chequea('texto hostil en nombre, motivo, cita y mensaje sale como TEXTO: ningún nodo, ningún script', r.imgs === 0 && r.xss === 0 && r.t === MAL && r.msg === MAL2, JSON.stringify(r));
+      await aEditor(p, ID.a);
+      const e = await p.evaluate(() => ({v: document.getElementById('a-msg').value, imgs: document.querySelectorAll('img[src="x"], [onerror]').length, xss: window.__xss || 0}));
+      chequea('el mismo texto en la caja de escribir: es el valor literal, sin cerrar la caja ni crear nodos', e.v === MAL2 && e.imgs === 0 && e.xss === 0, JSON.stringify(e));
+      await p.context().close();
+    });
+    // 3) errores al leer la tarjeta
+    await intenta('errores de lectura', async () => {
+      let p = await nueva(); await entra(p); await cambia({id: ID.a, estado: 'descartada'}); await ruta(p, 'GET', DET, 404, ERR('no_existe'));
+      await p.click(`[data-ir="tarjeta/${ID.a}"]`); await p.waitForFunction(() => location.hash === '#/inicio' && !document.querySelector('.cn-estado[aria-busy]')); await p.waitForSelector('.cn-lista');
+      const av = await p.evaluate(() => (document.querySelector('.aviso, #aviso, [role=status].aviso') || {}).textContent || document.body.innerText);
+      chequea('GET hoy/{id} 404: «Esto no está en tu lista.», vuelve a Hoy y la tarjeta ya no está', /Esto no está en tu lista\./.test(av) && !(await p.$(`[data-ir="tarjeta/${ID.a}"]`)) && (await p.$$('.cn-tj')).length === 2, (await p.$$('.cn-tj')).length + ' · ' + av.slice(0, 80)); await p.context().close();
+      p = await nueva(); await entra(p); await cambia({id: ID.b, estado: 'descartada'}); let n409 = 0; await p.route(u => DET.test(u.pathname), ro => { if (ro.request().method() !== 'GET') return ro.fallback(); n409++; return ro.fulfill({status: 409, contentType: 'application/json', headers: cors, body: JSON.stringify(ERR('conflicto'))}); });
+      await p.click(`[data-ir="tarjeta/${ID.b}"]`); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
+      chequea('GET hoy/{id} 409 sin motivo: «Esto ya no está pendiente aquí.», vuelve a Hoy y no la vuelve a pedir', /Esto ya no está pendiente aquí\./.test(await p.innerText('body')) && !(await p.$(`[data-ir="tarjeta/${ID.b}"]`)) && n409 === 1); await p.context().close();
+      p = await nueva(); await entra(p); let cae = true;
+      await p.route(u => DET.test(u.pathname), ro => ro.request().method() !== 'GET' ? ro.fallback() : cae ? ro.fulfill({status: 500, contentType: 'application/json', headers: cors, body: JSON.stringify(ERR('fallo'))}) : ro.fallback());
+      await p.click(`[data-ir="tarjeta/${ID.a}"]`); await p.waitForSelector('.pant-CN1 [data-accion=cn-det-reintenta]');
+      chequea('GET hoy/{id} 500: frase de fallo y «Probar otra vez», sin traceback; sigue en la tarjeta', (await p.innerText('.pant-CN1 .cn-estado p')) === FALLO && (await p.evaluate(() => location.hash)) === '#/tarjeta/' + ID.a);
+      cae = false; await p.click('[data-accion=cn-det-reintenta]'); await p.waitForSelector('.pant-CN1 .cn-cita');
+      chequea('«Probar otra vez» vuelve a pedirla y la pinta', /Hola Clara/.test(await p.innerText('.pant-CN1'))); await p.context().close();
+      p = await nueva(); await entra(p); await p.route(u => DET.test(u.pathname), ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.abort());
+      await p.click(`[data-ir="tarjeta/${ID.a}"]`); await p.waitForSelector('.pant-CN1 [data-accion=cn-det-reintenta]');
+      chequea('GET hoy/{id} sin red: «Sin conexión. Prueba otra vez cuando tengas red.»', (await p.innerText('.pant-CN1 .cn-estado p')) === 'Sin conexión. Prueba otra vez cuando tengas red.'); await p.context().close();
+      p = await nueva(); await entra(p); await ruta(p, 'GET', DET, 401, ERR('sin_sesion'));
+      await p.click(`[data-ir="tarjeta/${ID.a}"]`); await p.waitForSelector('#cn-err:not([hidden])');
+      chequea('GET hoy/{id} 401: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.», sin tarjetas ni sesión', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && !(await p.evaluate(() => VETA.api.haySesion())) && !(await p.$('.cn-tj')) && !/Clara Ventura/.test(await p.innerText('body'))); await p.context().close();
+    });
+    // 4) cambiar el mensaje y guardarlo con su sello
+    await intenta('guardar', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      const v0 = await p.inputValue('#a-msg');
+      chequea('el editor trae el mensaje del servidor tal cual en la caja', v0 === 'Hola Clara, te escribo por el piso de la calle Ejemplo. ¿Te va bien verlo el jueves por la tarde?', v0);
+      const N1 = 'Hola Clara, ¿te va bien el viernes a las 5?\nUn saludo.';
+      await p.fill('#a-msg', N1); await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await p.waitForSelector('.pant-CN1 .cn-msg');
+      let post = await guardaPosts(), cu = post[0] && JSON.parse(post[0].cuerpo);
+      chequea('guardar: POST hoy/{id}/borrador con {texto, sello}: el texto tal cual y el sello leído (el del servidor para el borrador de antes)', post.length === 1 && cu.texto === N1 && cu.sello === sha('Hola Clara, te escribo por el piso de la calle Ejemplo. ¿Te va bien verlo el jueves por la tarde?') && post[0].bearer && /json/.test(post[0].tipo), JSON.stringify(post[0] || null).slice(0, 200));
+      chequea('al volver a la tarjeta se ve el mensaje guardado', (await p.innerText('.pant-CN1 .cn-msg p')) === N1);
+      const sinGet = (await reg()).filter(x => x.metodo === 'GET' && x.ruta === '/api/v1/hoy/' + ID.a).length;
+      await aEditor(p, ID.a); await p.fill('#a-msg', 'Segunda versión.'); await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await p.waitForSelector('.pant-CN1 .cn-msg');
+      post = await guardaPosts(); cu = JSON.parse(post[1].cuerpo);
+      chequea('el segundo guardado usa el sello nuevo del 200 (sin releer la tarjeta entre uno y otro)', cu.sello === sha(N1) && (await reg()).filter(x => x.metodo === 'GET' && x.ruta === '/api/v1/hoy/' + ID.a).length === sinGet, cu.sello);
+      // lo tecleado no se pierde al salir del editor sin guardar
+      await aEditor(p, ID.a); await p.fill('#a-msg', 'A medias'); await p.click('.cab-atras'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await aEditor(p, ID.a);
+      chequea('salir del editor sin guardar y volver: lo tecleado sigue ahí y no se ha enviado nada al servidor', (await p.inputValue('#a-msg')) === 'A medias' && (await guardaPosts()).length === 2);
+      await p.fill('#a-msg', 'Segunda versión.'); await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a);
+      chequea('guardar el mismo texto que hay no escribe nada', (await guardaPosts()).length === 2);
+      await p.context().close();
+    });
+    // 5) lo que rechaza el servidor: la frase, lo tecleado se queda y se puede reintentar
+    await intenta('rechazos', async () => {
+      let p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      const prueba = async (texto, frase, nombre) => {
+        await p.fill('#a-msg', texto); await p.click('[data-accion=cn-guarda]'); const f = await ayer(p);
+        chequea(nombre, f === frase && (await p.inputValue('#a-msg')) === texto && !(await p.$('[data-accion=cn-guarda][disabled]')) && (await p.evaluate(() => location.hash)).endsWith('/mensaje'), JSON.stringify([f, (await p.inputValue('#a-msg')).slice(0, 20)]));
+      };
+      await prueba('Llama al [teléfono] de Jordi', 'El mensaje tiene un hueco entre corchetes sin rellenar. Complétalo o bórralo.', '422 borrador_con_marca: su frase, lo tecleado intacto y el botón vivo');
+      await prueba('   ', 'Escribe algo en el mensaje.', '422 borrador_vacio: «Escribe algo en el mensaje.»');
+      await prueba('x'.repeat(4097), 'El mensaje es demasiado largo para WhatsApp. Acórtalo.', '422 borrador_largo: su frase y los 4097 caracteres siguen en la caja');
+      chequea('ninguno de esos rechazos cambió el borrador del servidor (el sello sigue siendo el de antes)', (await guardaPosts()).length === 3);
+      await p.unrouteAll({behavior: 'ignoreErrors'});
+      await p.route(u => BOR.test(u.pathname), ro => ro.request().method() !== 'POST' ? ro.fallback() : ro.abort());
+      await prueba('Mi texto sin red', 'Sin conexión. Prueba otra vez cuando tengas red.', 'sin red al guardar: «Sin conexión. Prueba otra vez cuando tengas red.», lo tecleado se queda');
+      await p.unrouteAll({behavior: 'ignoreErrors'}); await ruta(p, 'POST', BOR, 500, ERR('fallo'));
+      await prueba('Mi texto con 500', FALLO, '500 al guardar: la frase de fallo, lo tecleado se queda y se puede reintentar');
+      await p.unrouteAll({behavior: 'ignoreErrors'});
+      await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a);
+      chequea('tras el fallo, reintentar guarda lo tecleado', /Mi texto con 500/.test(await p.innerText('.pant-CN1 .cn-msg')) && (await guardaPosts()).length === 4, String((await guardaPosts()).length)); // los rechazos de la red y del 500 no llegaron al servidor falso
+      await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      await ruta(p, 'POST', BOR, 409, ERR('conflicto', 'no_editable')); await p.fill('#a-msg', 'Lo mío'); await p.click('[data-accion=cn-guarda]');
+      chequea('409 no_editable: «Ahora no se puede cambiar este mensaje desde aquí.» y lo tecleado se queda', (await ayer(p)) === 'Ahora no se puede cambiar este mensaje desde aquí.' && (await p.inputValue('#a-msg')) === 'Lo mío'); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      await ruta(p, 'POST', BOR, 404, ERR('no_existe')); await cambia({id: ID.a, estado: 'descartada'}); await p.fill('#a-msg', 'Texto que ya no tiene tarjeta'); await p.click('[data-accion=cn-guarda]'); await p.waitForSelector('.pant-CN2 .cn-error');
+      const t404 = await p.innerText('.pant-CN2');
+      chequea('404 al guardar: «Esto no está en tu lista.», la tarjeta sale de Hoy y lo que había escrito se sigue viendo (no se tira)', /Esto no está en tu lista\./.test(t404) && /Texto que ya no tiene tarjeta/.test(t404) && /Ir a Inicio/.test(await p.innerText('.fijo')), t404.slice(0, 120));
+      await p.click('.fijo .r7-boton'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.cn-lista');
+      chequea('y desde ahí vuelve a Hoy sin esa tarjeta', (await p.$$('.cn-tj')).length === 2 && !(await p.$(`[data-ir="tarjeta/${ID.a}"]`))); await p.context().close();
+      p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      await ruta(p, 'POST', BOR, 401, ERR('sin_sesion')); await p.fill('#a-msg', 'x'); await p.click('[data-accion=cn-guarda]'); await p.waitForSelector('#cn-err:not([hidden])');
+      chequea('401 al guardar: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.» y no queda nada de la tarjeta', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && !/Clara Ventura|x/.test((await p.innerText('body')).replace(/Entrar|Correo|Contraseña|Código|caducado|correo|contraseña|código|Tu sesión/g, ''))); await p.context().close();
+    });
+    // 6) alguien cambió la tarjeta: 409 borrador_cambiado, sin pisar nada sin decírselo
+    await intenta('409 cambiado', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      await p.fill('#a-msg', 'Mi versión'); await cambia({id: ID.a, texto: 'Versión de otra persona'});
+      await p.click('[data-accion=cn-guarda]'); const f = await ayer(p); await p.waitForSelector('.pant-CN2 .cn-msg');
+      chequea('409 borrador_cambiado: su frase, su texto sigue en la caja y se le enseña lo que hay guardado ahora («Ahora está guardado así»)', f === 'El mensaje ha cambiado. Léelo otra vez antes de enviarlo.' && (await p.inputValue('#a-msg')) === 'Mi versión' && (await p.innerText('.pant-CN2 .cn-msg p')) === 'Versión de otra persona' && /Ahora está guardado así/.test(await p.innerText('.pant-CN2')), f);
+      const post = await guardaPosts();
+      chequea('no pisó nada: solo hubo un intento y el servidor sigue con el texto de la otra persona hasta que ella vuelva a tocar Guardar', post.length === 1);
+      await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a); await p.waitForSelector('.pant-CN1 .cn-msg');
+      const p2 = await guardaPosts();
+      chequea('al volver a tocar Guardar usa el sello releído (el del texto de la otra persona) y guarda lo suyo', p2.length === 2 && JSON.parse(p2[1].cuerpo).sello === sha('Versión de otra persona') && (await p.innerText('.pant-CN1 .cn-msg p')) === 'Mi versión');
+      await p.context().close();
+    });
+    // 7) guardado, pero ya no íntegro: un teléfono tecleado
+    await intenta('no íntegro', async () => {
+      const p = await nueva(); await entra(p); await abre(p, ID.a); await aEditor(p, ID.a);
+      await p.fill('#a-msg', 'Llámame al 600 123 456'); await p.click('[data-accion=cn-guarda]'); await p.waitForFunction(i => location.hash === '#/tarjeta/' + i, ID.a);
+      await p.waitForFunction(() => /Lleva datos que aquí no se enseñan/.test((document.querySelector('.pant-CN1') || {innerText: ''}).innerText));
+      const t = await p.innerText('.pant-CN1');
+      chequea('un teléfono tecleado se guarda pero vuelve no íntegro: se relee, sale redactado, con «Lleva datos que aquí no se enseñan. Envíalo desde la web.» y sin «Cambiar el mensaje»', /\[teléfono\]/.test(t) && !/600 123 456/.test(t) && !/Cambiar el mensaje/.test(t) && !(await p.$('.pant-CN1 .r7-enlace')), t.slice(0, 200));
+      await p.context().close();
+    });
+    chequea('sin errores de página en toda la fase 4', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
@@ -466,6 +642,7 @@ async function parteF(app, api) {
     await parteD(sApp, sApi);
     await parteE(sApp, sApi);
     await parteF(sApp, sApi);
+    await parteG(sApp, sApi);
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally { await sApp.cierra(); await sApi.cierra(); }
   console.log(filas.join('\n'));

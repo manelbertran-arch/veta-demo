@@ -10,7 +10,7 @@
    Forzar un error:    ?forzar=401|404|409|422|500|503 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
    401 no contractual: ?forzar=401&crudo=html|vacio|detail (cuerpo HTML, vacío o {"detail":..}, sin `error`).
    Respuesta lenta:    ?lento=<ms> (máx. 5000) retrasa la respuesta de cualquier ruta /api/v1/ (para carreras).
-   Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa
+   Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa · POST /_prueba/cambia {id, texto?, estado?}
    Lo que el contrato no da va marcado `// SIN CONTRATO`. `cita` = la del servidor real: {texto « », fecha ISO con zona, mensaje, chat} o null. */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -181,7 +181,10 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
         if (SELLO_MAL.test(b.texto)) return E422(req, res, 'borrador_con_marca');
         if (!b.texto.trim()) return E422(req, res, 'borrador_vacio');
         if (b.texto.length > 4096) return E422(req, res, 'borrador_largo');
-        t._crudo = t.borrador = b.texto; t.borrador_sello = sha(b.texto);
+        // un teléfono tecleado se guarda, pero el borrador vuelve a servirse redactado y ya no es íntegro (hoy_borrador.md: «un texto con un teléfono tecleado se guarda, pero vuelve `false`»)
+        const TEL = /\d{3}[ .]?\d{3}[ .]?\d{3}/g, tel = TEL.test(b.texto);
+        t._crudo = b.texto; t.borrador = tel ? b.texto.replace(TEL, '[teléfono]') : b.texto; t.borrador_integro = !tel;
+        t.borrador_sello = tel ? null : sha(b.texto); // SIN CONTRATO: el sello del 200 cuando el texto guardado ya no es íntegro (aquí null: «no nulo solo si íntegro»)
         return json(req, res, 200, {id: t.id, borrador_integro: t.borrador_integro, borrador_sello: t.borrador_sello});
       }
       case 'estado': {
@@ -241,6 +244,12 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
   function extras(req, res, ruta, texto) {
     if (ruta === '/_prueba/reiniciar' && req.method === 'POST') { reinicia(); return json(req, res, 200, {ok: true}); }
     if (ruta === '/_prueba/registro') return json(req, res, 200, registro);
+    if (ruta === '/_prueba/cambia' && req.method === 'POST') { // otra persona (la web) cambia la tarjeta a espaldas de la app: {id, texto?, estado?}
+      const b = JSON.parse(texto || '{}'), t = tarjetas.find(x => x.id === b.id); if (!t) return E404(req, res);
+      if (typeof b.texto === 'string') { t._crudo = t.borrador = b.texto; t.borrador_sello = sha(b.texto); }
+      if (typeof b.estado === 'string') t.estado = b.estado;
+      return json(req, res, 200, {ok: true});
+    }
     if (ruta === '/_prueba/pega/wa') return html(req, res, 200, 'Aquí iría WhatsApp (página de pega del servidor falso).');
     return E404(req, res);
   }

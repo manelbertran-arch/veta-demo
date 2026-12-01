@@ -19,3 +19,6 @@ NO demuestra: nada del backend real, ni CORS en errores, ni `abrir` en un móvil
 
 Fases 2 y 3 (con servidor): `humo.js` partes (E) entrar/salir y (F) la lista de Hoy leída de GET hoy, contra el servidor falso en otro origen
 (los casos de error y de forma se fuerzan con `page.route`). `?forzar=503` = base caída. `VETA.hoyRefresca` (ms, por defecto 60000) fija cada cuánto se relee Hoy.
+
+Fase 4 (con servidor): `humo.js` parte (G) abrir una tarjeta de Hoy (`#/tarjeta/<id>`, GET hoy/{id}), cambiar su mensaje (`#/tarjeta/<id>/mensaje`, POST borrador con sello) y sus errores.
+El servidor falso añade `POST /_prueba/cambia {id, texto?, estado?}` (otra persona cambia la tarjeta a espaldas de la app) y un teléfono tecleado deja el borrador no íntegro.
