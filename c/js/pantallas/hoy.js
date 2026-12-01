@@ -450,19 +450,20 @@
     st.aviso = '';
     // la ventana se abre AQUÍ, en el mismo toque y antes de esperar nada: tras el fetch el navegador la bloquearía
     let w = null; try { w = window.open('', VENTANA); if (w) w.opener = null; } catch (e) { w = null; }
-    if (!w) { st.vale = false; st.aviso = NO_WA; VETA.repinta(); return; }
+    if (!w) { st.aviso = NO_WA; VETA.repinta(); return; } // un WhatsApp ya abierto sigue pudiendo confirmarse
+    const tenia = st.vale; // un fallo al pedir un vale NUEVO no retira el «Lo he enviado» del WhatsApp ya abierto
     st.enviando = true; st.vale = false; VETA.repinta();
     const mia = gen, cierra = () => { try { w.close(); } catch (e) { /* ya cerrada */ } };
     VETA.api.waLink(p.id, st.t.sello).then(d => {
       if (mia !== gen) return cierra(); st.enviando = false;
-      if (!d || typeof d.abrir !== 'string' || typeof d.vale !== 'string' || !d.vale) { cierra(); st.aviso = FALLO_SRV; return VETA.repinta(); }
-      if (!VETA.api.abrirWa(d.abrir, d.vale, VENTANA)) { cierra(); st.aviso = NO_WA; return VETA.repinta(); } // no se abrió: no se pregunta «¿Lo has enviado?»
+      if (!d || typeof d.abrir !== 'string' || typeof d.vale !== 'string' || !d.vale) { cierra(); st.vale = tenia; st.aviso = FALLO_SRV; return VETA.repinta(); }
+      if (!VETA.api.abrirWa(d.abrir, d.vale, VENTANA)) { cierra(); st.vale = tenia; st.aviso = NO_WA; return VETA.repinta(); } // no se abrió: no se pregunta «¿Lo has enviado?»
       st.vale = true; VETA.repinta();
     }, e => {
       cierra(); if (mia !== gen) return; st.enviando = false;
       if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
       if (e && e.codigo === 'no_existe') return quita(p.id, fraseError(e, 'wa-link'));
-      st.aviso = fraseError(e, 'wa-link');
+      st.aviso = fraseError(e, 'wa-link'); st.vale = tenia;
       if (e && e.codigo === 'conflicto') { if (!e.motivo || sinBloqueo.indexOf(e.motivo) >= 0) cargaDet(p.id); else st.bloqueo = true; } // otro sello = se relee y se puede volver a tocar
       VETA.repinta();
     });

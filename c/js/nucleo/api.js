@@ -20,7 +20,10 @@
   const base = () => { // solo una URL absoluta http(s); lo demás es modo maqueta
     const b = window.VETA_API_BASE;
     if (typeof b !== 'string') return '';
-    try { return /^https?:$/.test(new URL(b.trim()).protocol) ? b.trim().replace(/\/+$/, '') : ''; } catch (e) { return ''; }
+    try { // origen y nada más: con ruta, consulta o fragmento es modo maqueta (abrirWa solo usa el origen)
+      const u = new URL(b.trim());
+      return /^https?:$/.test(u.protocol) && u.pathname === '/' && !u.search && !u.hash && !u.username && !u.password ? u.origin : '';
+    } catch (e) { return ''; }
   };
   const activa = () => base() !== '';
   const guardado = {
