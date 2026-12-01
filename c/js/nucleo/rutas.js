@@ -607,6 +607,7 @@
   }
   function pintaLateral() {
     const el = document.getElementById('lateral'); if (!el) return;
+    if (VETA.conectado()) return; // con servidor el menú está oculto: no se pinta (y no descarga la foto de ejemplo de la maqueta)
     const marcado = destinoMarcado(), yo = VETA.yo(), firma = firmaDe(marcado);
     if (el.dataset.firma === firma) return;
     el.dataset.firma = firma;

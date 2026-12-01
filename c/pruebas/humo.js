@@ -61,6 +61,15 @@ async function parteA(base) {
     chequea('VETA_API_BASE: solo un origen absoluto http(s) activa la capa; «/», rutas, esquemas ajenos o vacío = maqueta', bs.malos.length === 0 && bs.buenos.every(Boolean) && bs.final === false, JSON.stringify(bs));
     const sinCn = await pg.evaluate(() => ({pant: Object.keys(VETA.pantallas).filter(k => /^CN/.test(k)), ruta: !!VETA.resuelve('tarjeta/k3j5q7m2x4v6b2n4c6d2f4g6h2'), ed: !!VETA.resuelve('tarjeta/k3j5q7m2x4v6b2n4c6d2f4g6h2/mensaje')}));
     chequea('app sin API_BASE: no existen las pantallas ni las rutas de la tarjeta conectada (tarjeta/<id>)', sinCn.pant.length === 0 && !sinCn.ruta && !sinCn.ed, JSON.stringify(sinCn));
+    // en un móvil la maqueta enseña su barra de abajo y su Cuenta (nombre y oficina de ejemplo) igual que en 518efd0
+    const mc = await navegador.newContext({viewport: {width: 390, height: 800}}), mp = await mc.newPage(), fotos = [];
+    mp.on('request', q => { if (/perfiles\/laura\.webp/.test(q.url())) fotos.push(q.url()); });
+    await mp.goto(`${base}/c/index.html`); await CAMINO(mp); await mp.waitForSelector('.r7-yo'); await mp.click('.r7-yo'); await mp.waitForFunction(() => location.hash === '#/cuenta'); await mp.waitForTimeout(500);
+    const CUENTA = 'Laura Martí · Agente · oficina de Gràcia\n\nCómo funciona Veta\nQué leo\nChats que no leo\n3\nLo que encontré en tus chats\nVer el primer día\nDesconectar WhatsApp\nQuién ve qué\nLo que dirección ve de ti\nContraseña y código\nAcuerdo de datos\nSi dejas la agencia\nLa app\nIdioma\nCastellano\nCómo se ve\nAvisos en el móvil\nNo\nUsarlo sin conexión\nSalir\nVolver a empezar\nCerrar sesión';
+    const vis = await mp.evaluate(() => { const b = document.getElementById('barra'), c = getComputedStyle(b); return {d: c.display, v: c.visibility, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, tabs: b.querySelectorAll('[data-tab]').length}; });
+    chequea('app sin API_BASE (móvil): la barra de abajo es visible (display, visibilidad y tamaño) y tiene sus sitios', vis.d !== 'none' && vis.v === 'visible' && vis.w > 100 && vis.h > 20 && vis.tabs >= 4, JSON.stringify(vis));
+    chequea('app sin API_BASE: Cuenta de la maqueta sigue igual que en 518efd0 (nombre y oficina de ejemplo, «Cerrar sesión» al final de la maqueta)', (await mp.innerText('.pant')) === CUENTA, (await mp.innerText('.pant')).slice(0, 80));
+    chequea('app sin API_BASE: la maqueta SÍ descarga la foto de ejemplo (la comprobación del modo conectado mira algo que existe)', fotos.length > 0); await mc.close();
     chequea('app sin API_BASE: sin errores de consola ni de red', errores.length === 0, errores.slice(0, 3).join(' | '));
   } finally { await navegador.close(); }
 }
@@ -328,7 +337,7 @@ async function parteE(app, api) {
     // base caída: 503 fallo, sin sesión, sin culpar a la contraseña, sin borrar lo tecleado y con reintento
     let n503 = 0;
     await p.route(u => u.pathname === '/api/v1/sesion', ro => { if (ro.request().method() !== 'POST') return ro.fallback(); n503++; return ro.fulfill({status: 503, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo","mensaje":"x"}}'}); });
-    await llena(p, 'agente@prueba.local', 'prueba-1234', '123456'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /ha fallado/.test((document.getElementById('cn-err') || {}).textContent || ''));
+    await llena(p, 'agente@prueba.local', 'prueba-1234', '123456'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /ha fallado/.test((document.getElementById('cn-err') || {}).textContent || ''), null, {timeout: 4000}).catch(() => {});
     chequea('503 fallo al entrar: «Algo ha fallado de nuestro lado…», NO «correo o contraseña», sin sesión, y se conserva lo tecleado (correo, contraseña y código)',
       (await err(p)) === FALLO && !/contraseña/i.test(await err(p)) && !(await p.evaluate(() => VETA.api.haySesion())) && JSON.stringify(await vals(p)) === JSON.stringify(['agente@prueba.local', 'prueba-1234', '123456']), JSON.stringify([await err(p), await vals(p)]));
     await p.click('[data-accion=entrar]'); await p.waitForFunction(() => n => true, 0).catch(() => {}); await p.waitForTimeout(300);
@@ -419,6 +428,18 @@ async function parteF(app, api) {
     chequea('hay_mas true: «Hoy te tocan más de 50 cosas.» y no pinta n como total', (await frase(p)) === 'Hoy te tocan más de 50 cosas.', await frase(p)); await p.context().close();
     p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: [T(1)]})); await entra(p);
     chequea('una tarjeta: «Hoy te toca 1 cosa.»', (await frase(p)) === 'Hoy te toca 1 cosa.', await frase(p)); await p.context().close();
+    // fechas de la cita: sin desplazamiento de Madrid o imposibles no se pintan (ni fecha ni motivo)
+    const F = f => ({texto: '«x»', fecha: f, mensaje: 'm'.repeat(26), chat: 'c'.repeat(26)});
+    p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: [T(1, {cita: F('2026-02-31T10:00:00+01:00')}), T(2, {cita: F('2026-11-27T18:42:00Z')}), T(3, {cita: F('2026-11-27T18:42:00')}),
+      T(4, {cita: F('2026-11-27T18:42:00+00:00')}), T(5, {cita: F('2026-07-05T10:00:00+02:00')}), T(6, {cita: F('2025-02-29T10:00:00+01:00')}), T(7, {cita: F('2024-02-29T10:00:00+01:00')})]})); await entra(p);
+    const fe = await p.$$eval('.cn-tj', l => l.map(a => ({m: (a.querySelector('.hy-tj-pasa') || {}).textContent || null, f: (a.querySelector('.cn-cita-f') || {}).textContent || null, sin: !!a.querySelector('.cn-sin')})));
+    chequea('cita con 31 de febrero, con «Z», sin zona, con +00:00 o con 29 de febrero de un año no bisiesto: «Sin cita verificable», ni fecha ni motivo; las válidas (+02:00, bisiesto) se pintan',
+      [0, 1, 2, 3, 5].every(i => fe[i].sin && fe[i].f === null && fe[i].m === null) && fe[4].f === '5 jul, 10:00' && fe[4].m === 'Seguimiento' && fe[6].f === '29 feb, 10:00', JSON.stringify(fe)); await p.context().close();
+    // con servidor el menú lateral (oculto) no se pinta ni descarga la foto de ejemplo
+    const fotosCn = [];
+    p = await nueva(async q => { q.on('request', x => { if (/perfiles\//.test(x.url())) fotosCn.push(x.url()); }); }); await entra(p);
+    await p.click('.r7-yo'); await p.waitForFunction(() => location.hash === '#/cuenta'); await p.waitForTimeout(600);
+    chequea('con servidor no se descarga ninguna foto de perfiles/ (ni laura.webp) y el menú lateral no se pinta', fotosCn.length === 0 && !(await p.$('#lateral .lat-yo')), fotosCn.join(' | ')); await p.context().close();
     // 3) vacío, cargando, errores
     p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: []})); await entra(p);
     chequea('lista vacía: «No tienes nada pendiente ahora.», sin «0 cosas» ni tarjetas', (await frase(p)) === 'No tienes nada pendiente ahora.' && !(await p.$('.cn-tj')) && !/\b0 cosas/.test(await p.innerText('body')), await frase(p)); await p.context().close();
@@ -442,7 +463,7 @@ async function parteF(app, api) {
     chequea('GET hoy sin red y sin nada leído: «Sin conexión. Prueba otra vez cuando tengas red.»', (await p.innerText('.cn-estado p')) === 'Sin conexión. Prueba otra vez cuando tengas red.'); await p.context().close();
     p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.fulfill({status: 401, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"sin_sesion","mensaje":"x"}}'})));
     await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234'); await p.click('[data-accion=entrar]');
-    await p.waitForSelector('#cn-err:not([hidden])');
+    await p.waitForSelector('#cn-err:not([hidden])', {timeout: 4000}).catch(() => {});
     chequea('GET hoy con 401: borra la sesión y vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion()))); await p.context().close();
     // 4) refresco con la lista ya leída: si falla, se conserva y se avisa
     let corta = false;

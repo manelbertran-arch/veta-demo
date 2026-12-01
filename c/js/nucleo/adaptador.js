@@ -9,8 +9,9 @@
   const texto = v => typeof v === 'string' && v.trim() !== '';
   // «2026-11-02T11:01:00+01:00» → «2 nov, 11:01», tomado de la cadena tal como viene (hora de Madrid del servidor), sin convertir a la zona del aparato
   function fechaCita(iso) {
-    const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(typeof iso === 'string' ? iso : '');
-    if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31 || +m[4] > 23 || +m[5] > 59) return null;
+    // sin desplazamiento de Madrid (+01:00 o +02:00: «Z», sin zona, otro desplazamiento) o con una fecha imposible (31 de febrero) no hay fecha fiable: no se pinta nada
+    const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?\+0[12]:00$/.exec(typeof iso === 'string' ? iso : '');
+    if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate() || +m[4] > 23 || +m[5] > 59) return null;
     return +m[3] + ' ' + MES3[+m[2] - 1] + ', ' + m[4] + ':' + m[5];
   }
   function cita(c) {
