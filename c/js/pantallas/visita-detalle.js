@@ -125,7 +125,7 @@
       dice(ev, el, p) {
         const v = deAgenda(p); if (!v || !A().propietarioDice(v.id)) return;
         VETA.repinta();
-        VETA.aviso(`Propietario confirmado. ${v.corto} recibe el WhatsApp.`, {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
+        VETA.aviso(`Propietario confirmado. ${quien(v)} ${plural(v) ? 'reciben' : 'recibe'} el WhatsApp.`, {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
       }
     })
   }));
