@@ -1224,7 +1224,10 @@ async function parteK(app, api) {
     const dirSin = await conYo({nombre: null, papel: 'direccion', papeles: ['agente', 'direccion']}), raro = await conYo({nombre: null, papel: 'otro', papeles: ['otro'], oficina: 'X'}, false);
     chequea('C1 punto 1 · dirección sin oficina: «Dirección»; un papel que no conocemos no pinta cabecera (callar antes que inventar)', (await sub(dirSin)) === 'Dirección' && (await sub(raro)) === '', JSON.stringify([await sub(dirSin), await sub(raro)]));
     const m1 = await maqueta();
-    chequea('C1 punto 1 · testigo en maqueta (sin base): la cabecera SÍ lleva el nombre fijo «Laura Martí · Agente · oficina de Gràcia»', (await sub(m1)) === 'Laura Martí · Agente · oficina de Gràcia', JSON.stringify(await sub(m1)));
+    chequea('C1 punto 1 · testigo en maqueta (sin base): la cabecera SÍ lleva el nombre fijo «Laura Martí · Agente · oficina de Gràcia» y ese nombre SÍ aparece en el DOM que se inspecciona', (await sub(m1)) === 'Laura Martí · Agente · oficina de Gràcia' && /Laura Martí/.test(await m1.evaluate(() => document.body.outerHTML)), JSON.stringify(await sub(m1)));
+    // la regla «`nombre` con valor no se pinta»: con un nombre en `yo` la cabecera sigue siendo papel y oficina y el nombre no está en el DOM (el resto de casos pasan `nombre: null`)
+    const conNombre = await conYo({nombre: 'Alguien', papel: 'agente', papeles: ['agente'], oficina: 'Demo Inmobiliaria BCN'}), domNombre = await conNombre.evaluate(() => document.body.outerHTML);
+    chequea('C1 punto 1 · con `nombre: \'Alguien\'` en yo la cabecera sigue siendo «Agente · oficina de Demo Inmobiliaria BCN» y el nombre no está en el DOM (atributos incluidos)', (await sub(conNombre)) === 'Agente · oficina de Demo Inmobiliaria BCN' && !/Alguien/.test(domNombre), JSON.stringify(await sub(conNombre)));
     const m2 = await maqueta(), peticiones = []; m2.on('request', q => { if (/\/api\//.test(q.url())) peticiones.push(q.url()); });
     await m2.click('[data-accion=cierra-sesion]'); await m2.waitForFunction(() => location.hash === '#/entrar');
     chequea('C1 punto 2 · testigo en maqueta: «Cerrar sesión» SÍ está, sale a Entrar sin pedir nada a /api/', peticiones.length === 0 && (await m2.evaluate(() => location.hash)) === '#/entrar');
@@ -1240,7 +1243,7 @@ async function parteK(app, api) {
     chequea('C1 punto 4 · con servidor no se ofrece «Volver a empezar» ni la hoja de reinicio', !/Volver a empezar/.test(t3) && !h4.reinicio, JSON.stringify({hojas: h4.hojas, acciones: h4.acciones, reinicio: h4.reinicio}));
     chequea('C1 punto 4 · testigo en maqueta: «Volver a empezar» SÍ se ve y abre c-confirma de reinicio', /Volver a empezar/.test(v3) && h3.reinicio, JSON.stringify({hojas: h3.hojas, reinicio: h3.reinicio}));
     // punto 5 · «Chats que no leo» sin número (un «no sé» no es un 0)
-    chequea('C1 punto 5 · con servidor ningún número junto a «Chats que no leo» (ni un 0): ni la fila ni su cifra salen de la pantalla', !/Chats que no leo\s*\d/.test(t3) && !/Chats que no leo\s*\d/.test(await c3.innerText('.pant')) && !(await c3.$$eval('.pant .r7-fila', l => l.some(f => /Chats que no leo/.test(f.textContent) && /\d/.test(f.textContent)))));
+    chequea('C1 punto 5 · con servidor ningún número junto a «Chats que no leo» (ni un 0): ni la fila ni su cifra salen de la pantalla', !/Chats que no leo/.test(t3) && !/Chats que no leo/.test(await c3.innerText('.pant')) && !/Chats que no leo\s*\d/.test(t3) && !/Chats que no leo\s*\d/.test(await c3.innerText('.pant')) && !(await c3.$$eval('.pant .r7-fila', l => l.some(f => /Chats que no leo/.test(f.textContent) && /\d/.test(f.textContent)))));
     chequea('C1 punto 5 · testigo en maqueta: «Chats que no leo» SÍ lleva su número (3)', /Chats que no leo\s*\n?\s*3\b/.test(v3), '');
     chequea('sin errores de página en toda la parte K', errores.length === 0, errores.slice(0, 3).join(' | '));
   } finally { await navegador.close(); }
