@@ -93,10 +93,11 @@
     return {sin, vis, peticiones, acabadas, n: peticiones.length + sin.length + acabadas.length};
   }
   const cosaPendiente = v => { const x = VETA.a2 && VETA.a2.visita(v.id), c = x && x.cosa ? M.cosa(x.cosa) : null; return !c || ['por-hacer', 'pregunta-envio'].indexOf(c.estado) >= 0; };
-  // la frase de arriba: con algo esperando en «Necesita tu atención ya» y nada en la pila del día, DIA.lineaHoy diría «Todo hecho por hoy.» (solo cuenta las cosas del modelo)
+  // la frase de arriba: con algo esperando en «Necesita tu atención ya» y nada en la pila del día, DIA.lineaHoy diría «Todo hecho por hoy.» (solo cuenta las cosas del modelo).
+  // Con algo arriba tampoco dice «Día cerrado» aunque el día se cerrara antes (auditoría N1): entra una petición nueva y el Inicio no puede darlo todo por hecho
   function frase(q) {
     const u = arribaDe();
-    if (!u.n || DIA.pendientes(q).length + DIA.reabiertas(q).length || VETA.est.lee('a.cerrado', null)) return DIA.lineaHoy(q);
+    if (!u.n || DIA.pendientes(q).length + DIA.reabiertas(q).length) return DIA.lineaHoy(q);
     const h = VETA.A.hechas(q).length;
     return esc(u.n === 1 ? 'Te queda 1 cosa' : `Te quedan ${u.n} cosas`) + (h ? ' · ' + `<button type="button" class="hy-hechas"${UI.attrs({hoja: 'h05'})}>${esc(h === 1 ? '1 hecha' : `${h} hechas`)}</button>` : '');
   }
