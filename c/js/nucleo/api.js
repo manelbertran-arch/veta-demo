@@ -8,7 +8,10 @@
    - Un 401 (con el cuerpo que sea) borra el token, pero solo si sigue siendo el que usó esa petición: la
      respuesta tardía de una sesión vieja no puede tumbar la nueva. Un 401 sin `error` válido sale como sin_sesion.
    - Un único sitio (pide) traduce cada respuesta: éxito → datos; error → rechaza con
-     {estado, codigo, motivo, campos}. Nunca lanza una excepción cruda ni escribe nada en consola. */
+     {estado, codigo, motivo, campos}. Nunca lanza una excepción cruda ni escribe nada en consola.
+   - El hilo (chat y mensajes) no se guarda en ninguna caché: cada llamada es una petición. Su 200 solo se entrega si la respuesta trae
+     `Veta-API: 1` y `Cache-Control: no-store` (se COMPRUEBAN, no se mandan) y casa con la lista cerrada de claves y de valores
+     (VETA.adaptador); si no, rechaza con {estado: 200, codigo: 'fallo'}: ni hueco ni dato a medias. Un error se traduce como siempre. */
 (function () {
   'use strict';
   const VETA = window.VETA = window.VETA || {};
@@ -39,8 +42,12 @@
   const sinApi = () => Promise.reject(fallo(0, 'sin_api'));
   const enc = s => encodeURIComponent(String(s));
 
+  const conSello = res => { // `Veta-API` es exactamente «1» y `Cache-Control` trae la directiva no-store
+    const v = res.headers.get('veta-api'), c = res.headers.get('cache-control');
+    return v === '1' && typeof c === 'string' && c.split(',').some(x => x.trim().toLowerCase() === 'no-store');
+  };
   // Una petición, normalizada. ruta es relativa a /api/v1/ (sin barra inicial ni final).
-  function pide(metodo, ruta, cuerpo) {
+  function pide(metodo, ruta, cuerpo, sello) { // sello: exige en el 200 `Veta-API: 1` y `no-store` (se miran en la respuesta, no se mandan)
     if (!activa()) return sinApi();
     const cab = {}, t = elToken(); // el token con el que sale ESTA petición: solo ese puede ser borrado por su 401
     if (t) cab.Authorization = 'Bearer ' + t;
@@ -59,7 +66,7 @@
         clearTimeout(reloj);
         if (res.status === 401) soltar(t); // antes de mirar el cuerpo: un 401 siempre cierra la sesión local
         let j; try { j = texto ? JSON.parse(texto) : null; } catch (e) { j = undefined; } // undefined = cuerpo no JSON
-        if (res.ok && res.status === 200 && j !== null && typeof j === 'object') return j;
+        if (res.ok && res.status === 200 && j !== null && typeof j === 'object') return sello && !conSello(res) ? Promise.reject(fallo(200, 'fallo')) : j;
         const err = j && j.error;
         if (!err || typeof err !== 'object' || res.ok) return Promise.reject(fallo(res.status, res.status === 401 ? 'sin_sesion' : 'fallo')); // estado inesperado
         const codigo = CODIGOS.indexOf(err.codigo) >= 0 ? err.codigo : 'fallo';
@@ -67,6 +74,12 @@
       }, () => { clearTimeout(reloj); return Promise.reject(fallo(0, 'sin_red')); }),
       () => { clearTimeout(reloj); return Promise.reject(fallo(0, 'sin_red')); }
     );
+  }
+
+  // lo que no casa con la lista cerrada no llega a quien llama
+  function entrega(d, validador, chat, pedido) {
+    const A = VETA.adaptador, ok = A && typeof A[validador] === 'function' ? A[validador](d, chat, pedido) : null;
+    return ok ? ok : Promise.reject(fallo(200, 'fallo'));
   }
 
   const api = VETA.api = {
@@ -99,6 +112,14 @@
     waLink: (id, sello) => pide('POST', 'hoy/' + enc(id) + '/wa-link', {sello}),
     enviado: id => pide('POST', 'hoy/' + enc(id) + '/enviado'), // sin cuerpo (PIDE §5 ter)
     aprender: (id, alcance) => pide('POST', 'hoy/' + enc(id) + '/aprender', {alcance}),
+    // Hilo (chats.md y chats_mensajes.md). Sin caché; respuesta validada (ver arriba). `chat` = Cita.chat.
+    // o: {limite, antes | despues | alrededor}; se mandan con esos nombres (el servidor da 422 si hay más de un selector).
+    chat: id => pide('GET', 'chats/' + enc(id), undefined, true).then(d => entrega(d, 'cabeceraChat', String(id))),
+    mensajes(id, o) {
+      const p = o && typeof o === 'object' ? o : {}, q = [];
+      for (const k of ['limite', 'antes', 'despues', 'alrededor']) if (p[k] !== undefined && p[k] !== null) q.push(k + '=' + enc(p[k]));
+      return pide('GET', 'chats/' + enc(id) + '/mensajes' + (q.length ? '?' + q.join('&') : ''), undefined, true).then(d => entrega(d, 'tramoChat', String(id), p));
+    },
     leido: () => pide('GET', 'leido'),
     vetaHoy: () => pide('GET', 'veta-hoy'),
     // Formulario POST con el único campo `vale` hacia la ventana `destino`: es una navegación, nunca fetch.

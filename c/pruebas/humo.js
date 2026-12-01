@@ -11,7 +11,8 @@
    J) fase 7: con servidor la pantalla no ofrece nada que el servidor no sirva (Cerrar el día, Montse te pregunta, Deshacer, h01, h02) y la maqueta sí lo ve.
    K) Cuenta C1/C2: con servidor la cabecera dice lo de GET yo y no se ofrece lo que el servidor no sirve (cerrar sesión, desconectar, volver a empezar, chats).
    L) fase 1 del hilo («Arnés»): GET chats/{chat} y GET chats/{chat}/mensajes del servidor falso (límites, cursores, `alrededor`, 404 indistinguibles, 422, 401, 500/503).
-   HUMO_SOLO=E, I, J, K o L corre solo esa parte (para probar mutantes; sale 1 a propósito).
+   M) fase 2 del hilo («Capa de red»): VETA.api.chat y VETA.api.mensajes — datos solo si la respuesta casa con la lista cerrada y trae Veta-API: 1 y no-store; sin base, sin peticiones; sin caché; cada error con su codigo.
+   HUMO_SOLO=E, I, J, K, L o M corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -1340,7 +1341,139 @@ async function parteL(api) {
   chequea('hilo · `Veta-API: 1` y `Cache-Control: no-store` en las respuestas, 200 y errores de toda clase (se comprueban en la respuesta, no se mandan)', todas.every(x => x.h.get('veta-api') === '1' && x.h.get('cache-control') === 'no-store') && todas.some(x => x.st === 200) && todas.some(x => x.st >= 400), todas.map(x => x.st + ':' + x.h.get('veta-api') + ':' + x.h.get('cache-control')).join(' '));
 }
 
-// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..L) sin lanzar.
+// Hilo, fase 2 («Capa de red», PLAN.md §2.2): VETA.api.chat(chat) y VETA.api.mensajes(chat, {limite, antes|despues|alrededor}). Sin pantalla: se llama con page.evaluate.
+// La página se sirve DESDE el propio servidor falso (mismo origen): `Veta-API` no es legible entre orígenes sin Access-Control-Expose-Headers y el servidor real no lo pone.
+async function parteM(app, api) {
+  const navegador = await chromium.launch(), C = api.chats;
+  try {
+    await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'});
+    const pg = await navegador.newPage(), pet = [];
+    await pg.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
+    pg.on('request', r => { if (esApi(r)) pet.push({url: new URL(r.url()), cab: r.headers()}); });
+    await pg.goto(`${api.url}/c/index.html`);
+    // cada llamada devuelve lo que resolvió o el error normalizado
+    const llama = (js, a) => pg.evaluate(async ([cuerpo, arg]) => { try { return {ok: await (new Function('VETA', 'arg', 'return (' + cuerpo + ')'))(VETA, arg)}; } catch (e) { return {err: e}; } }, [js, a]);
+    const registro = async () => (await (await fetchP(api.url + '/_prueba/registro')).json()).filter(x => x.ruta.startsWith('/api/v1/chats/'));
+    // `deforma`: una función que cambia la respuesta (cuerpo JSON y/o cabeceras) antes de que llegue a la página; null = tal cual. `forzar`: 500 o 503 del servidor falso
+    let deforma = null, forzar = null;
+    await pg.route(u => /\/api\/v1\/chats\//.test(u.pathname), async ruta => {
+      if (forzar) { const u = new URL(ruta.request().url()); u.searchParams.set('forzar', forzar); return ruta.continue({url: u.toString()}); }
+      if (!deforma) return ruta.continue();
+      const res = await ruta.fetch(), cab = {...res.headers()}; delete cab['content-length'];
+      const d = deforma({cuerpo: res.status() === 200 ? await res.json() : null, cab, estado: res.status()});
+      await ruta.fulfill({status: d.estado === undefined ? res.status() : d.estado, headers: d.cab, body: d.crudo !== undefined ? d.crudo : JSON.stringify(d.cuerpo)});
+    });
+    const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const con = async (f, js, a) => { deforma = f; try { return await llama(js, a); } finally { deforma = null; } };
+    const cod = r => r.err ? r.err.estado + ' ' + r.err.codigo : 'ok';
+    const sinDatos = r => !!r.err && r.ok === undefined; // fallo: rechaza y no entrega nada
+    const tal = e => e; // sin deformar: la respuesta tal cual, como testigo
+    await llama("VETA.api.entrar('agente@prueba.local', 'prueba-1234')");
+    const CH = (c = C.a) => `VETA.api.chat('${c}')`, MS = (c = C.a, o = '') => `VETA.api.mensajes('${c}'${o ? ', ' + o : ''})`;
+
+    // lo bueno: datos
+    const ca = await llama(CH()), cb = await llama(CH(C.b)), cv = await llama(CH(C.vacio));
+    chequea('hilo (red) · chat(): con una respuesta buena entrega las cinco claves (`lleva` null) y el nombre; testigo: un chat sin nombre servible entrega nombre null, y uno sin mensajes, desde y hasta null',
+      ca.ok && igual(Object.keys(ca.ok), ['chat', 'nombre', 'lleva', 'desde', 'hasta']) && ca.ok.chat === C.a && ca.ok.nombre === 'Clara Ventura' && ca.ok.lleva === null && cb.ok && cb.ok.nombre === null && cv.ok && cv.ok.desde === null && cv.ok.hasta === null, JSON.stringify([ca, cb, cv]));
+    const la = await llama(MS()), L = la.ok ? la.ok.mensajes : [], lv = await llama(MS(C.vacio)), lg = await llama(MS(C.grande));
+    chequea('hilo (red) · mensajes(): entrega chat, mensajes, anterior y siguiente; cada mensaje con sus diez claves, tal como los sirve el servidor; testigo: el tramo reciente de un chat largo trae 50 con `anterior`, y uno vacío, lista vacía con los dos cursores null',
+      la.ok && igual(Object.keys(la.ok), ['chat', 'mensajes', 'anterior', 'siguiente']) && L.length === 11 && L.every(x => igual(Object.keys(x), ['id', 'de', 'autor', 'fecha', 'tipo', 'texto', 'transcrito', 'omitido', 'borrado', 'marcado'])) &&
+      L.some(x => x.de === 'contacto' && x.autor === 'Clara Ventura') && L.some(x => x.de === 'agente' && x.autor === null) && L.some(x => x.texto === null && x.omitido) && L.some(x => x.borrado) && L.some(x => x.transcrito) &&
+      lg.ok && lg.ok.mensajes.length === 50 && /^[a-z2-7]{85}$/.test(lg.ok.anterior) && lg.ok.siguiente === null && lv.ok && igual(lv.ok, {chat: C.vacio, mensajes: [], anterior: null, siguiente: null}), JSON.stringify([la.err, lg.err, lv.err]));
+
+    // los selectores, con los nombres del servidor real
+    const m3 = await llama(MS(C.grande, "{limite: 3}")), cur = m3.ok && m3.ok.anterior;
+    const ant = await llama(MS(C.grande, "{limite: 3, antes: arg}"), cur), sig = await llama(MS(C.grande, "{limite: 3, despues: arg}"), ant.ok && ant.ok.siguiente);
+    const alr = await llama(MS(C.grande, "{limite: 5, alrededor: arg}"), lg.ok.mensajes[10].id);
+    const rg = await registro();
+    chequea('hilo (red) · los selectores salen con los nombres del servidor real (`limite`, `antes`, `despues`, `alrededor`) y solo los pedidos; el ancla vuelve `marcado` y es el único; testigo: sin opciones no se manda ningún parámetro',
+      ant.ok && sig.ok && alr.ok && rg.some(x => x.ruta === `/api/v1/chats/${C.a}/mensajes`) && rg.some(x => x.ruta === `/api/v1/chats/${C.grande}/mensajes?limite=3`) &&
+      rg.some(x => x.ruta === `/api/v1/chats/${C.grande}/mensajes?limite=3&antes=${cur}`) && rg.some(x => x.ruta === `/api/v1/chats/${C.grande}/mensajes?limite=3&despues=${ant.ok.siguiente}`) &&
+      rg.some(x => x.ruta === `/api/v1/chats/${C.grande}/mensajes?limite=5&alrededor=${lg.ok.mensajes[10].id}`) && alr.ok.mensajes.length === 5 && alr.ok.mensajes.filter(x => x.marcado).map(x => x.id).join() === lg.ok.mensajes[10].id &&
+      L.every(x => x.marcado === false) && ant.ok.mensajes.length === 3, rg.map(x => x.ruta).join(' | '));
+    chequea('hilo (red) · `Veta-API` y `no-store` NO se mandan en la petición (se comprueban en la respuesta); sí va el Bearer',
+      pet.filter(x => /\/chats\//.test(x.url.pathname)).length >= 6 && pet.filter(x => /\/chats\//.test(x.url.pathname)).every(x => x.cab['veta-api'] === undefined && x.cab['cache-control'] !== 'no-store' && /^Bearer \S+$/.test(x.cab.authorization || '')) && pet.some(x => /\/chats\//.test(x.url.pathname)), String(pet.length));
+
+    // clave de más o de menos: fallo con su código, sin datos; el testigo (sin deformar) entrega
+    const mala = async (nombre, f, js) => { // cada deformación lleva su testigo en el mismo bloque: la MISMA llamada sin deformar sí se entrega
+      const r = await con(f, js), t = await con(tal, js);
+      chequea(`hilo (red) · ${nombre}: fallo {200, fallo} y NO se entrega nada; testigo: sin deformar, la misma llamada sí entrega`, sinDatos(r) && cod(r) === '200 fallo' && !!t.ok, JSON.stringify([r, t.err]).slice(0, 160)); return r;
+    };
+    const testigo = await con(tal, MS()), testigoC = await con(tal, CH());
+    chequea('hilo (red) · testigo de las deformaciones: la respuesta sin tocar, pasando por el mismo desvío, SÍ se entrega (el fallo de abajo es por la deformación, no por el desvío)', testigo.ok && testigo.ok.mensajes.length === 11 && testigoC.ok && testigoC.ok.chat === C.a);
+    await mala('clave desconocida en el tramo', d => ({...d, cuerpo: {...d.cuerpo, extra: 1}}), MS());
+    await mala('clave desconocida en un mensaje', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 3 ? {...m, lleva: 'x'} : m)}}), MS());
+    await mala('falta una clave de un mensaje', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => { if (i !== 3) return m; const {marcado, ...r} = m; void marcado; return r; })}}), MS());
+    await mala('clave desconocida en la cabecera', d => ({...d, cuerpo: {...d.cuerpo, telefono: '600000000'}}), CH());
+    await mala('falta una clave de la cabecera', d => { const {hasta, ...r} = d.cuerpo; void hasta; return {...d, cuerpo: r}; }, CH());
+    // valores fuera de lista
+    await mala('`de` fuera de lista («sistema», en un mensaje con `autor` null para que ninguna otra regla lo atrape)', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map(m => m.de === 'agente' && m.texto !== null ? {...m, de: 'sistema'} : m)}}), MS());
+    await mala('`tipo` fuera de lista («video»)', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map(m => m.tipo === 'imagen' ? {...m, tipo: 'video'} : m)}}), MS());
+    await mala('un booleano que no lo es («omitido»: "no")', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 2 ? {...m, omitido: 'no'} : m)}}), MS());
+    await mala('`autor` con nombre en un mensaje de la agente', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map(m => m.de === 'agente' ? {...m, autor: 'Montse'} : m)}}), MS());
+    await mala('`texto` null en un mensaje que no es omitido ni borrado', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 0 ? {...m, texto: null} : m)}}), MS());
+    await mala('`texto` sin las «» pegadas', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 0 ? {...m, texto: 'hola'} : m)}}), MS());
+    await mala('`fecha` que no es ISO de Madrid («Z»)', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 0 ? {...m, fecha: '2026-11-20T10:05:00Z'} : m)}}), MS());
+    await mala('mensajes fuera de orden cronológico', d => ({...d, cuerpo: {...d.cuerpo, mensajes: [...d.cuerpo.mensajes].reverse()}}), MS());
+    await mala('un mensaje `marcado` sin haber pedido `alrededor`', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map((m, i) => i === 1 ? {...m, marcado: true} : m)}}), MS());
+    await mala('`alrededor` pedido y marcado otro mensaje', d => ({...d, cuerpo: {...d.cuerpo, mensajes: d.cuerpo.mensajes.map(m => ({...m, marcado: m.id === lg.ok.mensajes[11].id}))}}), MS(C.grande, `{limite: 5, alrededor: '${lg.ok.mensajes[10].id}'}`));
+    await mala('cursor que no es un cursor (no son 85 a-z2-7)', d => ({...d, cuerpo: {...d.cuerpo, anterior: 'abc'}}), MS(C.grande));
+    await mala('`chat` de la respuesta distinto del pedido', d => ({...d, cuerpo: {...d.cuerpo, chat: C.b}}), MS());
+    await mala('cabecera con `lleva` distinto de null (fase 1: «aún no se sirve»)', d => ({...d, cuerpo: {...d.cuerpo, lleva: 'Montse'}}), CH());
+    await mala('cabecera con `desde` y `hasta` a medias', d => ({...d, cuerpo: {...d.cuerpo, hasta: null}}), CH());
+    await mala('cuerpo que no es un objeto (una lista)', d => ({...d, crudo: '[]'}), MS());
+    await mala('cuerpo que no es JSON', d => ({...d, crudo: '<html>ok</html>'}), CH());
+    {
+      const r = await con(d => ({...d, cuerpo: {...d.cuerpo, mensajes: [...lg.ok.mensajes, ...lg.ok.mensajes.slice(0, 1).map(m => ({...m, id: 'a'.repeat(26)}))]}}), MS(C.grande, '{limite: 50}'));
+      chequea('hilo (red) · más mensajes que el `limite` (51 con `limite` 50): fallo {200, fallo}; testigo: 50 de 50 se entregan', sinDatos(r) && cod(r) === '200 fallo' && lg.ok.mensajes.length === 50 && ((await llama(MS(C.grande, '{limite: 50}'))).ok || {mensajes: []}).mensajes.length === 50, cod(r));
+    }
+
+    // las cabeceras de la respuesta
+    const sinVeta = d => { const c = {...d.cab}; delete c['veta-api']; return {...d, cab: c}; };
+    const veta2 = d => ({...d, cab: {...d.cab, 'veta-api': '2'}});
+    const sinNoStore = d => ({...d, cab: {...d.cab, 'cache-control': 'max-age=60'}});
+    const rv = [await con(sinVeta, MS()), await con(sinVeta, CH()), await con(veta2, MS()), await con(veta2, CH()), await con(sinNoStore, MS()), await con(sinNoStore, CH())];
+    chequea('hilo (red) · falta `Veta-API` (o es otro valor), o `Cache-Control` no es no-store: fallo {200, fallo} sin datos, en las dos llamadas; testigo: con las dos cabeceras buenas se entrega',
+      rv.every(r => sinDatos(r) && cod(r) === '200 fallo') && testigo.ok && testigoC.ok, rv.map(cod).join(' | '));
+    const cn = await con(d => ({...d, cab: {...d.cab, 'cache-control': 'private, No-Store'}}), MS());
+    chequea('hilo (red) · `no-store` se reconoce como directiva dentro de una lista y sin mirar mayúsculas («private, No-Store»); testigo: «max-age=60» no vale', cn.ok && cn.ok.mensajes.length === 11 && sinDatos(rv[4]));
+
+    // sin caché: dos llamadas iguales = dos peticiones
+    await fetchP(api.url + '/_prueba/reiniciar', {method: 'POST'}); await llama("VETA.api.entrar('agente@prueba.local', 'prueba-1234')");
+    await llama(MS(C.grande, '{limite: 7}')); await llama(MS(C.grande, '{limite: 7}')); await llama(CH(C.b)); await llama(CH(C.b));
+    const rc = await registro();
+    chequea('hilo (red) · sin caché: dos llamadas iguales a mensajes() son dos peticiones, y dos a chat() también; testigo: una llamada distinta añade otra',
+      rc.filter(x => x.ruta === `/api/v1/chats/${C.grande}/mensajes?limite=7`).length === 2 && rc.filter(x => x.ruta === `/api/v1/chats/${C.b}`).length === 2 && rc.length === 4 && (await llama(MS(C.grande, '{limite: 8}')), (await registro()).length === 5), rc.map(x => x.ruta).join(' | '));
+
+    // errores: su codigo tal cual
+    const e404 = [await llama(CH(C.ajeno)), await llama(CH(C.excluido)), await llama(MS(C.ajeno)), await llama(MS(C.a, `{alrededor: '${'a'.repeat(26)}'}`)), await llama(CH('a'.repeat(26)))];
+    chequea('hilo (red) · 404: no_existe con su estado, también el de `alrededor` que no designa nada; testigo: el chat propio se entrega', e404.every(r => cod(r) === '404 no_existe' && r.ok === undefined) && (await llama(CH())).ok.chat === C.a, e404.map(cod).join(' | '));
+    const e422 = [await llama(MS(C.grande, '{limite: 0}')), await llama(MS(C.grande, "{antes: 'x', despues: 'y'}")), await llama(MS(C.a, "{antes: 'zzz'}")), await llama(MS(C.a, "{despues: 'zzz'}"))];
+    const cp = r => r.err && r.err.campos ? r.err.campos.map(c => c.campo).join(',') : '';
+    chequea('hilo (red) · 422: datos_mal con sus `campos` (`query.limite`; `antes,despues`; `antes`; `despues`); testigo: el cursor bueno se acepta',
+      e422.every(r => cod(r) === '422 datos_mal' && r.ok === undefined) && cp(e422[0]) === 'query.limite' && cp(e422[1]) === 'antes,despues' && cp(e422[2]) === 'antes' && cp(e422[3]) === 'despues' && (await llama(MS(C.grande, '{antes: arg}'), lg.ok.anterior)).ok, e422.map(cod).join(' | ') + ' ' + e422.map(cp).join('/'));
+    forzar = '500'; const e500 = [await llama(CH()), await llama(MS())]; forzar = '503'; const e503 = [await llama(CH()), await llama(MS())]; forzar = null;
+    chequea('hilo (red) · 500 y 503: `fallo` con su estado, en las dos llamadas; testigo: sin forzar se entrega', e500.every(r => cod(r) === '500 fallo' && r.ok === undefined) && e503.every(r => cod(r) === '503 fallo' && r.ok === undefined) && (await llama(MS())).ok, [...e500, ...e503].map(cod).join(' | '));
+    const hayAntes = (await llama('VETA.api.haySesion()')).ok === true;
+    const e401s = await con(d => ({...d, estado: 401, crudo: JSON.stringify({error: {codigo: 'segundo_paso', mensaje: 'x'}})}), CH());
+    chequea('hilo (red) · 401 `segundo_paso` se entrega como tal (y cierra la sesión local); testigo: antes de él había sesión', hayAntes && cod(e401s) === '401 segundo_paso' && !(await llama('VETA.api.haySesion()')).ok);
+    const e401 = [await llama(CH()), await llama(MS())];
+    chequea('hilo (red) · sin sesión (token ya borrado): 401 sin_sesion en las dos llamadas; testigo: con sesión nueva se entrega', e401.every(r => cod(r) === '401 sin_sesion' && r.ok === undefined) && await (async () => { await llama("VETA.api.entrar('agente@prueba.local', 'prueba-1234')"); return !!(await llama(CH())).ok; })(), e401.map(cod).join(' | '));
+    const sinCuerpo401 = await con(d => ({...d, estado: 401, crudo: ''}), MS());
+    chequea('hilo (red) · un 401 sin cuerpo del contrato sale como sin_sesion; un 404 que no es del contrato (HTML) sale como fallo, no como «ya no está»', cod(sinCuerpo401) === '401 sin_sesion' && cod(await con(d => ({...d, estado: 404, crudo: '<html>no</html>'}), CH())) === '404 fallo');
+    await llama("VETA.api.entrar('agente@prueba.local', 'prueba-1234')");
+    await pg.close();
+
+    // sin base: sin_api y ninguna petición (testigo: la página con base de arriba sí las hizo)
+    const pm = await navegador.newPage(), peticiones = []; pm.on('request', r => { if (esApi(r)) peticiones.push(r.url()); });
+    await pm.goto(`${app.url}/c/index.html`);
+    const sa = await pm.evaluate(async c => { const o = []; for (const f of [() => VETA.api.chat(c), () => VETA.api.mensajes(c), () => VETA.api.mensajes(c, {limite: 5, alrededor: 'x'})]) { try { await f(); o.push({ok: true}); } catch (e) { o.push(e); } } return {o, activa: VETA.api.activa()}; }, C.a);
+    chequea('hilo (red) · sin base (modo maqueta): chat() y mensajes() rechazan con {codigo: sin_api} y NO hacen ninguna petición a /api/; testigo: con base, las llamadas de arriba sí las hicieron',
+      sa.activa === false && sa.o.length === 3 && sa.o.every(e => e && e.codigo === 'sin_api' && e.estado === 0) && peticiones.length === 0 && rc.length === 4 && pet.some(x => /\/chats\//.test(x.url.pathname)), JSON.stringify(sa) + ' ' + peticiones.length);
+  } finally { await navegador.close(); }
+}
+
+// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..M) sin lanzar.
 // Cualquier otra salida (límite global, HUMO_SOLO, excepción, autoprueba) imprime otra cosa.
 let completo = false;
 const informe = () => {
@@ -1370,6 +1503,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     if (process.env.HUMO_SOLO === 'E') { await parteE(sApp, sApi); throw new Error('HUMO_SOLO=E: solo la fase 2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'L') { await parteL(sApi); throw new Error('HUMO_SOLO=L: solo el hilo, fase 1 (para mutantes; no vale como humo)'); }
+    if (process.env.HUMO_SOLO === 'M') { await parteM(sApp, sApi); throw new Error('HUMO_SOLO=M: solo el hilo, fase 2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'K') { await parteK(sApp, sApi); throw new Error('HUMO_SOLO=K: solo Cuenta C1/C2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
@@ -1388,6 +1522,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
     await parteJ(sApp, sApi);
     await parteK(sApp, sApi);
     await parteL(sApi);
+    await parteM(sApp, sApi);
     completo = true;
     }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
