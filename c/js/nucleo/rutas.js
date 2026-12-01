@@ -215,6 +215,8 @@
   // {mira: true} solo calcula el destino; sin él, clientes/al-dia deja dicho el filtro en VETA.est('r8.filtroClientes') = 'todos'.
   function redirige(ruta, mira) {
     ruta = String(ruta || '');
+    // con servidor solo existen Entrar (sin sesión) y, con sesión, Inicio y Cuenta: lo demás es de la maqueta
+    if (VETA.conectado()) return !VETA.dentro() ? 'entrar' : ruta === 'cuenta' ? 'cuenta' : INICIO;
     const dir = VETA.yo().papel === 'direccion';
     if (ruta === 'clientes/al-dia') { if (!mira) VETA.est.pon('r8.filtroClientes', 'todos'); return 'clientes'; }
     if (ruta === 'decidir' || (ruta === 'hoy' && !dir)) return INICIO;
@@ -552,7 +554,7 @@
     const anima = d => (gesto() ? null : d);
     const e0 = resuelve(ruta);
     if (!st || !st.veta || !e0 || vedada(ruta) || redirige(ruta, true) !== ruta) {   // dirección escrita a mano o enlace: camino nuevo por el mapa (V5)
-      const r = e0 && !vedada(ruta) ? redirige(ruta) : (VETA.est.lee('dentro', false) ? INICIO : 'portada');
+      const r = e0 && !vedada(ruta) ? redirige(ruta) : (VETA.dentro() ? INICIO : VETA.rutaSinSesion());
       pila = []; camino(r).forEach((x, i) => { pila.push(x); pon(x.ruta, i, i === 0); });
       pinta('adelante'); return;
     }
@@ -723,7 +725,7 @@
     } catch (e) {}
     let ruta = nuevo ? 'portada' : rutaHash();
     // sin sesión (nadie ha entrado aún, o cerró sesión) se empieza siempre por la marca y el idioma (E1)
-    if (!ruta || !resuelve(ruta)) ruta = VETA.est.lee('dentro', false) ? INICIO : 'portada';
+    if (!ruta || !resuelve(ruta)) ruta = VETA.dentro() ? INICIO : VETA.rutaSinSesion();
     ruta = redirige(ruta);
     if (vedada(ruta)) ruta = INICIO;
     // recarga: el camino guardado sigue valiendo si acaba aquí y el historial lo acompaña; si no (entrada en frío), se reconstruye por el mapa (V5)

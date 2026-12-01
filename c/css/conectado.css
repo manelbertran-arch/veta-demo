@@ -1,0 +1,9 @@
+/* Veta demo · modo con servidor (js/nucleo/conectado.js): sin barra ni menú, solo hay Hoy y Cuenta */
+html[data-conectado] #barra, html[data-conectado] #lateral { display: none; }
+.cn-lista { display: flex; flex-direction: column; gap: var(--e3); }
+.cn-tj { cursor: default; }
+.cn-cita { margin: 0; padding-left: var(--e3); border-left: 2px solid var(--borde); display: flex; flex-direction: column; gap: 4px; }
+.cn-cita-t { font: 500 var(--f-cuerpo)/var(--l-lee) var(--body); overflow-wrap: anywhere; }
+.cn-cita-f, .cn-sin { font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t3); }
+.cn-estado { padding: var(--e5) var(--e4); text-align: center; font: 500 var(--f-cuerpo)/var(--l-lee) var(--body); color: var(--t2); display: flex; flex-direction: column; align-items: center; gap: var(--e3); }
+.cn-aviso { margin: 0 0 var(--e3); font: 500 var(--f-apoyo)/var(--l-fila) var(--body); color: var(--t2); }

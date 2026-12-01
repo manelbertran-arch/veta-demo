@@ -13,7 +13,7 @@
   const esc = VETA.esc, R = VETA.r7;
   VETA.inicioDe = VETA.inicioDe || {};
 
-  const papel = () => (VETA.yo().papel === 'direccion' ? 'direccion' : 'agente');
+  const papel = () => (!VETA.conectado() && VETA.yo().papel === 'direccion' ? 'direccion' : 'agente');
   const mayus = t => String(t || '').replace(/^./, c => c.toUpperCase());
   // la frase con su número, entera (en inglés el orden cambia)
   const FRASE = {
@@ -35,6 +35,12 @@
   VETA.pantalla(cod, {
     ruta: 'inicio', titulo: 'Inicio', sinCabecera: true, ancha: true,
     pinta: () => {
+      if (VETA.conectado()) { // con servidor: la fecha del reloj, «Hola.» sin nombre (nombre llega null) y tu cuenta sin foto de la maqueta
+        const d = dentro();
+        return `<div class="r7-inicio" data-papel="agente"><header class="r7-hola" data-i="0"><div class="r7-hola-c"><p class="r7-hola-d">${esc(VETA.hoyLargo())}</p>` +
+          `<h1 class="r7-hola-t">Hola.</h1><p class="r7-hola-f">${esc(d.frase || '')}</p></div>` +
+          `<button type="button" class="r7-yo" data-ir="cuenta" aria-label="Tu cuenta">${VETA.ic('equipo', 24)}</button></header>${d.html || ''}</div>`;
+      }
       const yo = VETA.yo(), p = papel(), d = dentro(), c = R.cuentas();
       const frase = d.frase || FRASE[p](p === 'direccion' ? c.decidir : c.hoy);
       const hola = `<header class="r7-hola" data-i="0"><div class="r7-hola-c"><p class="r7-hola-d">${esc(VETA.fecha.larga((VETA.datos.fecha || {}).hoyISO) || mayus((VETA.datos.fecha || {}).hoyTexto))}</p>` +

@@ -95,6 +95,7 @@ async function parteB(api) {
   const f = {};
   for (const k of [401, 404, 409, 422, 500]) f[k] = await cod(await get('hoy?forzar=' + k, tok));
   chequea('errores forzados por query: 401 · 404 · 409 · 422 · 500', f[401] === '401 sin_sesion' && f[404] === '404 no_existe' && f[409] === '409 conflicto' && f[422] === '422 datos_mal' && f[500] === '500 fallo', JSON.stringify(f));
+  chequea('forzado 503: 503 fallo (base caída)', (await cod(await get('hoy?forzar=503', tok))) === '503 fallo');
   chequea('forzado por cabecera X-Forzar y con motivo', (await cod(await u('hoy', {headers: {'X-Forzar': '500'}}))) === '500 fallo' && (await cod(await get('hoy?forzar=409&motivo=audio_sin_revisar', tok))) === '409 conflicto/audio_sin_revisar');
   r = await u('hoy', {method: 'OPTIONS', headers: {Origin: 'http://otro.test', 'Access-Control-Request-Method': 'GET'}});
   chequea('OPTIONS desde otro origen: sin Access-Control-Allow-Origin', r.status === 204 && !r.headers.get('access-control-allow-origin'));
@@ -290,6 +291,85 @@ async function parteD(app, api) {
   } finally { await navegador.close(); }
 }
 
+
+// Fase 2: entrar y salir de verdad con el formulario de correo de #/entrar, contra VETA.api (app y API en orígenes distintos)
+async function parteE(app, api) {
+  const navegador = await chromium.launch(), errores = [];
+  const reinicia = () => fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+  const cors = {'Access-Control-Allow-Origin': app.url};
+  const nueva = async () => { const c = await navegador.newContext(), p = await c.newPage(); await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url);
+    p.on('pageerror', e => errores.push('pageerror: ' + e.message)); await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); return p; };
+  const llena = async (p, c, k, z = '') => { await p.fill('#c-correo', c); await p.fill('#c-clave-e', k); await p.fill('#c-codigo', z); };
+  const err = p => p.evaluate(() => { const e = document.getElementById('cn-err'); return e && !e.hidden ? e.textContent : ''; });
+  const vals = p => p.evaluate(() => ['c-correo', 'c-clave-e', 'c-codigo'].map(i => (document.getElementById(i) || {}).value));
+  const FALLO = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.';
+  try {
+    await reinicia(); let p = await nueva();
+    chequea('con servidor y sin sesión: la app abre en #/entrar con el formulario de correo y sin cuentas de ejemplo ni aviso de demo',
+      (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.$('[data-accion=papel]')) && !(await p.$('.port-aviso')) && !!(await p.$('#c-codigo')), await p.evaluate(() => location.hash));
+    chequea('el campo del segundo paso se llama «Código de segundo paso (si lo tienes)»', /Código de segundo paso \(si lo tienes\)/.test(await p.innerText('.c-entrar-campos')));
+    await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(300);
+    chequea('sin sesión, escribir #/inicio a mano no entra: sigue en Entrar', (await p.evaluate(() => location.hash)) === '#/entrar' && !!(await p.$('#c-correo')));
+    // credencial mala: una sola frase, sin distinguir causa, y el correo queda escrito
+    await llena(p, 'agente@prueba.local', 'mala'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => { const e = document.getElementById('cn-err'); return e && !e.hidden; });
+    chequea('credencial mala (401 sin_sesion): «El correo o la contraseña no son correctos.», se queda en Entrar con el correo escrito', (await err(p)) === 'El correo o la contraseña no son correctos.' && (await vals(p))[0] === 'agente@prueba.local' && (await p.evaluate(() => location.hash)) === '#/entrar', await err(p));
+    await llena(p, 'otra@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /no son correctos/.test((document.getElementById('cn-err') || {}).textContent || ''));
+    chequea('correo que no existe: la misma frase (no distingue causa)', (await err(p)) === 'El correo o la contraseña no son correctos.');
+    await llena(p, 'sinalta@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /todavía no puede entrar/.test((document.getElementById('cn-err') || {}).textContent || ''));
+    chequea('401 segundo_paso: «Esta cuenta todavía no puede entrar en la app. Usa la web.» y no entra', (await err(p)) === 'Esta cuenta todavía no puede entrar en la app. Usa la web.' && !(await p.evaluate(() => VETA.api.haySesion())));
+    await llena(p, 'agente@prueba.local', ''); await p.click('[data-accion=entrar]');
+    chequea('contraseña vacía: «Hay datos que no son válidos. Contraseña.» sin pintar nombres crudos de campo', (await err(p)) === 'Hay datos que no son válidos. Contraseña.', await err(p));
+    // base caída: 503 fallo, sin sesión, sin culpar a la contraseña, sin borrar lo tecleado y con reintento
+    let n503 = 0;
+    await p.route(u => u.pathname === '/api/v1/sesion', ro => { if (ro.request().method() !== 'POST') return ro.fallback(); n503++; return ro.fulfill({status: 503, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo","mensaje":"x"}}'}); });
+    await llena(p, 'agente@prueba.local', 'prueba-1234', '123456'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /ha fallado/.test((document.getElementById('cn-err') || {}).textContent || ''));
+    chequea('503 fallo al entrar: «Algo ha fallado de nuestro lado…», NO «correo o contraseña», sin sesión, y se conserva lo tecleado (correo, contraseña y código)',
+      (await err(p)) === FALLO && !/contraseña/i.test(await err(p)) && !(await p.evaluate(() => VETA.api.haySesion())) && JSON.stringify(await vals(p)) === JSON.stringify(['agente@prueba.local', 'prueba-1234', '123456']), JSON.stringify([await err(p), await vals(p)]));
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => n => true, 0).catch(() => {}); await p.waitForTimeout(300);
+    chequea('503: se puede reintentar (el botón sigue vivo y la segunda petición sale)', n503 === 2 && (await err(p)) === FALLO, `peticiones ${n503}`);
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    // sin red: frase propia, sin borrar nada
+    await p.route(u => u.pathname === '/api/v1/sesion', ro => { if (ro.request().method() !== 'POST') return ro.fallback(); return ro.abort(); });
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /Sin conexión/.test((document.getElementById('cn-err') || {}).textContent || ''));
+    chequea('sin red al entrar: «Sin conexión. Prueba otra vez cuando tengas red.», sin tocar lo escrito', (await err(p)) === 'Sin conexión. Prueba otra vez cuando tengas red.' && JSON.stringify(await vals(p)) === JSON.stringify(['agente@prueba.local', 'prueba-1234', '123456']));
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    // credenciales buenas: Hoy, sin nada de la maqueta
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio');
+    await p.waitForSelector('.r7-hola-t');
+    const cuerpo = await p.innerText('body'), tok = await p.evaluate(() => sessionStorage.getItem('veta_api_v1'));
+    chequea('credenciales buenas: llega a Hoy (#/inicio) con «Hola.» sin nombre, la fecha de hoy y nada de la maqueta (ni Laura, ni tarjetas de ejemplo)',
+      (await p.innerText('.r7-hola-t')) === 'Hola.' && !/Laura|Montse|Sergi|Núria|Pere/.test(cuerpo) && !(await p.$('article.hy-tj')) && /\d/.test(await p.innerText('.r7-hola-d')), cuerpo.slice(0, 120));
+    chequea('la sesión: el token vive en sessionStorage y no en localStorage ni en la URL', !!tok && (await p.evaluate(t => !JSON.stringify(localStorage).includes(t) && !location.href.includes(t), tok)));
+    chequea('con servidor, no hay barra de abajo ni menú (todo era de la maqueta)', await p.evaluate(() => getComputedStyle(document.getElementById('barra')).display === 'none' && getComputedStyle(document.getElementById('lateral')).display === 'none'));
+    await p.reload(); await p.waitForSelector('.r7-hola-t');
+    chequea('recargar conserva la sesión (sigue en Hoy y con token)', (await p.evaluate(() => location.hash)) === '#/inicio' && (await p.evaluate(() => VETA.api.haySesion())));
+    await p.evaluate(() => { location.hash = '#/clientes'; }); await p.waitForTimeout(300);
+    chequea('con sesión, una ruta de la maqueta (#/clientes) escrita a mano acaba en Hoy', (await p.evaluate(() => location.hash)) === '#/inicio');
+    // Cuenta y salir
+    await p.click('.r7-yo'); await p.waitForFunction(() => location.hash === '#/cuenta'); await p.waitForSelector('[data-accion=cierra-sesion]');
+    const cu = await p.innerText('body');
+    chequea('Cuenta: la oficina que dice el servidor, «Cerrar sesión» y la línea fija; nada de la maqueta', /Oficina de pruebas/.test(cu) && /Cierra también tu sesión en la web y en tus otros dispositivos\./.test(cu) && !/Laura|Idioma|Desconectar WhatsApp/.test(cu), cu.slice(0, 160));
+    await p.click('[data-accion=cierra-sesion]'); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#c-correo');
+    const reg = await (await fetch(api.url + '/_prueba/registro')).json();
+    chequea('salir: llama a POST sesion/salir, borra el token y vuelve a Entrar sin frase', reg.some(x => x.metodo === 'POST' && /sesion\/salir$/.test(x.ruta)) && (await p.evaluate(() => sessionStorage.getItem('veta_api_v1'))) === null && (await err(p)) === '');
+    await p.reload(); await p.waitForSelector('#c-correo');
+    chequea('tras salir, recargar no recupera la sesión', (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion())));
+    // salir con el servidor caído: sale en local y lo dice
+    await llena(p, 'agente@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); await p.waitForSelector('.r7-yo');
+    await p.route(u => u.pathname === '/api/v1/sesion/salir', ro => ro.fulfill({status: 503, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo"}}'}));
+    await p.click('.r7-yo'); await p.waitForSelector('[data-accion=cierra-sesion]'); await p.click('[data-accion=cierra-sesion]'); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#cn-err:not([hidden])');
+    chequea('salir con 5xx: sale en este dispositivo y dice «Has salido en este dispositivo…»', /^Has salido en este dispositivo\. No hemos podido cerrar tu sesión/.test(await err(p)) && !(await p.evaluate(() => VETA.api.haySesion())), await err(p));
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    // 401 en una ruta con sesión: «Tu sesión ha caducado»
+    await llena(p, 'agente@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio');
+    await p.evaluate(() => { VETA.api.yo().catch(() => VETA.sesionCaducada()); }); // una lectura cualquiera con el token ya muerto
+    await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'});
+    await p.evaluate(() => VETA.api.yo().catch(() => VETA.sesionCaducada())); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#cn-err:not([hidden])');
+    chequea('401 con sesión: vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await err(p)) === 'Tu sesión ha caducado. Entra de nuevo.' && !(await p.evaluate(() => VETA.api.haySesion())), await err(p));
+    chequea('sin errores de página en toda la fase 2', errores.length === 0, errores.slice(0, 3).join(' | '));
+  } finally { await navegador.close(); }
+}
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
@@ -302,6 +382,7 @@ async function parteD(app, api) {
     const sMuerta = await arranca({puerto: 0, origen: sApp.url}), urlMuerta = sMuerta.url; await sMuerta.cierra(); // un puerto que acaba de cerrarse
     await parteC(sApp, sApi, urlMuerta);
     await parteD(sApp, sApi);
+    await parteE(sApp, sApi);
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally { await sApp.cierra(); await sApi.cierra(); }
   console.log(filas.join('\n'));

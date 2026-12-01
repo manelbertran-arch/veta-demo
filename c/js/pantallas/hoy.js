@@ -330,7 +330,7 @@
   }
 
   // el Inicio de la agente (la cáscara, la fecha y el saludo son de js/pantallas/inicio.js)
-  VETA.inicioDe.agente = yo => ({
+  VETA.inicioDe.agente = yo => VETA.conectado() ? {html: '', frase: ''} : ({
     html: cuerpoAgente(yo.id),
     frase: cerrado() || nadaQueda(yo.id) ? fraseDia() : '',
     pie: pieDia(yo.id),
