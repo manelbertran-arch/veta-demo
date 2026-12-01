@@ -221,6 +221,8 @@
     return !!((cl.operacion && cl.operacion.tipo === 'compra') || AG.compradores.indexOf(c) >= 0);
   };
   A.mensajeEnlace = (c, piso) => `Hola, ${A.corto(c)}, soy ${VETA.yo().corto}. Aquí puedes elegir la hora para ver el piso de ${A.pisoCorto(piso)}: [enlace]`;
+  // el enlace enviado que sigue en pie para ese cliente (o null)
+  A.enlace = c => (activo() && lee('ag.enlaces', {})[c]) || null;
   // enviar el enlace a quien tiene una cosa «sin responder» la resuelve (como enviar el mensaje); Deshacer: deshazEnlace
   A.enviaEnlace = (c, piso) => {
     const s = A.sinContestar().find(x => x.cliente === c);

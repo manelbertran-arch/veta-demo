@@ -210,7 +210,9 @@
   B.historia = id => {
     const c = M().cliente(id); if (!c) return [];
     const base = (D.clientes[id] || {}).historia || [];
-    const nuevas = c.historia.slice(0, Math.max(0, c.historia.length - base.length)).map(h => Object.assign({}, h, b.vivo[id + '|' + h.de] || {}, {cuando: h.cuando}));
+    // auditoría B1: si lo que salió fue el enlace para reservar, el renglón de lo vivo («Le propones el sábado a las 11:00») no se aplica: ese mensaje no salió
+    const vivoDe = h => { const e = VETA.agenda && VETA.agenda.enlace && VETA.agenda.enlace(id); return e && e.cosa === h.de ? {} : (b.vivo[id + '|' + h.de] || {}); };
+    const nuevas = c.historia.slice(0, Math.max(0, c.historia.length - base.length)).map(h => Object.assign({}, h, vivoDe(h), {cuando: h.cuando}));
     const propia = b.historia[id] || base.map(h => Object.assign({}, h));
     // lo que pediste desde H14 (va a su historia)
     const pedidos = ((b.docs[id] || {docs: []}).docs).map(d => ({d, p: B.pedido(id, d.k)})).filter(x => x.p)
