@@ -15,12 +15,12 @@
   // ---- el piso: el que ya se mandó, el que ha marcado ella, el que le encaja al cliente, el de su ficha, Verdi ----
   const pisoValido = p => !!(p && D.agenda.pisos[p]);
   function pisoDe(c) {
-    const e = est().lee('ag.enlaces', {})[c]; if (e && pisoValido(e.piso)) return e.piso;
+    const e = A().enlace(c); if (e && pisoValido(e.piso)) return e.piso;
     const x = est().lee('ag.reserva.' + c, null); if (x && pisoValido(x.piso)) return x.piso;
     const cl = D.clientes[c] || {}, enc = cl.encajan && cl.encajan.pisos && cl.encajan.pisos[0];
     return [enc, cl.piso, 'verdi'].find(pisoValido) || Object.keys(D.agenda.pisos)[0];
   }
-  const enviado = c => est().lee('ag.enlaces', {})[c] || null;
+  const enviado = c => A().enlace(c);   // el enlace que sigue en pie: si el «Deshacer» del núcleo devolvió su cosa a «por hacer», ya no cuenta (auditoría I1)
   const total = dias => dias.reduce((s, d) => s + d.horas.length, 0);
   // '9:00' → '09:00' para armar «2026-11-25T09:00»
   const isoDe = (dia, h) => dia + 'T' + String(h).replace(/^(\d):/, '0$1:');

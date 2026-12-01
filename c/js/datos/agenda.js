@@ -221,25 +221,34 @@
     return !!((cl.operacion && cl.operacion.tipo === 'compra') || AG.compradores.indexOf(c) >= 0);
   };
   A.mensajeEnlace = (c, piso) => `Hola, ${A.corto(c)}, soy ${VETA.yo().corto}. Aquí puedes elegir la hora para ver el piso de ${A.pisoCorto(piso)}: [enlace]`;
+  // I1 (auditoría) · un enlace enviado solo sigue en pie mientras su cosa siga «enviada» POR ESE ENVÍO: `orden` es el sello de aquella marca. Si el «Deshacer» del núcleo
+  // (la tarjeta de Marta) devuelve la cosa a «por hacer», el enlace deja de contar en todas partes y no resucita si después se manda el mensaje de siempre.
+  // Se lee el estado crudo de las cosas y no VETA.modelo.cosa(): el getter de alResolver (abajo) pasa por aquí y modelo.cosa() lo vuelve a leer.
+  const enlaceVivo = e => {
+    if (!e) return false; if (!e.cosa) return true;
+    const k = lee('cosas', {})[e.cosa];
+    return !!k && k.estado === 'enviada' && (e.orden == null || k.orden === e.orden);
+  };
+  const enlaces = () => { const e = lee('ag.enlaces', {}), out = {}; Object.keys(e).forEach(c => { if (enlaceVivo(e[c])) out[c] = e[c]; }); return out; };
   // el enlace enviado que sigue en pie para ese cliente (o null)
-  A.enlace = c => (activo() && lee('ag.enlaces', {})[c]) || null;
+  A.enlace = c => (activo() && enlaces()[c]) || null;
   // enviar el enlace a quien tiene una cosa «sin responder» la resuelve (como enviar el mensaje); Deshacer: deshazEnlace
   A.enviaEnlace = (c, piso) => {
     const s = A.sinContestar().find(x => x.cliente === c);
-    if (s) M().marca(s.cosa, 'enviada', {linea: 'Enlace enviado a ' + A.corto(c), borrador: A.mensajeEnlace(c, piso)});
-    const e = lee('ag.enlaces', {}); e[c] = {piso, hora: ahoraISO(), cosa: s ? s.cosa : null}; pon('ag.enlaces', e);
+    const k = s ? M().marca(s.cosa, 'enviada', {linea: 'Enlace enviado a ' + A.corto(c), borrador: A.mensajeEnlace(c, piso)}) : null;
+    const e = lee('ag.enlaces', {}); e[c] = {piso, hora: ahoraISO(), cosa: s ? s.cosa : null, orden: k ? k.orden : null}; pon('ag.enlaces', e);
     return e[c];
   };
   A.deshazEnlace = c => {
     const e = lee('ag.enlaces', {}), x = e[c]; if (!x) return;
-    if (x.cosa) M().deshaz(x.cosa);
+    if (x.cosa && enlaceVivo(x)) M().deshaz(x.cosa);   // un enlace que el núcleo ya deshizo no vuelve a tocar la cosa
     delete e[c]; pon('ag.enlaces', e);
   };
   // la historia de Marta (dia.js:25) no puede decir «propuesta… el sábado a las 11:00» si salió el enlace: el getter devuelve la misma variante con otra historia
   [(D.cola.laura || []).find(x => x.id === 'c-marta'), (D.colaExtra || {})['c-carmen']].filter(x => x && x.alResolver).forEach(cosa => {
     const orig = cosa.alResolver;
     Object.defineProperty(cosa, 'alResolver', {configurable: true, enumerable: true, get() {
-      const e = lee('ag.enlaces', {})[cosa.cliente]; if (!e) return orig;
+      const e = enlaces()[cosa.cliente]; if (!e) return orig;
       return Object.assign({}, orig, {historia: (orig.historia || []).map(h => Object.assign({}, h, {texto: 'Enlace para reservar visita enviado'}))});
     }});
   });
@@ -309,7 +318,7 @@
   A.ops = () => {
     if (!activo()) return [];
     const yo = yoId(), vis = A.visitas().filter(v => !v.pasada && VIVA.indexOf(v.estado) >= 0), out = [], ya = {};
-    const manual = lee('ag.color', {}), sin = A.sinContestar(), enlaces = lee('ag.enlaces', {});
+    const manual = lee('ag.color', {}), sin = A.sinContestar(), enl = enlaces();
     const esp = (VETA.A && VETA.A.esperaPend) ? VETA.A.esperaPend(yo) : [];
     const nueva = (id, o) => {
       const c = M().cliente(id) || {};
@@ -326,7 +335,7 @@
       if (o.motivo === 'sin-contestar') {
         const s = sin.find(x => x.cliente === id);
         if (s) o.desdeISO = s.desdeISO;
-        else { const e = esp.find(x => x.cliente === id); o = {motivo: 'seguimiento', siguiente: enlaces[id] ? 'Esperar a que elija una hora' : 'Esperar su respuesta', venceISO: enlaces[id] || !e ? null : e.fechaISO, piso: o.piso}; }
+        else { const e = esp.find(x => x.cliente === id); o = {motivo: 'seguimiento', siguiente: enl[id] ? 'Esperar a que elija una hora' : 'Esperar su respuesta', venceISO: enl[id] || !e ? null : e.fechaISO, piso: o.piso}; }
       }
       const v = vis.find(x => x.cliente === id && x.estado !== 'confirmada');
       if (v) Object.assign(o, v.estado === 'pendiente' ? {motivo: 'reserva', siguiente: 'Confirmar su visita'} : {motivo: 'visita', siguiente: v.estado === 'propuesta' ? 'Esperar su respuesta a la otra hora' : 'Esperar al propietario'}, {venceISO: v.iso, piso: v.piso, visita: v.id});
