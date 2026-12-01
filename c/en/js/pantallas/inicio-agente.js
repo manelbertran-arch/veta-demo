@@ -84,10 +84,25 @@
 
   // ---------------------------------------------------------------- la página
   let refoco = false;
-  function cuerpo(q) {
+  // lo que va arriba, “Necesita tu atención ya”: lo usan el cuerpo, la frase y el pie, que tienen que decir lo mismo (auditoría B2)
+  function arribaDe() {
     const sin = AG.sinContestar(), vis = AG.visitas();
     const peticiones = vis.filter(v => v.estado === 'pendiente' && !v.pasada);
-    const acabadas = vis.filter(v => v.pasada && v.r7a2 && AG.cubo(v.iso) === 'hoy' && AGP.estadoDe(v).tono === 'urg');
+    // “Visita acabada”: la de hoy a la que le falta tu nota Y cuya cosa sigue pendiente (si se resolvió por otro camino, el atajo de fin de día, ya no hay nada que grabar)
+    const acabadas = vis.filter(v => v.pasada && v.r7a2 && AG.cubo(v.iso) === 'hoy' && AGP.estadoDe(v).tono === 'urg' && cosaPendiente(v));
+    return {sin, vis, peticiones, acabadas, n: peticiones.length + sin.length + acabadas.length};
+  }
+  const cosaPendiente = v => { const x = VETA.a2 && VETA.a2.visita(v.id), c = x && x.cosa ? M.cosa(x.cosa) : null; return !c || ['por-hacer', 'pregunta-envio'].indexOf(c.estado) >= 0; };
+  // la frase de arriba: con algo esperando en “Necesita tu atención ya” y nada en la pila del día, DIA.lineaHoy diría “Todo hecho por hoy.” (solo cuenta las cosas del modelo).
+  // Con algo arriba tampoco dice “Día cerrado” aunque el día se cerrara antes (auditoría N1): entra una petición nueva y el Inicio no puede darlo todo por hecho
+  function frase(q) {
+    const u = arribaDe();
+    if (!u.n || DIA.pendientes(q).length + DIA.reabiertas(q).length) return DIA.lineaHoy(q);
+    const h = VETA.A.hechas(q).length;
+    return esc(u.n === 1 ? '1 thing left' : `${u.n} things left`) + (h ? ' · ' + `<button type="button" class="hy-hechas"${UI.attrs({hoja: 'h05'})}>${esc(h === 1 ? '1 done' : `${h} done`)}</button>` : '');
+  }
+  function cuerpo(q) {
+    const u = arribaDe(), sin = u.sin, vis = u.vis, peticiones = u.peticiones, acabadas = u.acabadas;
     const arriba = {}; sin.forEach(s => { arriba[s.cosa] = true; });
     const visitasHoy = vis.filter(v => AG.cubo(v.iso) === 'hoy');
     let i = 0;
@@ -126,8 +141,8 @@
 
   VETA.inicioDe.agente = yo => ({
     html: cuerpo(yo.id),
-    fraseHtml: DIA.lineaHoy(yo.id),
-    pie: DIA.pieDia(yo.id),
+    fraseHtml: frase(yo.id),
+    pie: arribaDe().n ? '' : DIA.pieDia(yo.id),   // con algo arriba no se ofrece “Cerrar el día”
     acciones: ACCIONES,
     alMontar: el => {
       if (DIA.alDia()) { VETA.repinta(); return; }

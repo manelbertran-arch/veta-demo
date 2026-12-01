@@ -66,7 +66,8 @@
       return `<div class="a-h-hechas">${l.map(x => {
         const izq = `<span class="a-dia-h">${esc(x.hora || '')}</span><span class="a-dia-t">${esc(x.texto)}</span>`;
         const a = x.sale ? `<button type="button" class="a-hl-a" data-accion="registro" data-de="${esc(x.id)}">${izq}</button>` : `<div class="a-hl-a">${izq}</div>`;
-        const b = UI.boton({tipo: 'texto', texto: 'Undo', accion: x.local ? 'deshacer-local' : 'deshacer', de: x.id, ancho: false});   // una sola palabra (D12)
+        const sinVuelta = !x.local && VETA.agenda && VETA.agenda.cosaSinVuelta && VETA.agenda.cosaSinVuelta(x.id);   // N2: el enlace con hora ya pedida no se deshace desde aquí tampoco
+        const b = sinVuelta ? '' : UI.boton({tipo: 'texto', texto: 'Undo', accion: x.local ? 'deshacer-local' : 'deshacer', de: x.id, ancho: false});   // una sola palabra (D12)
         return `<div class="a-hl">${a}${b}</div>`;
       }).join('')}</div>` + cerrar();
     },

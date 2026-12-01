@@ -7,17 +7,18 @@
    Datos de apoyo que ya existían: D.pisos, D.clientes, VETA.a2.visitas() (las 4 de Verdi con su acta), VETA.modelo (M.cola/pendientes/marca) y VETA.A.espera.
    Estado (VETA.est): ag.v.<id> {estado, iso, propietario:{modo, ok}, prev:[…]} · ag.nuevas (visitas pedidas por enlace) · ag.seq · ag.margen ·
    ag.enlaces {cliente:{piso, hora, cosa}} · ag.color {cliente:'rojo'|'ambar'|'verde'} · ag.altas [cliente] · ag.semanaToda · ag.filtroVisitas · ag.calendario (null = desconectado).
-   Estados de visita: pendiente · esperando-propietario · confirmada · propuesta (otra hora) · “pasada” no es un estado: se deriva (fin ≤ ahora).
+   Estados de visita: pendiente · esperando-propietario · confirmada · propuesta (otra hora) · anulada (sale de las listas y no ocupa hueco; su detalle sigue abriéndose) ·
+   “pasada” no es un estado: se deriva (fin ≤ ahora).
 
    VETA.agenda (la API de los carriles A-D; solo Laura, papel agente):
      ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
-     deshazEnlace(c) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
-     sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
+     deshazEnlace(c) · cosaSinVuelta(cosa) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · puedeRecuperar(id) · recupera(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
+     citaPresupuesto(c) · sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
      op:       {cliente, nombre, corto, tipo, fase, texto, piso, motivo, siguiente, venceISO, desdeISO, cerrada, auto, alta, visita, manual, color, colorAuto}
-               motivo: sin-contestar · seguimiento · papeles · firma · contrato · oferta · reserva · visita · alta. `color` = el que se ve (manual manda);
+               motivo: sin-contestar · seguimiento · papeles · firma · contrato · oferta · reserva · visita · tras-visita · alta. `color` = el que se ve (manual manda);
                `colorAuto` = el automático; `manual` = el que ha puesto ella o null. Una operación cerrada no tiene color (null).
      semana(): [{tipo:'visita'|'espera', id, iso, visita|espera}] de los días 1 a 7 desde hoy, por fecha (hoy no entra: está en “Hoy”).
      candidatos(): [{cliente, nombre}] · sinContestar(): [{cosa, cliente, desdeISO, horas}] (horas: enteras, hacia abajo)
@@ -41,9 +42,9 @@
         notas: 'Came in yesterday; Anna brought it in.', propietario: null, modo: 'no'}
     },
     presupuestos: {
-      marta: {hasta: 420000, texto: '€420,000', cita: {texto: 'We can go up to €420,000, no more.', iso: '2026-11-22T18:44'}},
-      toni: {hasta: 380000, texto: '€380,000', cita: {texto: 'My limit is €380,000.', iso: '2026-11-19T18:10'}},
-      nuria: {hasta: 300000, texto: '€300,000', cita: {texto: 'I have up to €300,000.', iso: '2026-11-03T20:16'}}
+      marta: {hasta: 420000, texto: '€420,000', cita: {texto: 'We can go up to €420,000, no more.', iso: '2026-11-22T18:44'}, chat: 'marta'},
+      toni: {hasta: 380000, texto: '€380,000', cita: {texto: 'My limit is €380,000.', iso: '2026-11-19T18:10'}, chat: 'toni'},
+      nuria: {hasta: 300000, texto: '€300,000', cita: {texto: 'I have up to €300,000.', iso: '2026-11-03T20:16'}, chat: 'nuria'}
     },
     compradores: ['toni', 'casals', 'sergi-font'],   // además de los que tienen operacion.tipo === 'compra'
     desde: {'c-marta': '2026-11-22T18:42', 'c-carmen': '2026-11-22T19:10'},   // desde cuándo espera respuesta (la hora de su cita)
@@ -112,6 +113,9 @@
 
   // ---------------------------------------------------------------- presupuesto y encaje: solo lo que el cliente dijo, con fecha (fr. 8: ningún euro calculado)
   A.presupuesto = c => (activo() && AG.presupuestos[c]) || null;
+  // I6 · de dónde sale ese importe: la frase literal del cliente, cuándo la dijo (“ayer”, “el jue 19”) y el chat donde está (se abre con la hoja h01)
+  const elDia = iso => { const t = VETA.fecha.corta(iso, {frase: true}); return (/^(yesterday|today|tomorrow)\b/i.test(t) ? '' : 'on ') + t; };
+  A.citaPresupuesto = c => { const p = A.presupuesto(c); return p && p.cita ? {texto: p.cita.texto, iso: p.cita.iso, cuando: elDia(p.cita.iso), chat: p.chat || null} : null; };
   // 'dentro' | 'encima' | null: la etiqueta solo sale si hay presupuesto Y precio del piso; si falta uno, se calla
   A.encaje = (c, piso) => {
     const p = A.presupuesto(c), pi = (D.pisos || {})[piso];
@@ -141,8 +145,10 @@
       estado: (ov && ov.estado) || b.estado, pasada: pm(fin) <= pm(ahoraISO()), propietario: prop, via: b.via || null, pedidaISO: b.pedidaISO || null,
       pidioISO: b.iso, r7a2: !!b.r7a2};
   }
-  A.visitas = () => (activo() ? crudas().map(viste).sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0)) : []);
-  A.visita = id => A.visitas().find(v => v.id === id) || null;
+  const todas = () => crudas().map(viste).sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0));
+  // una visita anulada sale de todas las listas, no ocupa hueco y no cuenta (I3); su detalle sigue abriéndose y A.deshaz la devuelve
+  A.visitas = () => (activo() ? todas().filter(v => v.estado !== 'anulada') : []);
+  A.visita = id => (activo() ? todas().find(v => v.id === id) || null : null);
 
   // cambia una visita guardando cómo estaba (Deshacer vuelve a ello)
   function cambia(id, f) {
@@ -169,10 +175,25 @@
     const v = A.visita(id); if (!v || v.estado !== 'esperando-propietario') return null;
     return cambia(id, x => ({estado: 'confirmada', propietario: {modo: x.propietario.modo, ok: true}})).estado;
   };
+  // I3 · Proponer otra hora también mueve una visita ya puesta (confirmada o esperando al propietario) mientras no haya pasado; y se puede volver a proponer sobre una propuesta.
+  // Si la hora cambia, lo que dijo el propietario ya no vale: se le volvería a preguntar
   A.proponer = (id, iso) => {
-    const v = A.visita(id); if (!v || v.estado === 'confirmada' || !pm(iso)) return null;
-    return cambia(id, () => ({estado: 'propuesta', iso})).estado;
+    const v = A.visita(id); if (!v || v.pasada || v.estado === 'anulada' || !pm(iso)) return null;
+    return cambia(id, x => ({estado: 'propuesta', iso, propietario: {modo: x.propietario.modo, ok: iso === x.iso ? x.propietario.ok : false}})).estado;
   };
+  // “{Toni} ha dicho que sí” a la otra hora (simulado, como el del propietario): queda como si la aprobaras, respetando el modo del propietario (con “Preguntar antes”, primero él)
+  A.clienteDice = id => {
+    const v = A.visita(id); if (!v || v.pasada || v.estado !== 'propuesta') return null;
+    const espera = v.propietario.modo === 'preguntar' && !v.propietario.ok && tienePropietario(v);
+    return cambia(id, () => ({estado: espera ? 'esperando-propietario' : 'confirmada'})).estado;
+  };
+  // anular una visita que aún no ha pasado (puesta, esperando al propietario o con otra hora propuesta): deja de ocupar hueco y sale de las listas. “Deshacer”: deshaz
+  const ANULABLE = ['confirmada', 'esperando-propietario', 'propuesta'];
+  A.puedeAnular = id => { const v = A.visita(id); return !!v && !v.pasada && ANULABLE.indexOf(v.estado) >= 0; };
+  A.anula = id => (A.puedeAnular(id) ? cambia(id, () => ({estado: 'anulada'})).estado : null);
+  // N4 · “Recuperar la visita”: una anulada vuelve al estado que tenía antes de anularla (la hora y el propietario también) y vuelve a salir en las listas
+  A.puedeRecuperar = id => { const v = A.visita(id), ov = lee('ag.v.' + id, null); return !!v && !v.pasada && v.estado === 'anulada' && !!ov && (ov.prev || []).length > 0; };
+  A.recupera = id => (A.puedeRecuperar(id) ? A.deshaz(id).estado : null);
   // el selector de “Avisar al propietario”: es un ajuste de la visita, no una acción que se deshaga
   A.ponPropietario = (id, modo) => {
     if (['no', 'avisar', 'preguntar'].indexOf(modo) < 0) return null;
@@ -182,7 +203,14 @@
     return A.visita(id);
   };
   // una visita pedida por el enlace: nace “pendiente” (la agente decide siempre)
+  // I2 (auditoría) · UNA petición viva por cliente y piso: si vuelve a abrir el enlace y elige otra hora, la que tenía sin confirmar se mueve a la nueva; no se apila otra
   A.pide = (c, piso, iso) => {
+    const l = lee('ag.nuevas', []), viva = l.find(x => { if (x.cliente !== c || x.piso !== piso) return false; const v = A.visita(x.id); return !!v && !v.pasada && (v.estado === 'pendiente' || v.estado === 'propuesta'); });
+    if (viva) {
+      pon('ag.nuevas', l.map(x => (x.id === viva.id ? Object.assign({}, x, {iso, pedidaISO: ahoraISO()}) : x)));
+      const ov = lee('ag.v.' + viva.id, null); if (ov) pon('ag.v.' + viva.id, Object.assign({}, ov, {estado: 'pendiente', iso}));
+      return viva.id;
+    }
     const seq = lee('ag.seq', 0) + 1; pon('ag.seq', seq);
     const id = 'ag-n' + seq;
     pon('ag.nuevas', lee('ag.nuevas', []).concat([{id, cliente: c, piso, iso, estado: 'pendiente', via: 'enlace', pedidaISO: ahoraISO()}]));
@@ -221,23 +249,43 @@
     return !!((cl.operacion && cl.operacion.tipo === 'compra') || AG.compradores.indexOf(c) >= 0);
   };
   A.mensajeEnlace = (c, piso) => `Hi ${A.corto(c)}, it's ${VETA.yo().corto}. Here you can pick a time to see the ${A.pisoCorto(piso)} flat: [link]`;
+  // I1 (auditoría) · un enlace enviado solo sigue en pie mientras su cosa siga “enviada” POR ESE ENVÍO: `orden` es el sello de aquella marca. Si el “Deshacer” del núcleo
+  // (la tarjeta de Marta) devuelve la cosa a “por hacer”, el enlace deja de contar en todas partes y no resucita si después se manda el mensaje de siempre.
+  // Se lee el estado crudo de las cosas y no VETA.modelo.cosa(): el getter de alResolver (abajo) pasa por aquí y modelo.cosa() lo vuelve a leer.
+  const enlaceVivo = e => {
+    if (!e) return false; if (!e.cosa) return true;
+    const k = lee('cosas', {})[e.cosa];
+    return !!k && k.estado === 'enviada' && (e.orden == null || k.orden === e.orden);
+  };
+  const enlaces = () => { const e = lee('ag.enlaces', {}), out = {}; Object.keys(e).forEach(c => { if (enlaceVivo(e[c])) out[c] = e[c]; }); return out; };
+  // el enlace enviado que sigue en pie para ese cliente (o null)
+  A.enlace = c => (activo() && enlaces()[c]) || null;
   // enviar el enlace a quien tiene una cosa “sin responder” la resuelve (como enviar el mensaje); Deshacer: deshazEnlace
   A.enviaEnlace = (c, piso) => {
     const s = A.sinContestar().find(x => x.cliente === c);
-    if (s) M().marca(s.cosa, 'enviada', {linea: 'Link sent to ' + A.corto(c), borrador: A.mensajeEnlace(c, piso)});
-    const e = lee('ag.enlaces', {}); e[c] = {piso, hora: ahoraISO(), cosa: s ? s.cosa : null}; pon('ag.enlaces', e);
+    const k = s ? M().marca(s.cosa, 'enviada', {linea: 'Link sent to ' + A.corto(c), borrador: A.mensajeEnlace(c, piso)}) : null;
+    const e = lee('ag.enlaces', {}); e[c] = {piso, hora: ahoraISO(), cosa: s ? s.cosa : null, orden: k ? k.orden : null}; pon('ag.enlaces', e);
     return e[c];
+  };
+  // I2 · con una hora ya pedida por ese enlace no se deshace el envío (quedarían peticiones huérfanas y Marta “sin contestar” a la vez): la pantalla no ofrece “Deshacer”
+  A.puedeDeshacerEnlace = c => !!A.enlace(c) && !lee('ag.nuevas', []).some(x => { const v = x.cliente === c && A.visita(x.id); return !!v && v.estado !== 'anulada'; });
+  // N2 (auditoría) · lo mismo visto desde la cosa: la tarjeta de Marta (y “Lo que has hecho hoy”) no ofrecen el “Deshacer” del núcleo de un enlace que ya tiene hora pedida;
+  // si lo ofrecieran, Marta quedaría “sin contestar” y con una petición viva a la vez. Si la petición se anula, el enlace vuelve a poder deshacerse (en las dos pantallas a la vez)
+  A.cosaSinVuelta = cosa => {
+    if (!activo() || !cosa) return false;
+    const e = lee('ag.enlaces', {});
+    return Object.keys(e).some(c => e[c] && e[c].cosa === cosa && !!A.enlace(c) && !A.puedeDeshacerEnlace(c));
   };
   A.deshazEnlace = c => {
     const e = lee('ag.enlaces', {}), x = e[c]; if (!x) return;
-    if (x.cosa) M().deshaz(x.cosa);
+    if (x.cosa && enlaceVivo(x)) M().deshaz(x.cosa);   // un enlace que el núcleo ya deshizo no vuelve a tocar la cosa
     delete e[c]; pon('ag.enlaces', e);
   };
   // la historia de Marta (dia.js:25) no puede decir “propuesta… el sábado a las 11:00” si salió el enlace: el getter devuelve la misma variante con otra historia
   [(D.cola.laura || []).find(x => x.id === 'c-marta'), (D.colaExtra || {})['c-carmen']].filter(x => x && x.alResolver).forEach(cosa => {
     const orig = cosa.alResolver;
     Object.defineProperty(cosa, 'alResolver', {configurable: true, enumerable: true, get() {
-      const e = lee('ag.enlaces', {})[cosa.cliente]; if (!e) return orig;
+      const e = enlaces()[cosa.cliente]; if (!e) return orig;
       return Object.assign({}, orig, {historia: (orig.historia || []).map(h => Object.assign({}, h, {texto: 'Booking link sent'}))});
     }});
   });
@@ -290,6 +338,7 @@
     if (!op || op.cerrada) return null;
     const m = op.motivo, h = op.venceISO ? horasHasta(op.venceISO) : null;
     if (m === 'oferta' || m === 'reserva') return 'rojo';
+    if (m === 'tras-visita') return 'ambar';   // I9 · acaba de ver un piso y toca llamarle: “puede esperar, esta semana” (la nota de Gintare); no tiene fecha de vencimiento (no se inventa)
     if (m === 'sin-contestar') { const d = op.desdeISO ? horasHasta(op.desdeISO) : null; return d != null && -d > 4 ? 'rojo' : 'ambar'; }
     if (m === 'contrato' || m === 'firma') return h == null ? 'verde' : h <= 48 ? 'rojo' : h <= 168 ? 'ambar' : 'verde';
     return h == null ? 'verde' : h < 0 ? 'rojo' : h <= 168 ? 'ambar' : 'verde';
@@ -304,10 +353,11 @@
   A.quitaAlta = c => pon('ag.altas', lee('ag.altas', []).filter(x => x !== c));
 
   const VIVA = ['pendiente', 'esperando-propietario', 'propuesta', 'confirmada'];
+  const TRAS_DIAS = 7;   // I9: cuántos días atrás cuenta una visita hecha para entrar sola en Operaciones
   A.ops = () => {
     if (!activo()) return [];
     const yo = yoId(), vis = A.visitas().filter(v => !v.pasada && VIVA.indexOf(v.estado) >= 0), out = [], ya = {};
-    const manual = lee('ag.color', {}), sin = A.sinContestar(), enlaces = lee('ag.enlaces', {});
+    const manual = lee('ag.color', {}), sin = A.sinContestar(), enl = enlaces();
     const esp = (VETA.A && VETA.A.esperaPend) ? VETA.A.esperaPend(yo) : [];
     const nueva = (id, o) => {
       const c = M().cliente(id) || {};
@@ -324,7 +374,7 @@
       if (o.motivo === 'sin-contestar') {
         const s = sin.find(x => x.cliente === id);
         if (s) o.desdeISO = s.desdeISO;
-        else { const e = esp.find(x => x.cliente === id); o = {motivo: 'seguimiento', siguiente: enlaces[id] ? 'Wait for them to pick a time' : 'Wait for their reply', venceISO: enlaces[id] || !e ? null : e.fechaISO, piso: o.piso}; }
+        else { const e = esp.find(x => x.cliente === id); o = {motivo: 'seguimiento', siguiente: enl[id] ? 'Wait for them to pick a time' : 'Wait for their reply', venceISO: enl[id] || !e ? null : e.fechaISO, piso: o.piso}; }
       }
       const v = vis.find(x => x.cliente === id && x.estado !== 'confirmada');
       if (v) Object.assign(o, v.estado === 'pendiente' ? {motivo: 'reserva', siguiente: 'Confirm their viewing'} : {motivo: 'visita', siguiente: v.estado === 'propuesta' ? 'Wait for their reply to the new time' : 'Wait for the owner'}, {venceISO: v.iso, piso: v.piso, visita: v.id});
@@ -342,6 +392,12 @@
     AG.ofertas.forEach(of => {
       if (ya[of.cliente] || (D.clientes[of.cliente] || {}).lleva !== yo) return;
       nueva(of.cliente, {motivo: 'oferta', siguiente: 'Reply to their offer', piso: of.piso || null, auto: 'oferta'});
+    });
+    // 2b · I9 · quien ya hizo su visita en los últimos 7 días (de calendario: hoy, y los 7 anteriores) y aún no tiene operación entra sola: toca llamarle. Va a la visita que ya hizo
+    const hoy = pm(hoyISO());
+    A.visitas().filter(v => v.pasada && v.estado === 'confirmada' && hoy - pm(diaDe(v.iso)) <= TRAS_DIAS * 1440).sort((a, b) => (a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0)).forEach(v => {
+      const c = M().cliente(v.cliente); if (ya[v.cliente] || !c || c.fuera || c.lleva !== yo || c.cartera === false) return;
+      nueva(v.cliente, {motivo: 'tras-visita', siguiente: 'Call them after the viewing', piso: v.piso, auto: 'tras-visita', visita: v.id});
     });
     // 3 · las que ha añadido ella a mano
     lee('ag.altas', []).forEach(id => {

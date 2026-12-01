@@ -13,8 +13,10 @@
   const sumaDias = (dia, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(dia), d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3] + n)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); };
   const minDia = h => { const p = String(h).split(':'); return +p[0] * 60 + +p[1]; };
   // de cada uno de los 4 días (el de la petición y los 3 siguientes), las 2 horas libres más cercanas a la que pidió: 8 como mucho
+  // la hora de la que se parte: la que pidió el cliente mientras la visita está pendiente; si ya tiene hora (puesta, propuesta…), la que tiene ahora
+  const parte = v => (v.estado === 'pendiente' ? v.pidioISO : v.iso);
   const ofertas = v => {
-    const a = A(), dia0 = String(v.pidioISO).slice(0, 10), pidio = VETA.fecha.hora(v.pidioISO), tod = minDia(pidio), out = [];
+    const a = A(), dia0 = String(parte(v)).slice(0, 10), pidio = VETA.fecha.hora(parte(v)), tod = minDia(pidio), out = [];
     for (let k = 0; k < 4; k++) {
       const dia = sumaDias(dia0, k);
       a.huecos(dia, {piso: v.piso, sinId: v.id}).filter(h => !(k === 0 && h === pidio))
@@ -28,7 +30,8 @@
     pinta: d => {
       const v = A().visita(d.id); if (!v) return '<p class="hoja-x">This viewing no longer exists.</p>';
       const l = ofertas(v);
-      return `<p class="hoja-x">${esc(v.corto)} asked for ${esc(VETA.fecha.corta(v.pidioISO, {frase: true}))}.</p>` +
+      const que = v.estado === 'pendiente' ? `${v.corto} asked for ${VETA.fecha.corta(v.pidioISO, {frase: true})}.` : `It is now on ${VETA.fecha.corta(v.iso, {frase: true, dia: true})}.`;
+      return `<p class="hoja-x">${esc(que)}</p>` +
         (l.length ? `<div class="ag-horas" role="group" aria-label="Free slots">${l.map(iso => `<button type="button" class="ag-hora-b" data-accion="elige" data-iso="${esc(iso)}">${esc(VETA.fecha.corta(iso))}</button>`).join('')}</div>`
           : '<p class="hoja-x tenue">I have no free slots on those days.</p>');
     },

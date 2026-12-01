@@ -20,6 +20,7 @@
 
 /* ---- Hoy y Esta semana: los iconos van en fila (WhatsApp · Maps) y no uno encima de otro, para que cada visita sea una fila baja ---- */
 .ag-hoy .ag-ic,.ag-semana .ag-ic{flex-direction:row;padding:0 var(--e1) 0 0}
+.ag-hoy .ag-ic .ag-ib-ok,.ag-semana .ag-ic .ag-ib-ok{margin:0 0 0 var(--e3)}   /* I4: en fila, Aprobar se separa hacia el lado */
 /* la hora, en una columna de ancho fijo: «9:00» y «18:30» no desalinean el texto de la fila */
 .ag-hoy .ag-hora{flex:none;width:3.4rem;min-width:0}
 .agi-sub{padding:var(--e3) var(--e1) 0;color:var(--t3);font:700 var(--f-apoyo)/1.2 var(--body)}

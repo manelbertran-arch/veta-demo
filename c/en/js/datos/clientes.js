@@ -85,11 +85,13 @@
 
   // H01 · de dónde sale cada cosa
   D.chats = {
-    marta: {titulo: 'WhatsApp chat with Marta Puig', mensajes: [{texto: 'Hi Laura. Is the Gràcia flat still available? We could see it this Saturday, morning preferably.', cuando: ff('2026-11-22T18:42')}]},
+    marta: {titulo: 'WhatsApp chat with Marta Puig', mensajes: [{texto: 'Hi Laura. Is the Gràcia flat still available? We could see it this Saturday, morning preferably.', cuando: ff('2026-11-22T18:42')},
+      {texto: 'We can go up to €420,000, no more.', cuando: ff('2026-11-22T18:44')}]},   // la segunda es la cita de su presupuesto (datos/agenda.js): auditoría I6, la frase está en el chat
     elena: {titulo: 'From her chats', mensajes: [{texto: 'I\'m looking for two bedrooms, but above all light.', cuando: ff('2026-11-12')}, {texto: 'Can you hear the street much?', cuando: ff('2026-11-19')}]},
     'elena-nomina': {titulo: 'WhatsApp chat with Elena Vives', mensajes: [{texto: 'I\'ll send you the payslip on Wednesday', cuando: ff('2026-11-16T19:02')}]},
     pere: {titulo: 'WhatsApp chat with Pere Soler', mensajes: [{texto: 'Laura, could you update me every Monday on how it\'s going? That way I won\'t call you so much.', cuando: ff('2026-10-02T19:20')}]},
-    nuria: {titulo: 'WhatsApp chat with Núria Camps', mensajes: [{texto: 'In the end Poble-sec doesn\'t convince us. If something comes up in Sant Antoni with a balcony, let me know, please.', cuando: ff('2026-11-03T20:15')}]},
+    nuria: {titulo: 'WhatsApp chat with Núria Camps', mensajes: [{texto: 'In the end Poble-sec doesn\'t convince us. If something comes up in Sant Antoni with a balcony, let me know, please.', cuando: ff('2026-11-03T20:15')},
+      {texto: 'I have up to €300,000.', cuando: ff('2026-11-03T20:16')}]},   // cita de su presupuesto (I6)
     jordi: {titulo: 'WhatsApp chat with Jordi Ferrer', mensajes: [{texto: 'Can you send me the flat report before Thursday? I want to show it to my sister', cuando: ff('2026-11-20T12:05')}, {texto: 'Sure, I\'ll send it before Thursday.', cuando: ff('2026-11-20T12:20'), tu: true}]},
     sergi: {titulo: 'WhatsApp chat with Sergi Mas', mensajes: [{texto: 'Hi, does the Les Corts rental allow pets?', cuando: ff('2026-11-09T21:48')}]},
     albert: {titulo: 'WhatsApp chat with Albert Roca', mensajes: [{texto: 'If any premises come up in the centre, let me know', cuando: ff('2026-10-03')}]},
@@ -101,6 +103,8 @@
     lucia: {titulo: 'Office WhatsApp · Lucía Gómez', mensajes: [{texto: 'I want to sell my parents\' flat in Sant Gervasi. How do you work?', cuando: ff('2026-11-23T07:40')}]},
     ramon: {titulo: 'WhatsApp chat with Ramon Pujol', mensajes: [{texto: 'Is Thursday\'s viewing still on?', cuando: ff('2026-11-22T17:30')}]},
     'sin-nombre': {titulo: 'Office WhatsApp · unnamed number', mensajes: [{texto: 'Price of the Verdi flat?', cuando: ff('2026-11-23T08:55')}]},
-    claudia: {titulo: 'WhatsApp chat with Clàudia Ribas', mensajes: [{texto: 'Hi, I\'m interested in the flat on Olzinelles street. Can I see it?', cuando: ff('2026-11-03T18:20')}, {texto: 'I\'ve already found another flat, thanks.', cuando: ff('2026-11-12T10:02')}]}
+    claudia: {titulo: 'WhatsApp chat with Clàudia Ribas', mensajes: [{texto: 'Hi, I\'m interested in the flat on Olzinelles street. Can I see it?', cuando: ff('2026-11-03T18:20')}, {texto: 'I\'ve already found another flat, thanks.', cuando: ff('2026-11-12T10:02')}]},
+    // cita de su presupuesto (I6). Va el último a propósito: V.escena (nucleo/vivo.js) toma los dos primeros chats de otros clientes, y esta no debe colarse en “Veta lee tus chats”
+    toni: {titulo: 'WhatsApp chat with Toni Ribas', mensajes: [{texto: 'My limit is €380,000.', cuando: ff('2026-11-19T18:10')}]}
   };
 })();

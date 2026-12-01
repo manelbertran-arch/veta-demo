@@ -442,7 +442,7 @@
     const sale = c.estado === 'enviada', k = aprendido(c);
     // el final (regla del núcleo): ✓ + qué + hora + “Deshacer” (si salió un mensaje, deshacer es “no lo envié”)
     let h = R7.hecho({texto: (c.extra || {}).linea || (c.lineas || {})[c.estado] || (sale ? 'Sent to ' + nombreCorto(c) : 'Done'), hora: c.estado !== 'para-manana' ? c.hora : null,
-      deshacer: {accion: sale ? 'no-lo-envie' : 'deshacer', de: c.id}});
+      deshacer: VETA.agenda && VETA.agenda.cosaSinVuelta && VETA.agenda.cosaSinVuelta(c.id) ? null : {accion: sale ? 'no-lo-envie' : 'deshacer', de: c.id}});   // N2: con una hora ya pedida por el enlace, sin “Deshacer”
     if (k) {
       const t = A.tipoCambio(k.antes, k.ahora), d = A.dif(k.antes, k.ahora), ap = R6().aplica, sig = k.resuelto === 'siempre' && ap && M.cosa(ap.cosa);
       const que = k.resuelto !== 'siempre' ? vivo.oro('With ' + nombreCorto(c) + ' I do it like this') + '.'
