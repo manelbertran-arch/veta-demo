@@ -18,7 +18,7 @@
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
      op:       {cliente, nombre, corto, tipo, fase, texto, piso, motivo, siguiente, venceISO, desdeISO, cerrada, auto, alta, visita, manual, color, colorAuto}
-               motivo: sin-contestar · seguimiento · papeles · firma · contrato · oferta · reserva · visita · alta. `color` = el que se ve (manual manda);
+               motivo: sin-contestar · seguimiento · papeles · firma · contrato · oferta · reserva · visita · tras-visita · alta. `color` = el que se ve (manual manda);
                `colorAuto` = el automático; `manual` = el que ha puesto ella o null. Una operación cerrada no tiene color (null).
      semana(): [{tipo:'visita'|'espera', id, iso, visita|espera}] de los días 1 a 7 desde hoy, por fecha (hoy no entra: está en «Hoy»).
      candidatos(): [{cliente, nombre}] · sinContestar(): [{cosa, cliente, desdeISO, horas}] (horas: enteras, hacia abajo)
@@ -328,6 +328,7 @@
     if (!op || op.cerrada) return null;
     const m = op.motivo, h = op.venceISO ? horasHasta(op.venceISO) : null;
     if (m === 'oferta' || m === 'reserva') return 'rojo';
+    if (m === 'tras-visita') return 'ambar';   // I9 · acaba de ver un piso y toca llamarle: «puede esperar, esta semana» (la nota de Gintare); no tiene fecha de vencimiento (no se inventa)
     if (m === 'sin-contestar') { const d = op.desdeISO ? horasHasta(op.desdeISO) : null; return d != null && -d > 4 ? 'rojo' : 'ambar'; }
     if (m === 'contrato' || m === 'firma') return h == null ? 'verde' : h <= 48 ? 'rojo' : h <= 168 ? 'ambar' : 'verde';
     return h == null ? 'verde' : h < 0 ? 'rojo' : h <= 168 ? 'ambar' : 'verde';
@@ -342,6 +343,7 @@
   A.quitaAlta = c => pon('ag.altas', lee('ag.altas', []).filter(x => x !== c));
 
   const VIVA = ['pendiente', 'esperando-propietario', 'propuesta', 'confirmada'];
+  const TRAS_DIAS = 7;   // I9: cuántos días atrás cuenta una visita hecha para entrar sola en Operaciones
   A.ops = () => {
     if (!activo()) return [];
     const yo = yoId(), vis = A.visitas().filter(v => !v.pasada && VIVA.indexOf(v.estado) >= 0), out = [], ya = {};
@@ -380,6 +382,12 @@
     AG.ofertas.forEach(of => {
       if (ya[of.cliente] || (D.clientes[of.cliente] || {}).lleva !== yo) return;
       nueva(of.cliente, {motivo: 'oferta', siguiente: 'Contestar a su oferta', piso: of.piso || null, auto: 'oferta'});
+    });
+    // 2b · I9 · quien ya hizo su visita en los últimos 7 días (de calendario: hoy, y los 7 anteriores) y aún no tiene operación entra sola: toca llamarle. Va a la visita que ya hizo
+    const hoy = pm(hoyISO());
+    A.visitas().filter(v => v.pasada && v.estado === 'confirmada' && hoy - pm(diaDe(v.iso)) <= TRAS_DIAS * 1440).sort((a, b) => (a.iso < b.iso ? 1 : a.iso > b.iso ? -1 : 0)).forEach(v => {
+      const c = M().cliente(v.cliente); if (ya[v.cliente] || !c || c.fuera || c.lleva !== yo || c.cartera === false) return;
+      nueva(v.cliente, {motivo: 'tras-visita', siguiente: 'Llamarle tras la visita', piso: v.piso, auto: 'tras-visita', visita: v.id});
     });
     // 3 · las que ha añadido ella a mano
     lee('ag.altas', []).forEach(id => {
