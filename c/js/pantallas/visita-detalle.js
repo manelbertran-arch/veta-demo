@@ -4,7 +4,8 @@
      · las visitas de la agenda (`ag-…`: Jordi, Toni, los Casals y las que se piden por el enlace) tienen su propia cara: estado · cliente (presupuesto y
        encaje solo si existen los dos datos) · piso con cómo llegar · «Para entrar» (portal y llaves) · «Propietario» (nombre y teléfono) · «Notas del piso» ·
        «Avisar al propietario» · «Lo que ha salido» · «Grabar una nota de voz». Pie: pendiente → «Proponer otra hora» / «Aprobar»; esperando al propietario →
-       «El propietario ha dicho que sí».
+       «El propietario ha dicho que sí»; con otra hora propuesta → «{Toni} ha dicho que sí» (simulado) y «Proponer otra hora» (I3). Una visita puesta, esperando al
+       propietario o con otra hora propuesta, mientras no haya pasado, lleva «Cambiar la visita»: «Proponer otra hora» y «Anular la visita» (con «Deshacer»).
      · las 4 de Verdi (r7a2) conservan su cara de siempre y suman los mismos bloques de piso: «Para entrar», «Propietario», «Notas del piso» y la nota de voz.
    Nada sale de la demo: el teléfono y Google Maps solo avisan; «Aprobar» y «Deshacer» los pone VETA.ag (data-ag-aprueba) y el dato, VETA.agenda.
    Al propietario nunca se le dice el nombre del comprador (los mensajes salen de VETA.agenda.mensajes). */
@@ -47,6 +48,14 @@
     if (!editable(v)) return r7.grupo('Avisar al propietario', f);   // ya no se cambia: confirmada, o esperando su respuesta
     return r7.elegir([{id: 'no', texto: 'No avisar'}, {id: 'avisar', texto: 'Avisar'}, {id: 'preguntar', texto: 'Preguntar antes'}], {valor: v.propietario.modo, accion: 'modo', rotulo: 'Avisar al propietario'}) + f;
   };
+  // I3 · mover o anular una visita que aún no ha pasado. Una pendiente o con otra hora propuesta ya tiene «Proponer otra hora» en el pie; una puesta o
+  // esperando al propietario la lleva aquí. Anular: confirmada, esperando al propietario u otra hora propuesta
+  const cambiar = v => {
+    if (!A().puedeAnular(v.id)) return '';
+    const mover = v.estado === 'confirmada' || v.estado === 'esperando-propietario';
+    return r7.lista((mover ? [{nombre: 'Proponer otra hora', hoja: 'ag-otra-hora', datos: {id: v.id}}] : []).concat([{nombre: 'Anular la visita', accion: 'anula'}]), {rotulo: 'Cambiar la visita'});
+  };
+  const quien = v => v.corto.replace(/^./, c => c.toUpperCase()), plural = v => /^los\s/i.test(v.corto);
   const salido = v => {
     const l = A().mensajes(v.id); if (!l.length) return '';
     const d = dueno(v), a = l.map(m => (m.a === 'cliente' ? v.corto : (d ? d.corto || d.nombre : 'el propietario')));
@@ -62,7 +71,7 @@
     const mapa = r7.fila({nombre: 'Cómo llegar', pasa: 'Google Maps', accion: 'mapa'}).replace('data-accion="mapa"', `data-ag-mapa="${esc(v.piso)}"`);
     return `<div class="avd-est">${VETA.ag.estado(v)}${extra}</div>${pedida}` +
       r7.lista([{cara: v.cliente, nombre: v.nombre, pasa: pasa || null, ir: 'cliente/' + v.cliente}, {foto: v.piso, nombre: A().pisoCorto(v.piso), pasa: c.calle || null}, mapa]) +
-      paraEntrar(v) + propietario(v) + notas(v) + aviso(v) + salido(v) + nota();
+      paraEntrar(v) + propietario(v) + notas(v) + (v.estado === 'anulada' ? '' : aviso(v)) + salido(v) + cambiar(v) + nota();
   };
 
   VETA.pantalla('A22', Object.assign({}, base, {
@@ -77,7 +86,8 @@
     },
     botonFijo: p => {
       const v = deAgenda(p); if (!v) return base.botonFijo(p);
-      if (v.pasada) return '';
+      if (v.pasada || v.estado === 'anulada') return '';
+      if (v.estado === 'propuesta') return r7.botones({texto: `${quien(v)} ${plural(v) ? 'han' : 'ha'} dicho que sí`, accion: 'acepta'}, {texto: 'Proponer otra hora', hoja: 'ag-otra-hora', datos: {id: v.id}});
       if (v.estado === 'pendiente') return r7.botones({texto: 'Aprobar', accion: 'aprueba', icono: 'check'}, {texto: 'Proponer otra hora', hoja: 'ag-otra-hora', datos: {id: v.id}})
         .replace('data-accion="aprueba"', `data-ag-aprueba="${esc(v.id)}"`);   // lo recoge el oyente único de VETA.ag (aprueba + aviso con «Deshacer»)
       if (v.estado === 'esperando-propietario') return r7.botones({texto: 'El propietario ha dicho que sí', accion: 'dice'});
@@ -85,6 +95,19 @@
     },
     acciones: Object.assign({}, base.acciones, {
       llama() { VETA.aviso('En esta demo no se marca ningún teléfono.'); },
+      // «{Toni} ha dicho que sí» a la otra hora (simulado): queda como si la aprobaras (con «Preguntar antes», primero el propietario)
+      acepta(ev, el, p) {
+        const v = deAgenda(p), e = v && A().clienteDice(v.id); if (!e) return;
+        const d = dueno(v);
+        VETA.repinta();
+        VETA.aviso(e === 'esperando-propietario' ? `Le pregunto ${d ? 'a ' + (d.corto || d.nombre) : 'al propietario'} antes de confirmar a ${v.corto}.` : `Visita confirmada. ${quien(v)} ${plural(v) ? 'reciben' : 'recibe'} el WhatsApp.`,
+          {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
+      },
+      anula(ev, el, p) {
+        const v = deAgenda(p); if (!v || !A().anula(v.id)) return;
+        VETA.repinta();
+        VETA.aviso('Visita anulada.', {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
+      },
       voz() { VETA.dictar('libre'); },
       modo(ev, el, p) { const v = deAgenda(p); if (v && A().ponPropietario(v.id, el.dataset.valor)) VETA.repinta(); },
       dice(ev, el, p) {

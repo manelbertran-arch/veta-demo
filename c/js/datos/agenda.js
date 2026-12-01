@@ -7,12 +7,13 @@
    Datos de apoyo que ya existían: D.pisos, D.clientes, VETA.a2.visitas() (las 4 de Verdi con su acta), VETA.modelo (M.cola/pendientes/marca) y VETA.A.espera.
    Estado (VETA.est): ag.v.<id> {estado, iso, propietario:{modo, ok}, prev:[…]} · ag.nuevas (visitas pedidas por enlace) · ag.seq · ag.margen ·
    ag.enlaces {cliente:{piso, hora, cosa}} · ag.color {cliente:'rojo'|'ambar'|'verde'} · ag.altas [cliente] · ag.semanaToda · ag.filtroVisitas · ag.calendario (null = desconectado).
-   Estados de visita: pendiente · esperando-propietario · confirmada · propuesta (otra hora) · «pasada» no es un estado: se deriva (fin ≤ ahora).
+   Estados de visita: pendiente · esperando-propietario · confirmada · propuesta (otra hora) · anulada (sale de las listas y no ocupa hueco; su detalle sigue abriéndose) ·
+   «pasada» no es un estado: se deriva (fin ≤ ahora).
 
    VETA.agenda (la API de los carriles A-D; solo Laura, papel agente):
      ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
-     deshazEnlace(c) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
+     deshazEnlace(c) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
      sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
@@ -141,8 +142,10 @@
       estado: (ov && ov.estado) || b.estado, pasada: pm(fin) <= pm(ahoraISO()), propietario: prop, via: b.via || null, pedidaISO: b.pedidaISO || null,
       pidioISO: b.iso, r7a2: !!b.r7a2};
   }
-  A.visitas = () => (activo() ? crudas().map(viste).sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0)) : []);
-  A.visita = id => A.visitas().find(v => v.id === id) || null;
+  const todas = () => crudas().map(viste).sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0));
+  // una visita anulada sale de todas las listas, no ocupa hueco y no cuenta (I3); su detalle sigue abriéndose y A.deshaz la devuelve
+  A.visitas = () => (activo() ? todas().filter(v => v.estado !== 'anulada') : []);
+  A.visita = id => (activo() ? todas().find(v => v.id === id) || null : null);
 
   // cambia una visita guardando cómo estaba (Deshacer vuelve a ello)
   function cambia(id, f) {
@@ -169,10 +172,22 @@
     const v = A.visita(id); if (!v || v.estado !== 'esperando-propietario') return null;
     return cambia(id, x => ({estado: 'confirmada', propietario: {modo: x.propietario.modo, ok: true}})).estado;
   };
+  // I3 · Proponer otra hora también mueve una visita ya puesta (confirmada o esperando al propietario) mientras no haya pasado; y se puede volver a proponer sobre una propuesta.
+  // Si la hora cambia, lo que dijo el propietario ya no vale: se le volvería a preguntar
   A.proponer = (id, iso) => {
-    const v = A.visita(id); if (!v || v.estado === 'confirmada' || !pm(iso)) return null;
-    return cambia(id, () => ({estado: 'propuesta', iso})).estado;
+    const v = A.visita(id); if (!v || v.pasada || v.estado === 'anulada' || !pm(iso)) return null;
+    return cambia(id, x => ({estado: 'propuesta', iso, propietario: {modo: x.propietario.modo, ok: iso === x.iso ? x.propietario.ok : false}})).estado;
   };
+  // «{Toni} ha dicho que sí» a la otra hora (simulado, como el del propietario): queda como si la aprobaras, respetando el modo del propietario (con «Preguntar antes», primero él)
+  A.clienteDice = id => {
+    const v = A.visita(id); if (!v || v.pasada || v.estado !== 'propuesta') return null;
+    const espera = v.propietario.modo === 'preguntar' && !v.propietario.ok && tienePropietario(v);
+    return cambia(id, () => ({estado: espera ? 'esperando-propietario' : 'confirmada'})).estado;
+  };
+  // anular una visita que aún no ha pasado (puesta, esperando al propietario o con otra hora propuesta): deja de ocupar hueco y sale de las listas. «Deshacer»: deshaz
+  const ANULABLE = ['confirmada', 'esperando-propietario', 'propuesta'];
+  A.puedeAnular = id => { const v = A.visita(id); return !!v && !v.pasada && ANULABLE.indexOf(v.estado) >= 0; };
+  A.anula = id => (A.puedeAnular(id) ? cambia(id, () => ({estado: 'anulada'})).estado : null);
   // el selector de «Avisar al propietario»: es un ajuste de la visita, no una acción que se deshaga
   A.ponPropietario = (id, modo) => {
     if (['no', 'avisar', 'preguntar'].indexOf(modo) < 0) return null;
@@ -247,7 +262,7 @@
     return e[c];
   };
   // I2 · con una hora ya pedida por ese enlace no se deshace el envío (quedarían peticiones huérfanas y Marta «sin contestar» a la vez): la pantalla no ofrece «Deshacer»
-  A.puedeDeshacerEnlace = c => !!A.enlace(c) && !lee('ag.nuevas', []).some(x => x.cliente === c && !!A.visita(x.id));
+  A.puedeDeshacerEnlace = c => !!A.enlace(c) && !lee('ag.nuevas', []).some(x => { const v = x.cliente === c && A.visita(x.id); return !!v && v.estado !== 'anulada'; });
   A.deshazEnlace = c => {
     const e = lee('ag.enlaces', {}), x = e[c]; if (!x) return;
     if (x.cosa && enlaceVivo(x)) M().deshaz(x.cosa);   // un enlace que el núcleo ya deshizo no vuelve a tocar la cosa

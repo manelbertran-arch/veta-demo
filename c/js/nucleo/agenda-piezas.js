@@ -18,6 +18,7 @@
 
   // ---- estado de la visita (E1): pastilla con color del sistema ----
   ag.estadoDe = v => {
+    if (v.estado === 'anulada') return {texto: 'Anulada', tono: 'neutro'};
     if (v.pasada) {
       if (v.r7a2 && VETA.a2 && VETA.a2.visita(v.id)) {
         const s = VETA.a2.estadoActa(VETA.a2.visita(v.id));
