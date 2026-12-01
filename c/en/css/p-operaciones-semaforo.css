@@ -2,7 +2,7 @@
    Estilos de js/pantallas/operaciones-semaforo.js (Operaciones de la agente: bandas por semáforo). Solo variables de base.css y temas.css.
    El color nunca es la única señal: cada banda lleva su rótulo, el punto su texto accesible (aria-label) y un aro del color de su texto. */
 
-.ops-sem{display:flex;flex-direction:column;gap:var(--e5)}
+.ops-sem{display:flex;flex-direction:column;gap:var(--e5);padding:0 var(--margen)}   /* .operaciones-mias trae margen negativo (p-pisos.css): se devuelve el lateral */
 
 /* ---- una banda: rótulo con su cuenta y, debajo, sus tarjetas ---- */
 .ops-b{display:flex;flex-direction:column;gap:var(--e2)}
