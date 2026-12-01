@@ -1120,12 +1120,20 @@ async function parteJ(app, api) {
   } finally { await navegador.close(); }
 }
 
+// «todas bien» solo sale por aquí cuando `completo` es true: el guion llegó al final de TODAS sus partes (A..J) sin lanzar.
+// Cualquier otra salida (límite global, HUMO_SOLO, excepción, autoprueba) imprime otra cosa.
+let completo = false;
 const informe = () => {
   console.log(filas.join('\n'));
   console.log(fallos ? `\nHUMO: ${fallos} comprobación(es) fallan.` : `\nHUMO: ${filas.length} comprobaciones, todas bien.`);
 };
+const informeIncompleto = s => { // sin «todas bien»; no hay fuente fiable del total de la corrida completa, así que solo las hechas
+  const f = filas.filter(x => x.startsWith('FALLA'));
+  if (f.length) console.log(f.join('\n'));
+  console.log(`\nHUMO: INCOMPLETO: ${filas.length} comprobaciones hechas, límite global agotado (${s} s)` + (fallos ? `; ${fallos} FALLA` : ''));
+};
 const TOPE_S = Number(process.env.HUMO_TOPE_S) > 0 ? Number(process.env.HUMO_TOPE_S) : 600; // límite global; HUMO_TOPE_S lo cambia
-setTimeout(() => { informe(); console.log(`HUMO: límite global agotado (${TOPE_S} s)`); process.exit(2); }, TOPE_S * 1000).unref(); // unref: no alarga una corrida buena
+setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000).unref(); // unref: no alarga una corrida buena
 
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
@@ -1135,6 +1143,9 @@ setTimeout(() => { informe(); console.log(`HUMO: límite global agotado (${TOPE_
       const sock = require('net').connect(sApp.puerto, '127.0.0.1'); sock.on('error', () => {});
       await new Promise(r => sock.on('connect', r)); sock.write('POST /_prueba/cambia HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"id":'); // petición activa a medias (cuerpo que no llega): ni está ociosa ni se cierra sola
       chequea('autoprueba: conexión colgada contra el servidor falso (el proceso debe terminar igualmente)', true);
+    } else if (process.env.HUMO_AUTOPRUEBA === 'tope') { // autoprueba del tope: relanza el humo con un tope corto y exige rc 2, INCOMPLETO y ni rastro de «todas bien»
+      const o = await new Promise(r => require('child_process').execFile(process.execPath, [__filename], {env: {...process.env, HUMO_AUTOPRUEBA: '', HUMO_TOPE_S: '3'}, timeout: 60000}, (e, so, se) => r({rc: e ? (e.code === undefined ? -1 : e.code) : 0, t: so + se})));
+      chequea('autoprueba tope: con tope corto sale rc 2, dice INCOMPLETO y no dice «todas bien»', o.rc === 2 && /HUMO: INCOMPLETO: \d+ comprobaciones hechas/.test(o.t) && !/todas bien/.test(o.t), JSON.stringify({rc: o.rc, fin: o.t.slice(-200)}));
     } else {
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
@@ -1152,11 +1163,15 @@ setTimeout(() => { informe(); console.log(`HUMO: límite global agotado (${TOPE_
     await parteH(sApp, sApi);
     await parteI(sApp, sApi);
     await parteJ(sApp, sApi);
+    completo = true;
     }
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally {
-    informe(); // el informe sale ANTES de cerrar: un cierre que se cuelga no puede taparlo
-    const rc = fallos ? 1 : 0;
+    const auto = process.env.HUMO_AUTOPRUEBA; // la autoprueba no es el humo: no puede decir «todas bien»
+    if (auto) { console.log(filas.join('\n')); console.log(`\nHUMO: autoprueba ${auto}: ${fallos ? 'FALLA' : 'bien'} (no es el humo completo)`); }
+    else if (completo) informe(); // el informe sale ANTES de cerrar: un cierre que se cuelga no puede taparlo
+    else { console.log(filas.join('\n')); console.log(`\nHUMO: INCOMPLETO: ${filas.length} comprobaciones hechas, el guion no llegó al final${fallos ? `; ${fallos} FALLA` : ''}`); }
+    const rc = fallos ? 1 : (auto || completo ? 0 : 1);
     try { await Promise.race([Promise.allSettled([sApp.cierra(), sApi.cierra()]), new Promise(r => setTimeout(r, 6000))]); } catch (e) { /* el rc sale igual */ }
     process.exit(rc);
   }
