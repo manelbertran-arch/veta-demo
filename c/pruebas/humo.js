@@ -106,6 +106,9 @@ async function parteB(api) {
   chequea('wa-link con sello bueno: 200 {abrir relativo, vale}', r.status === 200 && wl.abrir === '/api/v1/abrir/wa' && !!wl.vale);
   r = await u('abrir/wa', {method: 'POST', redirect: 'manual', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({vale: wl.vale})});
   chequea('abrir con vale: 303 a una URL local de pega, nunca wa.me', r.status === 303 && !/wa\.me/.test(r.headers.get('location')) && r.headers.get('location').startsWith(api.url), r.headers.get('location'));
+  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: true})});
+  chequea('wa-link con un contacto sin teléfono: 409 conflicto/sin_telefono (diagnóstico del backend, tras la guarda de audio)', (await cod(await post(`hoy/${a.id}/wa-link`, {sello: a.borrador_sello}, tok))) === '409 conflicto/sin_telefono');
+  await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, sin_telefono: false})});
   chequea('wa-link con audio_revisado false: 409 conflicto/audio_sin_revisar', (await cod(await post(`hoy/${b.id}/wa-link`, {sello: b.borrador_sello}, tok))) === '409 conflicto/audio_sin_revisar');
   chequea('wa-link sin sello (cuerpo vacío): 422 datos_mal/sello_ausente', (await cod(await u(`hoy/${a.id}/wa-link`, {method: 'POST', headers: {Authorization: 'Bearer ' + tok}}))) === '422 datos_mal/sello_ausente');
   chequea('estado con vocablo ajeno: 422 datos_mal', (await cod(await post(`hoy/${a.id}/estado`, {estado: 'enviada'}, tok))) === '422 datos_mal');
@@ -115,6 +118,17 @@ async function parteB(api) {
   await fetch(api.url + '/_prueba/cambia', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: a.id, texto: 'Llámame al 612 345 678 hoy.'})});
   r = await post(`hoy/${a.id}/enviado`, null, tok, {body: ''}); const env = await r.json();
   chequea('enviado: texto_enviado sale REDACTADO (el teléfono del crudo no sale), como dice hoy_envio.md', r.status === 200 && env.texto_enviado === 'Llámame al [teléfono] hoy.' && !/\d{3}/.test(env.texto_enviado), JSON.stringify(env));
+  const FRACC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}[+-]\d\d:\d\d$/;
+  chequea('`actualizado` de hoy y `enviado_en` llevan microsegundos con desplazamiento (`13:07:00.939164+01:00`), como el real', FRACC.test(hoy.actualizado) && FRACC.test(env.enviado_en), `${hoy.actualizado} · ${env.enviado_en}`);
+  const e1 = await (await post(`hoy/${c.id}/estado`, {estado: 'hecha'}, tok)).json(), e2 = await post(`hoy/${c.id}/estado`, {estado: 'hecha'}, tok), e2j = await e2.json();
+  chequea('repetir un `estado` ya aplicado: 200 con el MISMO `actualizado` (hoy_estado.md, Idempotencia)', e2.status === 200 && !!e1.actualizado && e2j.actualizado === e1.actualizado && FRACC.test(e1.actualizado), `${e1.actualizado} · ${e2j.actualizado}`);
+  const rs1 = await (await post(`hoy/${a.id}/resultado`, {resultado: 'reply'}, tok)).json(), rs2 = await (await post(`hoy/${a.id}/resultado`, {resultado: 'reply'}, tok)).json();
+  chequea('repetir el mismo `resultado`: el MISMO `actualizado`; otro resultado distinto: 409 con motivo', !!rs1.actualizado && rs2.actualizado === rs1.actualizado && (await cod(await post(`hoy/${a.id}/resultado`, {resultado: 'visit'}, tok))) === '409 conflicto/resultado_ya_registrado');
+  chequea('los 409 de los POST traen siempre `motivo` (estado, wa-link, enviado en una resuelta); el 409 de GET hoy/{id} NO lo trae (hoy_id.md)',
+    (await cod(await post(`hoy/${c.id}/estado`, {estado: 'mal'}, tok))) === '409 conflicto/ya_resuelta' && (await cod(await post(`hoy/${c.id}/wa-link`, {sello: 'x'}, tok))) === '409 conflicto/ya_resuelta' &&
+    (await cod(await post(`hoy/${c.id}/resultado`, {resultado: 'reply'}, tok))) === '409 conflicto/ya_resuelta' && (await cod(await get(`hoy/${c.id}`, tok))) === '409 conflicto');
+  const l1 = await (await get('leido?caso=sin_hoy', tok)).json(), l0 = await (await get('leido', tok)).json();
+  chequea('leido puede llegar como {canales: []} SIN la clave `hoy`; el normal sí la trae', JSON.stringify(l1) === '{"canales":[]}' && !('hoy' in l1) && !!l0.hoy && !/\.\d{6}/.test(JSON.stringify(l0)));
   const f = {};
   for (const k of [401, 404, 409, 422, 500]) f[k] = await cod(await get('hoy?forzar=' + k, tok));
   chequea('errores forzados por query: 401 · 404 · 409 · 422 · 500', f[401] === '401 sin_sesion' && f[404] === '404 no_existe' && f[409] === '409 conflicto' && f[422] === '422 datos_mal' && f[500] === '500 fallo', JSON.stringify(f));

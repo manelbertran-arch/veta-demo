@@ -10,7 +10,7 @@
    Forzar un error:    ?forzar=401|404|409|422|500|503 en la URL, o cabecera X-Forzar. Con &motivo=<motivo> se pone el `motivo`.
    401 no contractual: ?forzar=401&crudo=html|vacio|detail (cuerpo HTML, vacío o {"detail":..}, sin `error`).
    Respuesta lenta:    ?lento=<ms> (máx. 5000) retrasa la respuesta de cualquier ruta /api/v1/ (para carreras).
-   Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa · POST /_prueba/cambia {id, texto?, estado?}
+   Extras de prueba (NO son del contrato):  POST /_prueba/reiniciar · GET /_prueba/registro · GET /_prueba/pega/wa · POST /_prueba/cambia {id, texto?, estado?, sin_telefono?} · POST /_prueba/fraccion {on}
    Lo que el contrato no da va marcado `// SIN CONTRATO`. `cita` = la del servidor real: {texto « », fecha ISO con zona, mensaje, chat} o null. */
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -40,8 +40,9 @@ const semilla = () => [
 ];
 const CLAVES = ['id', 'orden', 'tipo', 'nombre', 'motivo', 'estado', 'cita', 'borrador', 'borrador_integro', 'borrador_sello', 'audio_revisado'];
 const tarjeta = t => Object.fromEntries(CLAVES.map(k => [k, t[k]]));
-const madrid = (d = new Date()) => { // ISO con desplazamiento de Madrid
-  const p = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'medium'}).format(d).replace(' ', 'T');
+const FRAC = {on: true}; // `actualizado` y `enviado_en` llevan microsegundos como el real (`13:07:00.939164+01:00`); la fracción es opcional para la app: /_prueba/fraccion {on:false} la quita
+const madrid = (d = new Date(), frac = FRAC.on) => { // ISO con desplazamiento de Madrid
+  const p = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'medium'}).format(d).replace(' ', 'T') + (frac ? '.' + String(d.getMilliseconds()).padStart(3, '0') + '164' : '');
   const off = Math.round((new Date(d.toLocaleString('en-US', {timeZone: 'Europe/Madrid'})) - new Date(d.toLocaleString('en-US', {timeZone: 'UTC'}))) / 36e5);
   return p + (off < 0 ? '-' : '+') + String(Math.abs(off)).padStart(2, '0') + ':00';
 };
@@ -50,7 +51,7 @@ const MENSAJE_422 = 'El cuerpo no es un JSON válido.';
 
 function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', '..')} = {}) {
   let tarjetas, tokens, vales, registro;
-  const reinicia = () => { tarjetas = semilla(); tokens = new Set(); vales = new Map(); registro = []; };
+  const reinicia = () => { FRAC.on = true; tarjetas = semilla(); tokens = new Set(); vales = new Map(); registro = []; };
   reinicia();
 
   const srv = http.createServer((req, res) => {
@@ -130,7 +131,8 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
       const vivas = tarjetas.filter(t => t.estado === 'pendiente');
       return json(req, res, 200, {actualizado: madrid(), hay_mas: false, tarjetas: vivas.map(tarjeta)});
     }
-    if (ruta === 'leido' && M === 'GET') return tok ? json(req, res, 200, {canales: [{nombre: 'Ventas [teléfono]', hace: madrid(new Date(Date.now() - 36e5))}], hoy: {chats: 7, audios: 2, porEscuchar: 1}}) : E401(req, res); // SIN CONTRATO: valores; la forma es la de leido.md:6
+    if (ruta === 'leido' && M === 'GET' && url.searchParams.get('caso') === 'sin_hoy') return tok ? json(req, res, 200, {canales: []}) : E401(req, res); // leido.md:6: `hoy` es opcional (sin lectura de hoy llega solo `canales`)
+    if (ruta === 'leido' && M === 'GET') return tok ? json(req, res, 200, {canales: [{nombre: 'Ventas [teléfono]', hace: madrid(new Date(Date.now() - 36e5), false)}], hoy: {chats: 7, audios: 2, porEscuchar: 1}}) : E401(req, res); // SIN CONTRATO: valores; la forma es la de leido.md:6
     if (ruta === 'veta-hoy' && M === 'GET') return tok ? json(req, res, 200, {cerradas: 3, vigiladas: 5}) : E401(req, res); // SIN CONTRATO: los valores (la forma es la de veta_hoy.md:7)
     if ((m = /^hoy\/([^/]+)(?:\/(borrador|estado|resultado|wa-link|enviado|aprender))?$/.exec(ruta))) return tarjetaRuta(req, res, texto, tok, m[1], m[2] || '');
     return E404(req, res); // 404 y 405 dan no_existe
@@ -192,7 +194,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
       case 'estado': {
         if (!esObj(c.valor) || !VOCAB_ESTADO.includes(b.estado)) return E422(req, res, null, [{campo: 'estado', mensaje: 'Valor no admitido.'}]);
         const nuevo = b.estado === 'para-manana' ? 'aplazada' : b.estado;
-        if (t.estado === nuevo) return json(req, res, 200, {id: t.id, estado: b.estado, actualizado: madrid()});
+        if (t.estado === nuevo) { t.actualizado = t.actualizado || madrid(); return json(req, res, 200, {id: t.id, estado: b.estado, actualizado: t.actualizado}); } // repetir lo ya aplicado: 200 con el MISMO `actualizado` (hoy_estado.md, «Idempotencia»)
         if (t.estado !== 'pendiente' && t.estado !== 'aplazada') return E409(req, res, 'ya_resuelta');
         if (t.audio_revisado === false) return E409(req, res, 'audio_sin_revisar');
         t.estado = nuevo; t.actualizado = madrid();
@@ -203,8 +205,8 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
         if (t.estado === 'pendiente' || t.estado === 'aplazada') return E409(req, res, 'no_enviada');
         if (t.estado !== 'enviada') return E409(req, res, 'ya_resuelta');
         if (t.resultado && t.resultado !== b.resultado) return E409(req, res, 'resultado_ya_registrado');
-        t.resultado = b.resultado;
-        return json(req, res, 200, {id: t.id, estado: 'enviada', resultado: t.resultado, actualizado: madrid()});
+        if (!t.resultado) { t.resultado = b.resultado; t.res_actualizado = madrid(); } // repetir el mismo resultado: 200 con el MISMO `actualizado`
+        return json(req, res, 200, {id: t.id, estado: 'enviada', resultado: t.resultado, actualizado: t.res_actualizado});
       }
       case 'wa-link': {
         if (c.vacio || typeof b.sello !== 'string' || !b.sello || b.sello.length > 128) return E422(req, res, 'sello_ausente');
@@ -214,6 +216,7 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
         if (b.sello !== t.borrador_sello) return E409(req, res, t.borrador_integro ? 'borrador_cambiado' : 'borrador_con_datos');
         if (SELLO_MAL.test(t._crudo)) return E409(req, res, 'borrador_con_marca');
         if (t.audio_revisado === false) return E409(req, res, 'audio_sin_revisar');
+        if (t.sin_telefono) return E409(req, res, 'sin_telefono'); // diagnóstico del backend (1-dic-2026): tras la guarda de audio, contacto sin teléfono (`/_prueba/cambia {sin_telefono:true}`)
         const vale = 'fake.' + Buffer.from(JSON.stringify({id: t.id, sello: b.sello, exp: Date.now() + 6e4})).toString('base64url') + '.' + crypto.randomBytes(8).toString('hex'); // SIN CONTRATO: contenido del vale (es un JWT opaco para la app)
         vales.set(vale, {id: t.id, exp: Date.now() + 6e4});
         return json(req, res, 200, {abrir: '/api/v1/abrir/wa', vale});
@@ -250,8 +253,10 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
       const b = JSON.parse(texto || '{}'), t = tarjetas.find(x => x.id === b.id); if (!t) return E404(req, res);
       if (typeof b.texto === 'string') { t._crudo = b.texto; t.borrador = redacta(b.texto); t.borrador_integro = t.borrador === b.texto; t.borrador_sello = t.borrador_integro ? sha(b.texto) : null; }
       if (typeof b.estado === 'string') t.estado = b.estado;
+      if (typeof b.sin_telefono === 'boolean') t.sin_telefono = b.sin_telefono;
       return json(req, res, 200, {ok: true});
     }
+    if (ruta === '/_prueba/fraccion' && req.method === 'POST') { FRAC.on = JSON.parse(texto || '{}').on !== false; return json(req, res, 200, {ok: true, on: FRAC.on}); }
     if (ruta === '/_prueba/pega/wa') return html(req, res, 200, 'Aquí iría WhatsApp (página de pega del servidor falso).');
     return E404(req, res);
   }
