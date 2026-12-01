@@ -14,7 +14,7 @@
      ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
      deshazEnlace(c) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
-     sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
+     citaPresupuesto(c) · sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
    Formas de lo que devuelve (las usan los carriles; no cambian sin avisar):
      visita:   {id, cliente, nombre, corto, piso, iso, fin, estado, pasada, propietario:{modo, ok}, via, pedidaISO, pidioISO, r7a2}
      op:       {cliente, nombre, corto, tipo, fase, texto, piso, motivo, siguiente, venceISO, desdeISO, cerrada, auto, alta, visita, manual, color, colorAuto}
@@ -42,9 +42,9 @@
         notas: 'Entró ayer; lo captó Anna.', propietario: null, modo: 'no'}
     },
     presupuestos: {
-      marta: {hasta: 420000, texto: '420.000 €', cita: {texto: 'Podemos llegar hasta 420.000 €, no más.', iso: '2026-11-22T18:44'}},
-      toni: {hasta: 380000, texto: '380.000 €', cita: {texto: 'Mi tope son 380.000 €.', iso: '2026-11-19T18:10'}},
-      nuria: {hasta: 300000, texto: '300.000 €', cita: {texto: 'Tengo hasta 300.000 €.', iso: '2026-11-03T20:16'}}
+      marta: {hasta: 420000, texto: '420.000 €', cita: {texto: 'Podemos llegar hasta 420.000 €, no más.', iso: '2026-11-22T18:44'}, chat: 'marta'},
+      toni: {hasta: 380000, texto: '380.000 €', cita: {texto: 'Mi tope son 380.000 €.', iso: '2026-11-19T18:10'}, chat: 'toni'},
+      nuria: {hasta: 300000, texto: '300.000 €', cita: {texto: 'Tengo hasta 300.000 €.', iso: '2026-11-03T20:16'}, chat: 'nuria'}
     },
     compradores: ['toni', 'casals', 'sergi-font'],   // además de los que tienen operacion.tipo === 'compra'
     desde: {'c-marta': '2026-11-22T18:42', 'c-carmen': '2026-11-22T19:10'},   // desde cuándo espera respuesta (la hora de su cita)
@@ -113,6 +113,9 @@
 
   // ---------------------------------------------------------------- presupuesto y encaje: solo lo que el cliente dijo, con fecha (fr. 8: ningún euro calculado)
   A.presupuesto = c => (activo() && AG.presupuestos[c]) || null;
+  // I6 · de dónde sale ese importe: la frase literal del cliente, cuándo la dijo («ayer», «el jue 19») y el chat donde está (se abre con la hoja h01)
+  const elDia = iso => { const t = VETA.fecha.corta(iso, {frase: true}); return (/^(ayer|hoy|mañana)\b/.test(t) ? '' : 'el ') + t; };
+  A.citaPresupuesto = c => { const p = A.presupuesto(c); return p && p.cita ? {texto: p.cita.texto, iso: p.cita.iso, cuando: elDia(p.cita.iso), chat: p.chat || null} : null; };
   // 'dentro' | 'encima' | null: la etiqueta solo sale si hay presupuesto Y precio del piso; si falta uno, se calla
   A.encaje = (c, piso) => {
     const p = A.presupuesto(c), pi = (D.pisos || {})[piso];

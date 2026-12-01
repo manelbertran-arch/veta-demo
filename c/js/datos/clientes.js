@@ -85,11 +85,13 @@
 
   // H01 · de dónde sale cada cosa
   D.chats = {
-    marta: {titulo: 'Chat de WhatsApp con Marta Puig', mensajes: [{texto: 'Hola, Laura. ¿Sigue disponible el piso de Gràcia? Podríamos verlo este sábado, por la mañana mejor.', cuando: ff('2026-11-22T18:42')}]},
+    marta: {titulo: 'Chat de WhatsApp con Marta Puig', mensajes: [{texto: 'Hola, Laura. ¿Sigue disponible el piso de Gràcia? Podríamos verlo este sábado, por la mañana mejor.', cuando: ff('2026-11-22T18:42')},
+      {texto: 'Podemos llegar hasta 420.000 €, no más.', cuando: ff('2026-11-22T18:44')}]},   // la segunda es la cita de su presupuesto (datos/agenda.js): auditoría I6, la frase está en el chat
     elena: {titulo: 'De sus chats', mensajes: [{texto: 'Busco dos habitaciones, pero sobre todo luz.', cuando: ff('2026-11-12')}, {texto: '¿Se oye mucho la calle?', cuando: ff('2026-11-19')}]},
     'elena-nomina': {titulo: 'Chat de WhatsApp con Elena Vives', mensajes: [{texto: 'El miércoles te paso la nómina', cuando: ff('2026-11-16T19:02')}]},
     pere: {titulo: 'Chat de WhatsApp con Pere Soler', mensajes: [{texto: 'Laura, ¿me cuentas cada lunes cómo va? Así no te llamo tanto.', cuando: ff('2026-10-02T19:20')}]},
-    nuria: {titulo: 'Chat de WhatsApp con Núria Camps', mensajes: [{texto: 'Al final lo de Poble-sec no nos convence. Si sale algo en Sant Antoni con balcón, avísame, porfa.', cuando: ff('2026-11-03T20:15')}]},
+    nuria: {titulo: 'Chat de WhatsApp con Núria Camps', mensajes: [{texto: 'Al final lo de Poble-sec no nos convence. Si sale algo en Sant Antoni con balcón, avísame, porfa.', cuando: ff('2026-11-03T20:15')},
+      {texto: 'Tengo hasta 300.000 €.', cuando: ff('2026-11-03T20:16')}]},   // cita de su presupuesto (I6)
     jordi: {titulo: 'Chat de WhatsApp con Jordi Ferrer', mensajes: [{texto: '¿Me pasas el informe del piso antes del jueves? Quiero enseñárselo a mi hermana', cuando: ff('2026-11-20T12:05')}, {texto: 'Claro, te lo paso antes del jueves.', cuando: ff('2026-11-20T12:20'), tu: true}]},
     sergi: {titulo: 'Chat de WhatsApp con Sergi Mas', mensajes: [{texto: 'Buenas, ¿el alquiler de Les Corts admite mascotas?', cuando: ff('2026-11-09T21:48')}]},
     albert: {titulo: 'Chat de WhatsApp con Albert Roca', mensajes: [{texto: 'Si sale algún local por el centro, avísame', cuando: ff('2026-10-03')}]},
@@ -101,6 +103,8 @@
     lucia: {titulo: 'WhatsApp de la oficina · Lucía Gómez', mensajes: [{texto: 'Quiero vender el piso de mis padres en Sant Gervasi. ¿Cómo trabajáis?', cuando: ff('2026-11-23T07:40')}]},
     ramon: {titulo: 'Chat de WhatsApp con Ramon Pujol', mensajes: [{texto: '¿Sigue en pie la visita del jueves?', cuando: ff('2026-11-22T17:30')}]},
     'sin-nombre': {titulo: 'WhatsApp de la oficina · número sin nombre', mensajes: [{texto: '¿Precio del piso de Verdi?', cuando: ff('2026-11-23T08:55')}]},
-    claudia: {titulo: 'Chat de WhatsApp con Clàudia Ribas', mensajes: [{texto: 'Hola, me interesa el piso de la calle Olzinelles. ¿Puedo verlo?', cuando: ff('2026-11-03T18:20')}, {texto: 'Ya he encontrado otro piso, gracias.', cuando: ff('2026-11-12T10:02')}]}
+    claudia: {titulo: 'Chat de WhatsApp con Clàudia Ribas', mensajes: [{texto: 'Hola, me interesa el piso de la calle Olzinelles. ¿Puedo verlo?', cuando: ff('2026-11-03T18:20')}, {texto: 'Ya he encontrado otro piso, gracias.', cuando: ff('2026-11-12T10:02')}]},
+    // cita de su presupuesto (I6). Va el último a propósito: V.escena (nucleo/vivo.js) toma los dos primeros chats de otros clientes, y esta no debe colarse en «Veta lee tus chats»
+    toni: {titulo: 'Chat de WhatsApp con Toni Ribas', mensajes: [{texto: 'Mi tope son 380.000 €.', cuando: ff('2026-11-19T18:10')}]}
   };
 })();

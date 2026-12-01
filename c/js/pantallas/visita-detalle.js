@@ -48,6 +48,11 @@
     if (!editable(v)) return r7.grupo('Avisar al propietario', f);   // ya no se cambia: confirmada, o esperando su respuesta
     return r7.elegir([{id: 'no', texto: 'No avisar'}, {id: 'avisar', texto: 'Avisar'}, {id: 'preguntar', texto: 'Preguntar antes'}], {valor: v.propietario.modo, accion: 'modo', rotulo: 'Avisar al propietario'}) + f;
   };
+  // I6 · de dónde sale el presupuesto: la frase literal del cliente y cuándo la dijo; al tocarla, su chat con esa frase subrayada (hoja h01)
+  const cita = v => {
+    const c = A().citaPresupuesto(v.cliente); if (!c) return '';
+    return `<button type="button" class="avd-cita"${VETA.UI.attrs({hoja: 'h01', datos: {chat: c.chat, frase: c.texto}})}><span class="avd-cita-o">Lo dijo ${esc(c.cuando)}:</span> <span class="avd-cita-t">«${esc(c.texto)}»</span></button>`;
+  };
   // I3 · mover o anular una visita que aún no ha pasado. Una pendiente o con otra hora propuesta ya tiene «Proponer otra hora» en el pie; una puesta o
   // esperando al propietario la lleva aquí. Anular: confirmada, esperando al propietario u otra hora propuesta
   const cambiar = v => {
@@ -71,7 +76,7 @@
     const mapa = r7.fila({nombre: 'Cómo llegar', pasa: 'Google Maps', accion: 'mapa'}).replace('data-accion="mapa"', `data-ag-mapa="${esc(v.piso)}"`);
     return `<div class="avd-est">${VETA.ag.estado(v)}${extra}</div>${pedida}` +
       r7.lista([{cara: v.cliente, nombre: v.nombre, pasa: pasa || null, ir: 'cliente/' + v.cliente}, {foto: v.piso, nombre: A().pisoCorto(v.piso), pasa: c.calle || null}, mapa]) +
-      paraEntrar(v) + propietario(v) + notas(v) + (v.estado === 'anulada' ? '' : aviso(v)) + salido(v) + cambiar(v) + nota();
+      cita(v) + paraEntrar(v) + propietario(v) + notas(v) + (v.estado === 'anulada' ? '' : aviso(v)) + salido(v) + cambiar(v) + nota();
   };
 
   VETA.pantalla('A22', Object.assign({}, base, {

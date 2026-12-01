@@ -4,7 +4,7 @@
    Una lista vertical, sin tablero ni columnas, en bandas por cuándo toca actuar (el semáforo lo calcula VETA.agenda, carril 0; el que ella pone a mano manda):
      «Urgente · hoy» (rojo) · «Puede esperar · esta semana» (ámbar) · «Largo plazo · este mes y después» (verde) · «Cerradas» (sin semáforo), al final.
    Dentro de cada banda, por vencimiento. Una banda sin operaciones no se pinta.
-   Tarjeta: punto del semáforo (se toca: hoja ag-color) · nombre · «Verdi 42 · Hasta 420.000 €» (el presupuesto, solo el que dio el cliente y con su cita: fr. 8)
+   Tarjeta: punto del semáforo (se toca: hoja ag-color) · nombre · «Verdi 42 · Hasta 420.000 €» (el presupuesto, solo el que dio el cliente: fr. 8; su cita literal y su fecha se enseñan en el detalle de la visita)
    · siguiente acción + vencimiento · el paso de la operación en pequeño · «Lo has cambiado tú» / «Lo has añadido tú» · WhatsApp. El cuerpo de la tarjeta lleva a la
    ficha del cliente (cliente/:id): de ahí, «Lo que ha pasado» (su historia, las visitas pasadas y las notas) queda a un toque (enmienda E3 del plan).
    Hojas propias: ag-color («Prioridad de {Marta}», con «Deshacer») y ag-alta (a quién añadir a mano, con «Deshacer»). Pie: «Añadir a Operaciones».

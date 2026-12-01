@@ -19,3 +19,8 @@
 .avd-pedida{color:var(--t3);font:500 var(--f-apoyo)/var(--l-fila) var(--body)}
 .avd-frase{padding:0 var(--e1);color:var(--t2);font:500 var(--f-apoyo)/var(--l-fila) var(--body);text-wrap:pretty}
 .r7-elegir+.avd-frase{margin-top:var(--e2)}
+
+/* ---- I6 · de dónde sale el presupuesto: la frase literal del cliente y su fecha (abre su chat) ---- */
+.avd-cita{display:block;width:100%;min-height:var(--toque);padding:var(--e2) var(--e1);text-align:left;color:var(--t1);font:500 var(--f-apoyo)/var(--l-fila) var(--body);text-wrap:pretty;-webkit-tap-highlight-color:transparent}
+.avd-cita-o{color:var(--t2)}
+.avd-cita:active{background:var(--tinte)}
