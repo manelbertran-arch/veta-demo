@@ -16,3 +16,6 @@ Correr: `node c/pruebas/humo.js` desde la raíz del repo. Solo Node y Playwright
 
 Demuestra: que la app sigue igual sin API y que el servidor falso hace lo que NUESTRA lectura de `PIDE.md` §5 ter dice.
 NO demuestra: nada del backend real, ni CORS en errores, ni `abrir` en un móvil. Lo no contratado va marcado `// SIN CONTRATO`.
+
+Fases 2 y 3 (con servidor): `humo.js` partes (E) entrar/salir y (F) la lista de Hoy leída de GET hoy, contra el servidor falso en otro origen
+(los casos de error y de forma se fuerzan con `page.route`). `?forzar=503` = base caída. `VETA.hoyRefresca` (ms, por defecto 60000) fija cada cuánto se relee Hoy.

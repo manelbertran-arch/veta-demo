@@ -338,7 +338,7 @@ async function parteE(app, api) {
     await p.waitForSelector('.r7-hola-t');
     const cuerpo = await p.innerText('body'), tok = await p.evaluate(() => sessionStorage.getItem('veta_api_v1'));
     chequea('credenciales buenas: llega a Hoy (#/inicio) con «Hola.» sin nombre, la fecha de hoy y nada de la maqueta (ni Laura, ni tarjetas de ejemplo)',
-      (await p.innerText('.r7-hola-t')) === 'Hola.' && !/Laura|Montse|Sergi|Núria|Pere/.test(cuerpo) && !(await p.$('article.hy-tj')) && /\d/.test(await p.innerText('.r7-hola-d')), cuerpo.slice(0, 120));
+      (await p.innerText('.r7-hola-t')) === 'Hola.' && !/Laura|Montse|Sergi|Núria|Pere/.test(cuerpo) && !(await p.$('article.hy-tj:not(.cn-tj)')) && /\d/.test(await p.innerText('.r7-hola-d')), cuerpo.slice(0, 120));
     chequea('la sesión: el token vive en sessionStorage y no en localStorage ni en la URL', !!tok && (await p.evaluate(t => !JSON.stringify(localStorage).includes(t) && !location.href.includes(t), tok)));
     chequea('con servidor, no hay barra de abajo ni menú (todo era de la maqueta)', await p.evaluate(() => getComputedStyle(document.getElementById('barra')).display === 'none' && getComputedStyle(document.getElementById('lateral')).display === 'none'));
     await p.reload(); await p.waitForSelector('.r7-hola-t');
@@ -370,6 +370,88 @@ async function parteE(app, api) {
   } finally { await navegador.close(); }
 }
 
+
+// Fase 3: la lista de Hoy leída del servidor (GET hoy), con la app y el API en orígenes distintos
+async function parteF(app, api) {
+  const navegador = await chromium.launch(), errores = [];
+  const cors = {'Access-Control-Allow-Origin': app.url};
+  const T = (i, extra = {}) => Object.assign({id: 'abcdefghijklmnopqrstuvwx' + (i < 10 ? '2' + i : '' + i).slice(-2).replace(/[01]/g, '3'), orden: i, tipo: 'seller', nombre: 'Nombre ' + i, motivo: 'Seguimiento', estado: 'pendiente',
+    cita: {texto: '«Cita ' + i + '»', fecha: '2026-11-0' + (i % 9 + 1) + 'T11:0' + (i % 9) + ':00+01:00', mensaje: 'm'.repeat(26), chat: 'c'.repeat(26)}, borrador: 'b', borrador_integro: true, borrador_sello: null, audio_revisado: null}, extra);
+  const sirve = (p, cuerpo, status = 200) => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback()
+    : ro.fulfill({status, contentType: 'application/json', headers: cors, body: typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)}));
+  const entra = async (p, esperaLista = true) => { await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234');
+    await p.click('[data-accion=entrar]'); await p.waitForFunction(() => location.hash === '#/inicio'); if (esperaLista) await p.waitForFunction(() => document.querySelector('.cn-lista, .cn-estado:not([aria-busy])') || (document.querySelector('.r7-hola-f') || {}).textContent); };
+  const nueva = async (inicio) => { await fetch(api.url + '/_prueba/reiniciar', {method: 'POST'}); const c = await navegador.newContext(), p = await c.newPage();
+    await p.addInitScript(b => { window.VETA_API_BASE = b; }, api.url); p.on('pageerror', e => errores.push('pageerror: ' + e.message)); if (inicio) await inicio(p); return p; };
+  const frase = p => p.innerText('.r7-hola-f');
+  try {
+    // 1) el servidor falso: tres tarjetas, en su orden, con sus textos literales
+    let p = await nueva(); await entra(p);
+    const tj = await p.$$eval('.cn-tj', l => l.map(a => ({n: a.querySelector('.hy-tj-nom').textContent, m: (a.querySelector('.hy-tj-pasa') || {}).textContent || null, c: (a.querySelector('.cn-cita-t') || {}).textContent || null, f: (a.querySelector('.cn-cita-f') || {}).textContent || null, sin: !!a.querySelector('.cn-sin')})));
+    chequea('Hoy con servidor: pinta las 3 tarjetas del servidor en su orden, con nombre y motivo literales', tj.length === 3 && tj[0].n === 'Clara Ventura' && tj[0].m === 'Señal fresca (últimos 7 días)' && tj[1].n === 'Oriol Sala' && tj[1].m === 'Seguimiento' && tj[2].n === 'Berta Roca', JSON.stringify(tj));
+    chequea('la cita llega con sus « » y su fecha compuesta por la app («27 nov, 18:42»)', tj[0].c === '«¿Sigue disponible el piso de la calle Ejemplo? Me interesa verlo.»' && tj[0].f === '27 nov, 18:42' && tj[1].f === '26 nov, 10:05', JSON.stringify(tj.slice(0, 2)));
+    chequea('con cita null (Berta): ni cita, ni fecha, ni motivo; el rótulo «Sin cita verificable»', tj[2].c === null && tj[2].f === null && tj[2].m === null && tj[2].sin === true);
+    chequea('la frase cuenta las tarjetas: «Hoy te tocan 3 cosas.»', (await frase(p)) === 'Hoy te tocan 3 cosas.', await frase(p));
+    const cuerpo = await p.innerText('body'), html = await p.evaluate(() => document.querySelector('.cn-lista').innerHTML);
+    chequea('ningún identificador a la vista (ni localizadores de 26, ni «chat», ni «mensaje»), ni euros, ni piso, ni chapa, ni cara', !/[a-z2-7]{26}/.test(cuerpo + html.replace(/<[^>]*>/g, ' ')) && !/€|euro/i.test(cuerpo) && !(await p.$('.cn-tj .hy-tj-piso, .cn-tj .v-chapa, .cn-tj .v-cara, .cn-tj .hy-tj-btn')), cuerpo.slice(0, 80));
+    chequea('con servidor, Hoy no mezcla nada de la maqueta (ni tira, ni «Pendiente/Hecho», ni «Veta ha hecho hoy», ni sus 6 tarjetas)', !(await p.$('.hy-tira, .v-conm, .hy-fin')) && !/Veta ha hecho hoy|Pendiente|Cerrar el día/.test(cuerpo));
+    await p.context().close();
+    // 2) orden, claves de más, citas a medias, hay_mas, y texto hostil escapado
+    const MAL = '<img src=x onerror="window.__xss=1">&amp;"\'';
+    p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: [T(3, {nombre: 'C', clave_nueva: {a: 1}}), T(1, {nombre: MAL, motivo: MAL, cita: Object.assign(T(1).cita, {texto: '«' + MAL + '»'})}),
+      T(2, {nombre: 'B', cita: {texto: '«sin fecha»', fecha: null, mensaje: 'm'.repeat(26), chat: 'c'.repeat(26)}, motivo: 'Promesa vencida sin cumplir'}),
+      T(4, {nombre: 'D', cita: null, motivo: 'Promesa vencida sin cumplir'}), {sin: 'id'}, null, 'x'].map(x => x)}));
+    await entra(p);
+    const r2 = await p.evaluate(() => ({n: [...document.querySelectorAll('.cn-tj .hy-tj-nom')].map(e => e.textContent), imgs: document.querySelectorAll('.cn-lista img, .cn-lista [onerror]').length, xss: window.__xss || 0,
+      motivos: [...document.querySelectorAll('.cn-tj')].map(a => (a.querySelector('.hy-tj-pasa') || {}).textContent || null), sin: document.querySelectorAll('.cn-sin').length}));
+    chequea('se ordena por `orden`, se ignoran las claves y las tarjetas desconocidas o sin id, y nada se rompe', JSON.stringify(r2.n) === JSON.stringify([MAL, 'B', 'C', 'D']), JSON.stringify(r2.n));
+    chequea('texto hostil en nombre, motivo y cita sale como TEXTO: ningún nodo creado, ningún script ejecutado', r2.imgs === 0 && r2.xss === 0 && r2.motivos[0] === MAL, JSON.stringify({imgs: r2.imgs, xss: r2.xss}));
+    chequea('cita a medias (sin fecha) o null: sin cita y sin afirmar el motivo (aunque el servidor lo mande)', r2.sin === 2 && r2.motivos[1] === null && r2.motivos[3] === null && r2.motivos[2] === 'Seguimiento', JSON.stringify(r2.motivos));
+    chequea('frase con 4 tarjetas: «Hoy te tocan 4 cosas.»', (await frase(p)) === 'Hoy te tocan 4 cosas.', await frase(p));
+    await p.context().close();
+    p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: true, tarjetas: [T(1)]})); await entra(p);
+    chequea('hay_mas true: «Hoy te tocan más de 50 cosas.» y no pinta n como total', (await frase(p)) === 'Hoy te tocan más de 50 cosas.', await frase(p)); await p.context().close();
+    p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: [T(1)]})); await entra(p);
+    chequea('una tarjeta: «Hoy te toca 1 cosa.»', (await frase(p)) === 'Hoy te toca 1 cosa.', await frase(p)); await p.context().close();
+    // 3) vacío, cargando, errores
+    p = await nueva(p => sirve(p, {actualizado: 'x', hay_mas: false, tarjetas: []})); await entra(p);
+    chequea('lista vacía: «No tienes nada pendiente ahora.», sin «0 cosas» ni tarjetas', (await frase(p)) === 'No tienes nada pendiente ahora.' && !(await p.$('.cn-tj')) && !/\b0 cosas/.test(await p.innerText('body')), await frase(p)); await p.context().close();
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', async ro => { if (ro.request().method() !== 'GET') return ro.fallback(); await new Promise(x => setTimeout(x, 900)); return ro.fallback(); }));
+    await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234'); await p.click('[data-accion=entrar]');
+    await p.waitForSelector('.cn-estado[aria-busy]'); const carga = await p.innerText('.cn-estado');
+    await p.waitForSelector('.cn-lista');
+    chequea('mientras llega la lista: estado «Cargando…» (sin tarjetas ni frase de n), y después la lista', carga === 'Cargando…' && (await p.$$('.cn-tj')).length === 3); await p.context().close();
+    // errores: 500 → frase de fallo y reintento; 503 no es sesión caducada; sin red → su frase
+    let falla = true;
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => { if (ro.request().method() !== 'GET') return ro.fallback(); return falla ? ro.fulfill({status: 500, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo","mensaje":"x"}}'}) : ro.fallback(); }));
+    await entra(p, false); await p.waitForSelector('.cn-estado [data-accion=cn-reintenta]');
+    chequea('GET hoy con 500: «Algo ha fallado de nuestro lado…», sin tarjetas, sin traceback y con «Probar otra vez»; la sesión sigue', (await p.innerText('.cn-estado p')) === 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.' && !(await p.$('.cn-tj')) && (await p.evaluate(() => VETA.api.haySesion())));
+    falla = false; await p.click('[data-accion=cn-reintenta]'); await p.waitForSelector('.cn-lista');
+    chequea('«Probar otra vez» vuelve a pedir y pinta la lista', (await p.$$('.cn-tj')).length === 3); await p.context().close();
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.fulfill({status: 503, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"fallo","mensaje":"x"}}'})));
+    await entra(p, false); await p.waitForSelector('.cn-estado [data-accion=cn-reintenta]');
+    chequea('GET hoy con 503 (base caída): frase de fallo, NO «sesión caducada», y no sale de Hoy', (await p.innerText('.cn-estado p')) === 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.' && (await p.evaluate(() => location.hash)) === '#/inicio' && (await p.evaluate(() => VETA.api.haySesion()))); await p.context().close();
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.abort()));
+    await entra(p, false); await p.waitForSelector('.cn-estado [data-accion=cn-reintenta]');
+    chequea('GET hoy sin red y sin nada leído: «Sin conexión. Prueba otra vez cuando tengas red.»', (await p.innerText('.cn-estado p')) === 'Sin conexión. Prueba otra vez cuando tengas red.'); await p.context().close();
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => ro.request().method() !== 'GET' ? ro.fallback() : ro.fulfill({status: 401, contentType: 'application/json', headers: cors, body: '{"error":{"codigo":"sin_sesion","mensaje":"x"}}'})));
+    await p.goto(`${app.url}/c/index.html`); await p.waitForSelector('#c-correo'); await p.fill('#c-correo', 'agente@prueba.local'); await p.fill('#c-clave-e', 'prueba-1234'); await p.click('[data-accion=entrar]');
+    await p.waitForSelector('#cn-err:not([hidden])');
+    chequea('GET hoy con 401: borra la sesión y vuelve a Entrar con «Tu sesión ha caducado. Entra de nuevo.»', (await p.innerText('#cn-err')) === 'Tu sesión ha caducado. Entra de nuevo.' && (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.evaluate(() => VETA.api.haySesion()))); await p.context().close();
+    // 4) refresco con la lista ya leída: si falla, se conserva y se avisa
+    let corta = false;
+    p = await nueva(p => p.route(u => u.pathname === '/api/v1/hoy', ro => { if (ro.request().method() !== 'GET') return ro.fallback(); return corta ? ro.abort() : ro.fallback(); }));
+    await entra(p); await p.evaluate(() => { VETA.hoyRefresca = 0; }); corta = true;
+    await p.click('.r7-yo'); await p.waitForFunction(() => location.hash === '#/cuenta'); await p.evaluate(() => VETA.ir('inicio')); await p.waitForSelector('.cn-aviso');
+    chequea('refresco sin red con la lista ya leída: la conserva y dice «Sin conexión. Lo que ves puede no estar al día.»', (await p.innerText('.cn-aviso')) === 'Sin conexión. Lo que ves puede no estar al día.' && (await p.$$('.cn-tj')).length === 3); await p.context().close();
+    // 5) al salir y entrar no queda nada de antes
+    p = await nueva(); await entra(p);
+    await p.click('.r7-yo'); await p.waitForSelector('[data-accion=cierra-sesion]'); await p.click('[data-accion=cierra-sesion]'); await p.waitForFunction(() => location.hash === '#/entrar'); await p.waitForSelector('#c-correo');
+    chequea('tras salir no queda ninguna tarjeta en el documento', !(await p.$('.cn-tj')) && !/Clara Ventura/.test(await p.innerText('body')));
+    chequea('sin errores de página en toda la fase 3', errores.length === 0, errores.slice(0, 3).join(' | ')); await p.context().close();
+  } finally { await navegador.close(); }
+}
+
 (async () => {
   const sApp = await arranca({puerto: 0}); // sirve la raíz del repo como estáticos (la app); la API falsa va aparte, en otro origen
   const sApi = await arranca({puerto: 0, origen: sApp.url});
@@ -383,6 +465,7 @@ async function parteE(app, api) {
     await parteC(sApp, sApi, urlMuerta);
     await parteD(sApp, sApi);
     await parteE(sApp, sApi);
+    await parteF(sApp, sApi);
   } catch (e) { chequea('el guion no debe lanzar', false, e && e.message); }
   finally { await sApp.cierra(); await sApi.cierra(); }
   console.log(filas.join('\n'));

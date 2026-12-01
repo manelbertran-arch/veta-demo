@@ -329,8 +329,55 @@
     }, VETA.reducido() ? 0 : 420);
   }
 
+  // ---- Hoy con servidor (VETA.conectado()): la lista que sirve GET hoy, y nada de la maqueta ----
+  // La tarjeta lleva solo lo que el servidor da: nombre, motivo y cita con su fecha. Sin cita no hay cita, ni fecha, ni motivo: «Sin cita verificable».
+  const SRV = {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0};
+  let gen = 0, vuelo = false;
+  const FALLO_SRV = 'Algo ha fallado de nuestro lado. Prueba otra vez en un rato.';
+  // al entrar, salir o caducar la sesión no queda nada de la persona anterior
+  VETA.hoyReinicia = () => { gen++; vuelo = false; Object.assign(SRV, {fase: 'nuevo', tarjetas: [], hayMas: false, viejo: null, error: null, t: 0}); };
+  function cargaSrv() {
+    if (vuelo || !VETA.api.haySesion()) return;
+    vuelo = true; const mia = gen;
+    if (SRV.fase !== 'ok') { SRV.fase = 'cargando'; SRV.error = null; }
+    SRV.t = Date.now(); // mientras vuela no se vuelve a pedir
+    VETA.api.hoy().then(d => {
+      if (mia !== gen) return; vuelo = false;
+      const l = VETA.adaptador.lista(d);
+      if (!l) return fallaSrv({codigo: 'fallo'});
+      Object.assign(SRV, {fase: 'ok', tarjetas: l.tarjetas, hayMas: l.hayMas, viejo: null, error: null, t: Date.now()}); VETA.repinta();
+    }, e => { if (mia !== gen) return; vuelo = false; fallaSrv(e); });
+  }
+  function fallaSrv(e) {
+    if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+    const red = !!e && e.codigo === 'sin_red';
+    if (SRV.fase === 'ok') SRV.viejo = red ? 'red' : 'fallo'; // se conserva lo ya leído, dicho
+    else { SRV.fase = 'error'; SRV.error = red ? 'red' : 'fallo'; }
+    SRV.t = Date.now(); VETA.repinta();
+  }
+  function tarjetaSrv(t) {
+    const cita = t.cita
+      ? `<blockquote class="cn-cita"><p class="cn-cita-t">${esc(t.cita.texto)}</p><footer class="cn-cita-f">${esc(t.cita.cuando)}</footer></blockquote>`
+      : `<p class="cn-sin">Sin cita verificable</p>`;
+    return `<article class="hy-tj cn-tj"><div class="hy-tj-tx"><h2 class="hy-tj-nom">${esc(t.nombre)}</h2>${t.motivo ? `<p class="hy-tj-pasa">${esc(t.motivo)}</p>` : ''}</div>${cita}</article>`;
+  }
+  function cuerpoSrv() {
+    if (SRV.fase === 'error') {
+      return `<div class="cn-estado" role="alert"><p>${esc(SRV.error === 'red' ? 'Sin conexión. Prueba otra vez cuando tengas red.' : FALLO_SRV)}</p>` +
+        UI.boton({tipo: 'secundario', texto: 'Probar otra vez', accion: 'cn-reintenta', ancho: false}) + '</div>';
+    }
+    if (SRV.fase !== 'ok') return `<div class="cn-estado" role="status" aria-busy="true"><p>Cargando…</p></div>`;
+    const aviso = SRV.viejo ? `<p class="cn-aviso" role="status">${esc(SRV.viejo === 'red' ? 'Sin conexión. Lo que ves puede no estar al día.' : FALLO_SRV)}</p>` : '';
+    return aviso + (SRV.tarjetas.length ? `<section class="cn-lista" aria-label="Tu día">${SRV.tarjetas.map(tarjetaSrv).join('')}</section>` : '');
+  }
+  const gancho = () => ({
+    html: cuerpoSrv(), frase: SRV.fase === 'ok' ? VETA.adaptador.frase(SRV.tarjetas.length, SRV.hayMas) : '',
+    acciones: {'cn-reintenta'() { SRV.fase = 'nuevo'; VETA.repinta(); }},
+    alMontar: () => { if (VETA.api.haySesion() && (SRV.fase === 'nuevo' || (SRV.fase === 'ok' && Date.now() - SRV.t > (typeof VETA.hoyRefresca === 'number' ? VETA.hoyRefresca : 60000)))) cargaSrv(); }
+  });
+
   // el Inicio de la agente (la cáscara, la fecha y el saludo son de js/pantallas/inicio.js)
-  VETA.inicioDe.agente = yo => VETA.conectado() ? {html: '', frase: ''} : ({
+  VETA.inicioDe.agente = yo => VETA.conectado() ? gancho() : ({
     html: cuerpoAgente(yo.id),
     frase: cerrado() || nadaQueda(yo.id) ? fraseDia() : '',
     pie: pieDia(yo.id),
