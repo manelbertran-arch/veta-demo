@@ -39,7 +39,7 @@
     const m = v.propietario.modo;
     if (v.estado === 'confirmada') return m === 'avisar' ? `${n} already knows the day and time.` : m === 'preguntar' ? (v.propietario.ok ? `${n} said yes.` : `You have asked ${n}.`) : `${n} will not know anything about this viewing.`;
     if (v.estado === 'esperando-propietario') return `I have asked ${n} whether that suits them. Once they say yes, I will confirm with ${v.corto}.`;
-    return m === 'avisar' ? `When you approve, ${n} gets a WhatsApp with the day and time.` : m === 'preguntar' ? `Before confirming with ${v.corto}, I ask ${n} whether it suits them.` : `${n} will not know anything about this viewing.`;
+    return m === 'avisar' ? `When you approve, ${n} gets a WhatsApp with the day and time.` : m === 'preguntar' ? `Before confirming with ${v.corto}, I'll check with ${n}.` : `${n} will not know anything about this viewing.`;
   };
   const aviso = v => {
     const d = dueno(v); if (!d || v.pasada) return '';
@@ -51,7 +51,7 @@
   // I6 · de dónde sale el presupuesto: la frase literal del cliente y cuándo la dijo; al tocarla, su chat con esa frase subrayada (hoja h01)
   const cita = v => {
     const c = A().citaPresupuesto(v.cliente); if (!c) return '';
-    return `<button type="button" class="avd-cita"${VETA.UI.attrs({hoja: 'h01', datos: {chat: c.chat, frase: c.texto}})}><span class="avd-cita-o">Said ${esc(c.cuando)}:</span> <span class="avd-cita-t">“${esc(c.texto)}”</span></button>`;
+    return `<button type="button" class="avd-cita"${VETA.UI.attrs({hoja: 'h01', datos: {chat: c.chat, frase: c.texto}})}><span class="avd-cita-o">${esc(c.cuando)} they wrote:</span> <span class="avd-cita-t">“${esc(c.texto)}”</span></button>`;
   };
   // I3 · mover o anular una visita que aún no ha pasado. Una pendiente o con otra hora propuesta ya tiene “Proponer otra hora” en el pie; una puesta o
   // esperando al propietario la lleva aquí. Anular: confirmada, esperando al propietario u otra hora propuesta
@@ -93,7 +93,7 @@
       const v = deAgenda(p); if (!v) return base.botonFijo(p);
       if (v.estado === 'anulada') return A().puedeRecuperar(v.id) ? r7.botones({texto: 'Restore the viewing', accion: 'recupera'}) : '';   // N4: la anulada tiene vuelta atrás después de los 5 s del aviso
       if (v.pasada) return '';
-      if (v.estado === 'propuesta') return r7.botones({texto: `${quien(v)} said yes`, accion: 'acepta'}, {texto: 'Suggest a new time', hoja: 'ag-otra-hora', datos: {id: v.id}});
+      if (v.estado === 'propuesta') return r7.botones({texto: `${quien(v)} accepted`, accion: 'acepta'}, {texto: 'Suggest a new time', hoja: 'ag-otra-hora', datos: {id: v.id}});
       if (v.estado === 'pendiente') return r7.botones({texto: 'Approve', accion: 'aprueba', icono: 'check'}, {texto: 'Suggest a new time', hoja: 'ag-otra-hora', datos: {id: v.id}})
         .replace('data-accion="aprueba"', `data-ag-aprueba="${esc(v.id)}"`);   // lo recoge el oyente único de VETA.ag (aprueba + aviso con “Deshacer”)
       if (v.estado === 'esperando-propietario') return r7.botones({texto: 'The owner said yes', accion: 'dice'});
@@ -106,7 +106,7 @@
         const v = deAgenda(p), e = v && A().clienteDice(v.id); if (!e) return;
         const d = dueno(v);
         VETA.repinta();
-        VETA.aviso(e === 'esperando-propietario' ? `I will ask ${d ? (d.corto || d.nombre) : 'the owner'} before confirming with ${v.corto}.` : `Viewing confirmed. ${quien(v)} ${plural(v) ? 'get' : 'gets'} the WhatsApp.`,
+        VETA.aviso(e === 'esperando-propietario' ? `I'll check with ${d ? (d.corto || d.nombre) : 'the owner'} before confirming with ${v.corto}.` : `Viewing confirmed. ${quien(v)} ${plural(v) ? 'get' : 'gets'} the WhatsApp.`,
           {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
       },
       anula(ev, el, p) {
@@ -125,7 +125,7 @@
       dice(ev, el, p) {
         const v = deAgenda(p); if (!v || !A().propietarioDice(v.id)) return;
         VETA.repinta();
-        VETA.aviso(`Owner confirmed. ${v.corto} gets the WhatsApp.`, {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
+        VETA.aviso(`Owner confirmed. ${quien(v)} ${plural(v) ? 'get' : 'gets'} the WhatsApp.`, {deshacer: () => { A().deshaz(v.id); VETA.repinta(); }});
       }
     })
   }));

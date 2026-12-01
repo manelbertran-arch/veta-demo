@@ -106,7 +106,7 @@
     const a = A(), id = b.getAttribute('data-ag-aprueba'), v = a.visita(id); if (!v) return;
     const e = a.aprueba(id); if (!e) return;
     const dueno = (a.pisoInfo(v.piso) || {}).propietario;
-    const texto = e === 'esperando-propietario' ? `I will ask ${dueno ? dueno.corto : 'the owner'} before confirming with ${v.corto}.` : `Viewing confirmed. ${v.corto} gets the WhatsApp.`;
+    const texto = e === 'esperando-propietario' ? `I'll check with ${dueno ? dueno.corto : 'the owner'} before confirming with ${v.corto}.` : `Viewing confirmed. ${v.corto} gets the WhatsApp.`;
     VETA.repinta();
     VETA.aviso(texto, {deshacer: () => { a.deshaz(id); VETA.repinta(); }});
   });

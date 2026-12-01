@@ -11,7 +11,7 @@
    “pasada” no es un estado: se deriva (fin ≤ ahora).
 
    VETA.agenda (la API de los carriles A-D; solo Laura, papel agente):
-     ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId}) ·
+     ahora() · cubo(iso) · visitas() · visita(id) · pisoInfo(piso) · pisoCorto(piso) · presupuesto(c) · encaje(c, piso) · huecos(dia, {piso, margen, sinId, soloVisitas}) ·
      huecosEnlace(c, piso) · margen() / ponMargen(m) · calendario() / ponCalendario(x|null) · puedeEnlace(c) · mensajeEnlace(c, piso) · enviaEnlace(c, piso) ·
      deshazEnlace(c) · cosaSinVuelta(cosa) · pide(c, piso, iso) · aprueba(id) · propietarioDice(id) · proponer(id, iso) · clienteDice(id) · puedeAnular(id) · anula(id) · puedeRecuperar(id) · recupera(id) · ponPropietario(id, modo) · deshaz(id) · mensajes(id) ·
      citaPresupuesto(c) · sinContestar() · semana() · mes() · ops() · colorAuto(op) · colorDe(op) · ponColor(c, color|null) · alta(c) · quitaAlta(c) · candidatos() · corto(id).
@@ -114,7 +114,7 @@
   // ---------------------------------------------------------------- presupuesto y encaje: solo lo que el cliente dijo, con fecha (fr. 8: ningún euro calculado)
   A.presupuesto = c => (activo() && AG.presupuestos[c]) || null;
   // I6 · de dónde sale ese importe: la frase literal del cliente, cuándo la dijo (“ayer”, “el jue 19”) y el chat donde está (se abre con la hoja h01)
-  const elDia = iso => { const t = VETA.fecha.corta(iso, {frase: true}); return (/^(yesterday|today|tomorrow)\b/i.test(t) ? '' : 'on ') + t; };
+  const elDia = iso => { const t = VETA.fecha.corta(iso, {frase: true}), m = /^(yesterday|today|tomorrow), (.+)$/i.exec(t); return m ? m[1].replace(/^./, c => c.toUpperCase()) + ' at ' + m[2] : 'On ' + t; };
   A.citaPresupuesto = c => { const p = A.presupuesto(c); return p && p.cita ? {texto: p.cita.texto, iso: p.cita.iso, cuando: elDia(p.cita.iso), chat: p.chat || null} : null; };
   // 'dentro' | 'encima' | null: la etiqueta solo sale si hay presupuesto Y precio del piso; si falta uno, se calla
   A.encaje = (c, piso) => {
@@ -192,7 +192,10 @@
   A.puedeAnular = id => { const v = A.visita(id); return !!v && !v.pasada && ANULABLE.indexOf(v.estado) >= 0; };
   A.anula = id => (A.puedeAnular(id) ? cambia(id, () => ({estado: 'anulada'})).estado : null);
   // N4 · “Recuperar la visita”: una anulada vuelve al estado que tenía antes de anularla (la hora y el propietario también) y vuelve a salir en las listas
-  A.puedeRecuperar = id => { const v = A.visita(id), ov = lee('ag.v.' + id, null); return !!v && !v.pasada && v.estado === 'anulada' && !!ov && (ov.prev || []).length > 0; };
+  // N5 · y solo si su hora sigue libre: la misma función de huecos que usa la reserva, sin margen (tocar el borde vale) y sin mirar el calendario (la hora ya la tenía). Si otra visita viva
+  // (pendiente o puesta) la ocupa, no se recupera: quedarían dos a la vez
+  const horaLibre = v => { const dia = String(v.iso).slice(0, 10), hh = String(v.iso).slice(11, 16).replace(/^0/, ''); return A.huecos(dia, {piso: v.piso, margen: 0, sinId: v.id, soloVisitas: true}).indexOf(hh) >= 0; };
+  A.puedeRecuperar = id => { const v = A.visita(id), ov = lee('ag.v.' + id, null); return !!v && !v.pasada && v.estado === 'anulada' && !!ov && (ov.prev || []).length > 0 && horaLibre(v); };
   A.recupera = id => (A.puedeRecuperar(id) ? A.deshaz(id).estado : null);
   // el selector de “Avisar al propietario”: es un ajuste de la visita, no una acción que se deshaga
   A.ponPropietario = (id, modo) => {
@@ -224,7 +227,7 @@
     o = o || {}; if (!activo() || !pm(dia)) return [];
     const m = o.margen != null ? Number(o.margen) : A.margen(), dur = AG.durMin, base = pm(dia), ahora = pm(ahoraISO());
     const vs = A.visitas().filter(v => !v.pasada && v.id !== o.sinId);
-    const cal = A.calendario() ? AG.calendario.ocupado.filter(x => x.dia === dia) : [];
+    const cal = A.calendario() && !o.soloVisitas ? AG.calendario.ocupado.filter(x => x.dia === dia) : [];
     const out = [];
     for (let t = hm(AG.jornada.de); t + dur <= hm(AG.jornada.a); t += AG.paso) {
       const s = base + t, e = s + dur;

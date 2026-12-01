@@ -30,7 +30,7 @@
     pinta: d => {
       const v = A().visita(d.id); if (!v) return '<p class="hoja-x">This viewing no longer exists.</p>';
       const l = ofertas(v);
-      const que = v.estado === 'pendiente' ? `${v.corto} asked for ${VETA.fecha.corta(v.pidioISO, {frase: true})}.` : `It is now on ${VETA.fecha.corta(v.iso, {frase: true, dia: true})}.`;
+      const que = v.estado === 'pendiente' ? `${v.corto} asked for ${VETA.fecha.corta(v.pidioISO, {frase: true})}.` : `Currently ${VETA.fecha.corta(v.iso, {frase: true, dia: true})}.`;
       return `<p class="hoja-x">${esc(que)}</p>` +
         (l.length ? `<div class="ag-horas" role="group" aria-label="Free slots">${l.map(iso => `<button type="button" class="ag-hora-b" data-accion="elige" data-iso="${esc(iso)}">${esc(VETA.fecha.corta(iso))}</button>`).join('')}</div>`
           : '<p class="hoja-x tenue">I have no free slots on those days.</p>');
