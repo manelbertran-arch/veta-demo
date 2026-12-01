@@ -1,2 +1,44 @@
 /* Veta demo · revisión de Gintare (1-dic) · css/p-inicio-agente.css · carril B
-   Estilos de js/pantallas/inicio-agente.js. Solo variables de base.css y temas.css. El carril 0 lo deja enlazado y vacío (PLAN.md de revision_gintare, §4). */
+   Estilos de js/pantallas/inicio-agente.js: una página vertical (Necesita tu atención ya · Hoy · Esta semana · Este mes).
+   Solo variables de base.css y temas.css; claro y oscuro salen de ellas. Las piezas comunes (rótulo, lista, filas por hora, iconos, botón) son de r7.css y agenda.css. */
+
+/* ---- «Necesita tu atención ya»: el rótulo en rojo del sistema y una tarjeta con una pieza por cosa ---- */
+.ag-urg>.r7-rotulo{color:var(--urg)}
+.agi-it{display:flex;flex-direction:column;gap:var(--e3);padding:var(--e3) var(--e4) var(--e4)}
+.agi-it+.agi-it{border-top:1px solid var(--borde)}
+.agi-k{color:var(--urg);font:700 var(--f-mini)/var(--l-fila) var(--body)}
+.agi-quien{display:flex;align-items:center;gap:var(--e3);width:100%;min-height:44px;color:var(--t1);text-align:left;-webkit-tap-highlight-color:transparent;transition:opacity 120ms ease-out}
+.agi-quien:active{opacity:.6;transition-duration:0s}
+.agi-q-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.agi-l1{font:500 var(--f-cuerpo)/1.25 var(--body)}
+.agi-l1 b{font-weight:700}
+.agi-l2{color:var(--t2);font:500 var(--f-apoyo)/var(--l-fila) var(--body)}
+.agi-cita{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+/* los botones: el negro/dorado de siempre (r7-boton) a 44 de alto; si son dos, se reparten la fila y, si no caben, parten en dos filas */
+.agi-btns{display:flex;flex-wrap:wrap;gap:var(--e2)}
+.agi-btns .agi-bt{width:auto;flex:1 1 auto;min-height:44px;padding:var(--e2) var(--e3);font-size:var(--f-apoyo)}
+
+/* ---- Hoy y Esta semana: los iconos van en fila (WhatsApp · Maps) y no uno encima de otro, para que cada visita sea una fila baja ---- */
+.ag-hoy .ag-ic,.ag-semana .ag-ic{flex-direction:row;padding:0 var(--e1) 0 0}
+/* la hora, en una columna de ancho fijo: «9:00» y «18:30» no desalinean el texto de la fila */
+.ag-hoy .ag-hora{flex:none;width:3.4rem;min-width:0}
+.agi-sub{padding:var(--e3) var(--e1) 0;color:var(--t3);font:700 var(--f-apoyo)/1.2 var(--body)}
+.agi-vacio{padding:var(--e1) var(--e1) var(--e2);color:var(--t2);font:500 var(--f-cuerpo)/var(--l-fila) var(--body)}
+/* la fecha de una fila de la semana: el día y, debajo, la hora si la hay */
+.agi-cuando{flex:none;width:4.4rem;display:flex;flex-direction:column;gap:2px}
+.agi-cuando b{font:700 var(--f-apoyo)/1.2 var(--body)}
+.agi-cuando i{color:var(--t2);font:500 var(--f-apoyo)/1.2 var(--body);font-style:normal;font-variant-numeric:tabular-nums}
+.agi-mas{margin-top:calc(-1*var(--e1))}
+
+/* ---- Este mes: tres cifras en una sola tarjeta; cada una lleva a donde se ve ---- */
+.agi-aclara{margin-left:var(--e2);color:var(--t3);font-weight:500}
+.agi-cifras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.agi-cifra{display:flex;flex-direction:column;align-items:flex-start;gap:var(--e1);min-width:0;min-height:var(--fila);padding:var(--e3) var(--e3) var(--e3) var(--e4);text-align:left;-webkit-tap-highlight-color:transparent;transition:background-color 120ms ease-out}
+.agi-cifra+.agi-cifra{border-left:1px solid var(--borde)}
+.agi-cifra:active{background:var(--tinte);transition-duration:0s}
+.agi-num{font:500 var(--f-titulo)/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.agi-cifra span{color:var(--t2);font:500 var(--f-mini)/var(--l-fila) var(--body);text-wrap:balance}
+
+/* ---- el final: «Veta ha hecho hoy» y lo que solo sale cuando ocurre; el hueco entre bloques lo pone la columna ---- */
+.agi-fin{display:flex;flex-direction:column;gap:var(--e3);margin-top:var(--e2)}
+.agi-fin .hy-veta,.agi-fin .hy-veta+.r7-lista{margin-top:0}
