@@ -18,13 +18,14 @@
   const ag = VETA.ag = VETA.ag || {};
 
   // ---- estado de la visita (E1): pastilla con color del sistema ----
+  // `falta` (solo en las pasadas con acta lista y su cosa de «Te toca a ti» aún pendiente, I5): lo que queda por hacer, dicho en la fila de «Hoy»; sin él, la visita está «Hecha»
   ag.estadoDe = v => {
     if (v.estado === 'anulada') return {texto: 'Anulada', tono: 'neutro'};
     if (v.pasada) {
       if (v.r7a2 && VETA.a2 && VETA.a2.visita(v.id)) {
-        const s = VETA.a2.estadoActa(VETA.a2.visita(v.id));
+        const x = VETA.a2.visita(v.id), s = VETA.a2.estadoActa(x), k = x.cosa ? VETA.modelo.cosa(x.cosa) : null;
         if (s === 'Acta enviada' || s === 'Acta guardada') return {texto: s, tono: 'hecho'};
-        if (s === 'Acta lista') return {texto: s, tono: 'neutro'};
+        if (s === 'Acta lista') return k && PEND.indexOf(k.estado) >= 0 ? {texto: s, tono: 'neutro', falta: 'Acta lista: envíala'} : {texto: s, tono: 'neutro'};
         return {texto: 'Falta tu nota', tono: 'urg'};
       }
       return {texto: 'Hecha', tono: 'neutro'};
@@ -62,8 +63,9 @@
   ag.filaHora = x => {
     const a = A();
     if (x && x.iso && x.estado) {   // una visita
-      const sub = x.nombre + (x.pasada ? ' · Hecha' : '');
-      return `<div class="ag-fila${x.pasada ? ' ag-hecha' : ''}" data-vid="${esc(x.id)}"><button type="button" class="ag-fila-c" data-ir="visita/${esc(x.id)}"><span class="ag-hora">${esc(VETA.fecha.hora(x.iso))}</span>` +
+      const e = x.pasada ? ag.estadoDe(x) : null;   // I5: si a la visita le falta algo (el acta sin enviar), la fila lo dice en vez de «Hecha» y no se apaga
+      const sub = x.nombre + (x.pasada ? ' · ' + ((e && e.falta) || 'Hecha') : '');
+      return `<div class="ag-fila${x.pasada && !(e && e.falta) ? ' ag-hecha' : ''}" data-vid="${esc(x.id)}"><button type="button" class="ag-fila-c" data-ir="visita/${esc(x.id)}"><span class="ag-hora">${esc(VETA.fecha.hora(x.iso))}</span>` +
         `<span class="ag-fila-t"><b>${esc(a.pisoCorto(x.piso))}</b><i>${esc(sub)}</i></span></button>${iconosDe(x)}</div>`;
     }
     x = x || {};
