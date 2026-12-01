@@ -147,6 +147,11 @@ function arranca({puerto = 0, origen = '', raiz = path.resolve(__dirname, '..', 
     for (const k of ['correo', 'contrasena']) if (typeof b[k] !== 'string' || !b[k]) campos.push({campo: k, mensaje: b[k] === undefined ? 'Falta este dato.' : 'Dato no válido.'}); // SIN CONTRATO: `mensaje` de estos dos campos (se copia el de borrador)
     if (campos.length) return E422(req, res, null, campos);
     if (b.contrasena !== 'prueba-1234') return E401(req, res); // credencial mala: mismo cuerpo que cualquier fallo
+    if (b.correo === 'direccion@prueba.local') { // dirección con alta: exige `codigo_2fa`; sin él o con uno malo (cualquier cadena), el MISMO 401 sin_sesion que una contraseña mala
+      if (b.codigo_2fa !== '123456') return E401(req, res);
+      const token = 'tok_' + crypto.randomBytes(24).toString('hex'); tokens.add(token);
+      return json(req, res, 200, {token, yo: Object.assign({}, YO, {papel: 'direccion', papeles: ['direccion']})});
+    }
     if (b.correo === 'sinalta@prueba.local') return error(req, res, 401, 'segundo_paso');
     if (b.correo !== 'agente@prueba.local') return E401(req, res);
     const token = 'tok_' + crypto.randomBytes(24).toString('hex'); // SIN CONTRATO: formato del token (opaco para la app)

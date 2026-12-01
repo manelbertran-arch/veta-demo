@@ -9,7 +9,7 @@
    H) fase 5: enviar (wa-link, abrir WhatsApp, «Lo he enviado»).
    I) fase 6: cerrar una tarjeta (estado), anotar el resultado, «¿Lo escribo siempre así?» (aprender) y las lecturas «Veta ha hecho hoy» (veta-hoy, leido).
    J) fase 7: con servidor la pantalla no ofrece nada que el servidor no sirva (Cerrar el día, Montse te pregunta, Deshacer, h01, h02) y la maqueta sí lo ve.
-   HUMO_SOLO=I (o J) corre solo la parte I (para probar mutantes; sale 1 a propósito).
+   HUMO_SOLO=E, I o J corre solo esa parte (para probar mutantes; sale 1 a propósito).
    Solo módulos de serie y Playwright global; sin npm install. No toca nada fuera de c/pruebas/. */
 'use strict';
 const {arranca} = require('./servidor_falso.js');
@@ -347,6 +347,16 @@ async function parteE(app, api) {
     chequea('con servidor y sin sesión: la app abre en #/entrar con el formulario de correo y sin cuentas de ejemplo ni aviso de demo',
       (await p.evaluate(() => location.hash)) === '#/entrar' && !(await p.$('[data-accion=papel]')) && !(await p.$('.port-aviso')) && !!(await p.$('#c-codigo')), await p.evaluate(() => location.hash));
     chequea('el campo del segundo paso se llama «Código de segundo paso (si lo tienes)»', /Código de segundo paso \(si lo tienes\)/.test(await p.innerText('.c-entrar-campos')));
+    // E1 · puntos 4, 5 y 5b del plan de Entrar: con servidor no se ofrece lo que era demo; el testigo (maqueta, sin base) SÍ lo ve
+    const mc = await navegador.newContext(), mq = await mc.newPage(); mq.on('pageerror', e => errores.push('pageerror (maqueta): ' + e.message));
+    await mq.goto(`${app.url}/c/index.html`); await mq.click('[data-accion=idioma][data-l=es]'); await mq.waitForFunction(() => location.hash === '#/entrar'); await mq.waitForSelector('[data-accion=papel]');
+    const tc = await p.innerText('body'), tm = await mq.innerText('body');
+    chequea('E1 punto 4 · con servidor no hay tarjetas de papel sin contraseña («Soy agente», «Soy de dirección») ni elección de papel', !(await p.$('[data-accion=papel]')) && !(await p.$('.c-papel')) && !/Soy agente|Soy de dirección|Entrar como/.test(tc), tc.slice(0, 120));
+    chequea('E1 punto 4 · testigo en maqueta: las dos tarjetas de papel SÍ se ven', (await mq.$$('[data-accion=papel]')).length === 2 && /Soy agente/.test(tm) && /Soy de dirección/.test(tm));
+    chequea('E1 punto 5 · con servidor no se ofrece «Ver cómo es el primer día» (Primer día no es pantalla conectada)', !/primer día/i.test(tc) && !(await p.$('[data-ir^="primer-dia"], a[href*="primer-dia"]')), tc.slice(0, 120));
+    chequea('E1 punto 5 · testigo en maqueta: «Ver cómo es el primer día» SÍ se ve', /Ver cómo es el primer día/.test(tm));
+    chequea('E1 punto 5b · con servidor no hay aviso de demo ni «No sale ningún mensaje»', !(await p.$('.port-aviso')) && !/No sale ningún mensaje|datos inventados/.test(tc), tc.slice(0, 120));
+    chequea('E1 punto 5b · testigo en maqueta: el aviso de demo y «No sale ningún mensaje» SÍ se ven', !!(await mq.$('.port-aviso')) && /No sale ningún mensaje/.test(await mq.innerText('.port-aviso')));
     await p.evaluate(() => { location.hash = '#/inicio'; }); await p.waitForTimeout(300);
     chequea('sin sesión, escribir #/inicio a mano no entra: sigue en Entrar', (await p.evaluate(() => location.hash)) === '#/entrar' && !!(await p.$('#c-correo')));
     // credencial mala: una sola frase, sin distinguir causa, y el correo queda escrito
@@ -356,6 +366,25 @@ async function parteE(app, api) {
     chequea('correo que no existe: la misma frase (no distingue causa)', (await err(p)) === 'El correo o la contraseña no son correctos.');
     await llena(p, 'sinalta@prueba.local', 'prueba-1234'); await p.click('[data-accion=entrar]'); await p.waitForFunction(() => /todavía no puede entrar/.test((document.getElementById('cn-err') || {}).textContent || ''));
     chequea('401 segundo_paso: «Esta cuenta todavía no puede entrar en la app. Usa la web.» y no entra', (await err(p)) === 'Esta cuenta todavía no puede entrar en la app. Usa la web.' && !(await p.evaluate(() => VETA.api.haySesion())));
+    // E1 · punto 5c: el código se manda tal cual y decide el servidor; nada de «El código tiene 6 números.»; una sola frase de credencial mala
+    const FRASE_MALA = 'El correo o la contraseña no son correctos.', cuerpos = async () => (await (await fetchP(api.url + '/_prueba/registro')).json()).filter(x => x.metodo === 'POST' && /\/sesion$/.test(x.ruta)).map(x => { try { return JSON.parse(x.cuerpo); } catch (e) { return null; } });
+    const textoErr = async () => { await p.waitForFunction(() => { const e = document.getElementById('cn-err'); return e && !e.hidden && e.textContent; }); return err(p); };
+    const antes = (await cuerpos()).length, mal = [];
+    for (const codigo of ['abc', '12345']) { // ni son 6 números ni lo parecen: el servidor falso solo da por bueno '123456'
+      await llena(p, 'direccion@prueba.local', 'prueba-1234', codigo); await p.click('[data-accion=entrar]'); mal.push([codigo, await textoErr()]);
+    }
+    const enviados = (await cuerpos()).slice(antes);
+    chequea('E1 punto 5c · con servidor, un código que no son 6 números («abc», «12345») llega al servidor tal cual y la pantalla da la frase única de credencial mala, sin frase de formato',
+      enviados.length === 2 && enviados[0] && enviados[0].codigo_2fa === 'abc' && enviados[1] && enviados[1].codigo_2fa === '12345' && mal.every(([, t]) => t === FRASE_MALA) && !/6 números/.test(await p.innerText('body')), JSON.stringify([enviados, mal]));
+    await llena(p, 'direccion@prueba.local', 'prueba-1234', ''); await p.click('[data-accion=entrar]'); const sinCodigo = await textoErr(), env0 = (await cuerpos()).pop();
+    chequea('E1 punto 5c · con servidor, sin código en una cuenta de dirección: sin `codigo_2fa` en el cuerpo y la misma frase única', env0 && !('codigo_2fa' in env0) && sinCodigo === FRASE_MALA, JSON.stringify([env0, sinCodigo]));
+    // testigo en maqueta: el campo se llama «Código de 6 números (dirección)» y el código malo SÍ lo para la validación local, sin pedir nada
+    const cuentas = await mq.evaluate(() => VETA.datos.c.cuentas), sinPeticion = [];
+    mq.on('request', r => { if (esApi(r)) sinPeticion.push(r.url()); });
+    await mq.click('[data-accion=correo]'); await mq.waitForSelector('#c-correo'); await mq.fill('#c-correo', cuentas.montse); await mq.fill('#c-clave-e', 'x'); await mq.fill('#c-codigo', 'abc'); await mq.click('[data-accion=entrar]'); await mq.waitForSelector('.c-entrar-err');
+    chequea('E1 punto 5c · testigo en maqueta: el campo es «Código de 6 números (dirección)» y «abc» da «El código tiene 6 números.» sin pedir nada al servidor',
+      /Código de 6 números \(dirección\)/.test(await mq.innerText('.c-entrar-campos')) && (await mq.innerText('.c-entrar-err')).trim() === 'El código tiene 6 números.' && sinPeticion.length === 0, await mq.innerText('.c-entrar-err'));
+    await mc.close();
     await llena(p, 'agente@prueba.local', ''); await p.click('[data-accion=entrar]');
     chequea('contraseña vacía: «Hay datos que no son válidos. Contraseña.» sin pintar nombres crudos de campo', (await err(p)) === 'Hay datos que no son válidos. Contraseña.', await err(p));
     // base caída: 503 fallo, sin sesión, sin culpar a la contraseña, sin borrar lo tecleado y con reintento
@@ -1147,6 +1176,7 @@ setTimeout(() => { informeIncompleto(TOPE_S); process.exit(2); }, TOPE_S * 1000)
       const o = await new Promise(r => require('child_process').execFile(process.execPath, [__filename], {env: {...process.env, HUMO_AUTOPRUEBA: '', HUMO_TOPE_S: '3'}, timeout: 60000}, (e, so, se) => r({rc: e ? (e.code === undefined ? -1 : e.code) : 0, t: so + se})));
       chequea('autoprueba tope: con tope corto sale rc 2, dice INCOMPLETO y no dice «todas bien»', o.rc === 2 && /HUMO: INCOMPLETO: \d+ comprobaciones hechas/.test(o.t) && !/todas bien/.test(o.t), JSON.stringify({rc: o.rc, fin: o.t.slice(-200)}));
     } else {
+    if (process.env.HUMO_SOLO === 'E') { await parteE(sApp, sApi); throw new Error('HUMO_SOLO=E: solo la fase 2 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'J') { await parteJ(sApp, sApi); throw new Error('HUMO_SOLO=J: solo la fase 7 (para mutantes; no vale como humo)'); }
     if (process.env.HUMO_SOLO === 'I') { await parteI(sApp, sApi); throw new Error('HUMO_SOLO=I: solo la fase 6 (para mutantes; no vale como humo)'); }
     await parteA(sApp.url);
