@@ -10,6 +10,7 @@
 .vi-h .v-hero::after{background:radial-gradient(150% 36% at 18% 12%,rgba(12,8,5,.62),rgba(12,8,5,.50) 55%,rgba(12,8,5,0) 100%),linear-gradient(180deg,rgba(12,8,5,.10) 0%,rgba(12,8,5,.06) 40%,rgba(12,8,5,.78) 58%,rgba(12,8,5,.88) 100%)}
 .vi-h .v-hero-sf::after{background:rgba(12,8,5,.30)}
 .vi-h .v-hero{min-height:300px}
+.vi-h .v-hero-donde,.vi-h .v-hero .v-btn{font-size:var(--f-apoyo)}
 /* los días: un punto discreto donde hay visita; el rojo solo si toca ya */
 .v-dia.v-hoy u{background:transparent;box-shadow:none}
 .v-dia.v-hoy.vi-pend u,.v-dia.v-hoy.v-pasa u{outline:2px solid var(--t1);outline-offset:0}
