@@ -33,7 +33,7 @@
     return {pregunta: id, nada: true};
   }
   // las otras preguntas preparadas: filas que cambian la pregunta en el sitio
-  const otras = r => r7.lista(Object.entries(B.preguntas()).filter(([k]) => k !== r.id).map(([k, x]) => ({nombre: x.pregunta, ir: 'pregunta/' + k, datos: {reemplaza: '1'}})));
+  const otras = r => r7.lista(Object.entries(B.preguntas()).filter(([k, x]) => k !== r.id && (!x.cliente || VETA.yo().papel === 'direccion' || VETA.llevaAhora(x.cliente) === VETA.yo().id)).map(([k, x]) => ({nombre: x.pregunta, ir: 'pregunta/' + k, datos: {reemplaza: '1'}})));
   const veta = (texto) => r7.tarjeta({veta: true, de: 'Veta responde', texto});
   // de dónde sale: una fila que abre H01 con la frase literal marcada
   const origen = (cita, nombre) => ({nombre: nombre || 'De dónde sale', pasa: cita.origen, hoja: 'h01', datos: {chat: cita.chat, frase: cita.cita || cita.texto}});

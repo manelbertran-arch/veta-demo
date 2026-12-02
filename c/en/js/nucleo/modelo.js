@@ -30,7 +30,15 @@
   function mezcla(c) {
     if (!c) return null;
     const e = lee()[c.id];
-    return Object.assign({}, c, {estado: e ? e.estado : (c.estadoInicial || 'por-hacer'), hora: e ? e.hora : null, extra: (e && e.extra) || {}, orden: e ? e.orden : 0});
+    return firma(Object.assign({}, c, {estado: e ? e.estado : (c.estadoInicial || 'por-hacer'), hora: e ? e.hora : null, extra: (e && e.extra) || {}, orden: e ? e.orden : 0}));
+  }
+  // (tanda E) tras un traspaso (d.cosasPasadas), el borrador lo firma quien lo va a enviar: el nombre corto de la autora pasa a ser el de quien lo lleva ahora
+  function firma(r) {
+    const p = (VETA.est.lee('d.cosasPasadas', {}) || {})[r.id], P = D().personas || {}; if (!p) return r;
+    const de = (P[p.autora] || {}).corto, a = (P[p.a] || {}).corto; if (!de || !a || de === a) return r;
+    const re = new RegExp('(^|[^\\p{L}])' + de + '(?![\\p{L}])', 'gu');
+    ['borrador', 'borradorHtml'].forEach(k => { if (typeof r[k] === 'string') r[k] = r[k].replace(re, '$1' + a); });
+    return r;
   }
   // efectos de lo resuelto (enviado o hecho), para las otras pantallas
   function efectos() {
