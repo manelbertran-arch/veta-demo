@@ -43,8 +43,9 @@
     const nada = `Nada. Si pasa algo, te lo pongo en ${sitio()}.`;
 
     // otra persona lo lleva (y no hay nada tuyo pendiente)
-    if (c.lleva !== yo.id && !(k && PENDIENTE.includes(k.estado))) {
-      return {toca: c.lleva ? `Lo lleva ${nombreDe(c.lleva)}.` : 'Todavía no lo lleva nadie. Se decide en Equipo.'};
+    const lleva = VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva;
+    if (lleva !== yo.id && !(k && PENDIENTE.includes(k.estado))) {
+      return {toca: lleva ? `Lo lleva ${nombreDe(lleva)}.` : 'Todavía no lo lleva nadie. Se decide en Equipo.'};
     }
     // tiene algo tuyo por hacer: su tarjeta, o su visita
     if (k && PENDIENTE.includes(k.estado)) {
@@ -141,7 +142,7 @@
     return null;
   }
   function ajenaDe(c) {
-    const lleva = c.lleva || ((VETA.dir && VETA.dir.asignado(c.id)) || {}).a;
+    const lleva = VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva || ((VETA.dir && VETA.dir.asignado(c.id)) || {}).a;
     const p = M.persona(lleva) || {}, a = asuntoDe(c), o = M.operaciones().find(x => x.cliente === c.id);
     return {p, a, o, lleva, ahora: {toca: a ? `${a.titulo}. ${a.texto}` : `Lo lleva ${p.corto || 'otra persona'}. No tienes nada abierto con este cliente.`,
       negro: a && a.ir ? {texto: 'Ver qué ha pasado', ir: a.ir} : null}};

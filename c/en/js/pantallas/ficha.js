@@ -43,8 +43,9 @@
     const nada = `Nothing. If something comes up, I'll put it in ${sitio()}.`;
 
     // otra persona lo lleva (y no hay nada tuyo pendiente)
-    if (c.lleva !== yo.id && !(k && PENDIENTE.includes(k.estado))) {
-      return {toca: c.lleva ? `${nombreDe(c.lleva)} has it.` : 'No one has it yet. It\'s decided in Team.'};
+    const lleva = VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva;
+    if (lleva !== yo.id && !(k && PENDIENTE.includes(k.estado))) {
+      return {toca: lleva ? `${nombreDe(lleva)} has it.` : 'No one has it yet. It\'s decided in Team.'};
     }
     // tiene algo tuyo por hacer: su tarjeta, o su visita
     if (k && PENDIENTE.includes(k.estado)) {
@@ -141,7 +142,7 @@
     return null;
   }
   function ajenaDe(c) {
-    const lleva = c.lleva || ((VETA.dir && VETA.dir.asignado(c.id)) || {}).a;
+    const lleva = VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva || ((VETA.dir && VETA.dir.asignado(c.id)) || {}).a;
     const p = M.persona(lleva) || {}, a = asuntoDe(c), o = M.operaciones().find(x => x.cliente === c.id);
     return {p, a, o, lleva, ahora: {toca: a ? `${a.titulo}. ${a.texto}` : `${p.corto || 'another person'} has it. You have nothing open with this client.`,
       negro: a && a.ir ? {texto: 'See what happened', ir: a.ir} : null}};

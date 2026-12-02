@@ -191,14 +191,20 @@
   const ABRE_LA_AGENTE = ['G10', 'G14'];
   // and an agent does not open another agent's portfolio (file, papers, history, note, visit, message, card, report), which comes from the client's owner; nor "Your alerts" (G6), which is for management
   const DE_UN_CLIENTE = ['A2', 'A4', 'A5p', 'A6', 'A6d', 'A12', 'A16', 'A22', 'A23', 'A24'];
+  // who handles a client NOW: what was reassigned live (an operation, Teresa's portfolio once passed), the data, or the assigned contact; null = nobody (management)
+  const llevaAhora = id => {
+    const c = (VETA.datos.clientes || {})[id]; if (!c) return null;
+    const X = VETA.dir, cambio = X && X.lee ? (X.lee('opLleva', {}) || {})[id] : null, teresa = c.lleva === 'teresa' && X && X.cartera && X.cartera() && X.llevaOp ? X.llevaOp(id) : null;
+    return (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((X && X.asignado && X.asignado(id)) || {}).a || null;
+  };
+  VETA.llevaAhora = llevaAhora;   // also used by the file card and its “Lo lleva”
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b and G7c: management screens with no destination (alerts, connections, trust, pilot)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
     const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // and it must really be in her queue (c-carmen only enters laura's when management assigns it to her)
-    const X = VETA.dir, cambio = c && X && X.lee ? (X.lee('opLleva', {}) || {})[id] : null, teresa = c && c.lleva === 'teresa' && X && X.cartera && X.cartera() && X.llevaOp ? X.llevaOp(id) : null;   // what management reassigned live (an operation, or Teresa's portfolio once passed) overrides the data: the new owner opens it and the previous one no longer does
-    const lleva = c ? (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // no owner (and not assigned) means it belongs to management: an agent does not open it either
+    const lleva = c ? llevaAhora(id) : null;
     return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
   };
   const vedada = ruta => {
