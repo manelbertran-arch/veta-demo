@@ -64,7 +64,7 @@
     acciones: {
       pasar() {
         const a = X.carteraA();
-        M.marca('d-teresa', 'hecha', {a, linea: lineaCartera(a)});
+        M.marca('d-teresa', 'hecha', {a, desde: VETA.ahoraISO(), de: 'teresa', linea: lineaCartera(a)});   // la fecha y hora completas y la dueña anterior: no se pintan
         X.vuelve(); VETA.d1.numeros();   // vuelve al Reparto, que ya enseña su «hecho» con «Deshacer»: sin aviso negro
       }
     }
