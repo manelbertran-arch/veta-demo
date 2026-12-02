@@ -50,7 +50,7 @@
     {id: 'isabel-rius', nombre: 'Isabel Rius', lleva: 'anna', tipo: 'venta', fase: 2, texto: 'Sale in Sant Antoni', estado: 'en-marcha',
       ultimo: {cuando: 'Yesterday', texto: 'The flat came into the office'}, toca: 'Take the photos and publish the advert',
       hitos: [{paso: 'Done', texto: 'Anna signed the sale mandate', cuando: 'Yesterday'}, {paso: 'I saw', texto: 'Núria Camps wants exactly this', cuando: 'Today'}]},
-    {id: 'sergi', lleva: 'anna', tipo: 'compra', fase: 1, texto: 'Renting in Les Corts', estado: 'en-marcha',
+    {id: 'sergi', lleva: 'laura', tipo: 'compra', fase: 1, texto: 'Renting in Les Corts', estado: 'en-marcha',
       ultimo: {cuando: 'Yesterday', texto: 'Anna replied'}, toca: 'Show him two flats this week',
       hitos: [{paso: 'Wrote', texto: 'Asks about a rental in Les Corts', cuando: f('2026-11-21')}, {paso: 'Done', texto: 'Anna replied', cuando: 'Yesterday'}]},
     // Marc

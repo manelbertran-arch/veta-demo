@@ -50,7 +50,7 @@
     {id: 'isabel-rius', nombre: 'Isabel Rius', lleva: 'anna', tipo: 'venta', fase: 2, texto: 'Venta en Sant Antoni', estado: 'en-marcha',
       ultimo: {cuando: 'Ayer', texto: 'El piso entró en la oficina'}, toca: 'Hacer las fotos y publicar el anuncio',
       hitos: [{paso: 'Hecho', texto: 'Anna firmó el encargo de venta', cuando: 'Ayer'}, {paso: 'Vi', texto: 'Núria Camps busca justo esto', cuando: 'Hoy'}]},
-    {id: 'sergi', lleva: 'anna', tipo: 'compra', fase: 1, texto: 'Alquiler en Les Corts', estado: 'en-marcha',
+    {id: 'sergi', lleva: 'laura', tipo: 'compra', fase: 1, texto: 'Alquiler en Les Corts', estado: 'en-marcha',
       ultimo: {cuando: 'Ayer', texto: 'Anna le contestó'}, toca: 'Enseñarle dos pisos esta semana',
       hitos: [{paso: 'Escribió', texto: 'Pregunta por un alquiler en Les Corts', cuando: f('2026-11-21')}, {paso: 'Hecho', texto: 'Anna le contestó', cuando: 'Ayer'}]},
     // Marc
