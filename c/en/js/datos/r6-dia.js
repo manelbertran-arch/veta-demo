@@ -11,7 +11,7 @@
     cerradas: [
       {id: 'x-toni', cliente: 'toni', corto: 'Toni replied', titulo: 'Toni Ribas has replied', texto: 'I closed it yesterday, 21:10.',
         tuya: 'Write to Toni Ribas', abierta: 'Opened again. It\'s your turn.'},
-      {id: 'x-casals', icono: 'check', corto: 'the ID arrived', titulo: 'The ID from the Casals arrived', texto: 'I closed it on Friday.',
+      {id: 'x-casals', cliente: 'casals', icono: 'check', corto: 'the ID arrived', titulo: 'The ID from the Casals arrived', texto: 'I closed it on Friday.',
         tuya: 'Ask the Casals for their ID', abierta: 'Opened again. It\'s your turn.'}],
     // “Vigilo N cosas”: de qué tipo es cada cosa de En espera (lo que no esté aquí cuenta como “respuestas”)
     vigilo: {'e-elena': 'promesas', 'e-nuria': 'promesas', 'e-pere': 'papeles', 'e-jordi': 'papeles', 'e-laia': 'fechas', 'e-pere-encargo': 'fechas', 'e-llamar-elena': 'llamadas'},

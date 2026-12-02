@@ -131,13 +131,20 @@
   };
 
   // ---- reglas ----
+  // (tanda E) «Dónde habría tocado» la regla que nace del dictado: solo en los clientes que lleva ahora quien mira (por id o por su nombre)
+  const casosMios = r => {
+    if (!r || !Array.isArray(r.casos) || !VETA.llevaAhora || !VETA.yo || VETA.yo().papel === 'direccion') return r;
+    const cl = D().clientes || {}, idDe = c => c.cliente || Object.keys(cl).find(k => cl[k] && cl[k].nombre === c.nombre) || null;
+    r.casos = r.casos.filter(c => { const id = idDe(c); return id ? VETA.llevaAhora(id) === VETA.yo().id : M.mios(); });
+    return r;
+  };
   M.reglas = () => {
     const l = (D().reglas || []).map(mezcla), ef = efectos();
-    const n = mezcla(D().reglaNueva); if (n && n.estado !== 'nueva') l.push(n);
+    const n = casosMios(mezcla(D().reglaNueva)); if (n && n.estado !== 'nueva') l.push(n);
     l.forEach(r => { r.casosHoy = ef.reglas[r.id] || []; });
     return l;
   };
-  M.regla = id => M.reglas().find(r => r.id === id) || (id === (D().reglaNueva || {}).id ? mezcla(D().reglaNueva) : null);
+  M.regla = id => M.reglas().find(r => r.id === id) || (id === (D().reglaNueva || {}).id ? casosMios(mezcla(D().reglaNueva)) : null);
   M.resumenReglas = () => {
     const l = M.reglas();
     return {activas: l.filter(r => r.estado === 'activa').length, aPrueba: l.filter(r => r.estado === 'a-prueba').length, propuestas: l.filter(r => r.estado === 'propuesta').length};

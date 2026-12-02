@@ -208,10 +208,13 @@
     const pid = e.p && e.p.id, suya = ['A2', 'A23'].includes(e.def.cod) && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid && ['por-hacer', 'pregunta-envio'].includes(x.estado));   // (fila 13, 1e) si el cliente no es suyo, solo abre la ruta de un elemento pendiente que esté en SU cola (la tarjeta o el mensaje), nunca la ficha
     return !suya;
   };
+  // (tanda E) lo que es entero de la agente de los datos (D.datosDe): sus trabajos aprendidos (regla/:id, salvo la que nace del dictado de quien mira) y su mapa de trabajo
+  const deLosDatos = e => e.def.cod === 'A18m' || (['A10', 'A10b'].includes(e.def.cod) && (e.p && e.p.id) !== (VETA.datos.reglaNueva || {}).id);
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
     if (e.def.cod === 'A4b' && !(((VETA.datos.diaA || {}).entendido || {})[e.p && e.p.id])) return true;   // (fila 13, 1b) un id que no es de un dictado no pinta nada: a Inicio
+    if (VETA.yo().papel !== 'direccion' && !VETA.modelo.mios() && deLosDatos(e)) return true;   // (tanda E) las reglas aprendidas de otra agente y su mapa: a Inicio
     if (!e.def.destino) return false;
     return VETA.yo().papel === 'direccion' ? deOtra(e) : (SOLO_DIRECCION.includes(e.def.destino) && !ABRE_LA_AGENTE.includes(e.def.cod) && e.def.soloPapel !== 'agente');
   };

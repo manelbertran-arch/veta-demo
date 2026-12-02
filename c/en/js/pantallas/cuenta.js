@@ -31,7 +31,7 @@
         R.lista([{nombre: 'How Veta works', ir: 'que-hace'}], {i: 1}) +
         R.lista([
           {nombre: 'Chats I don\'t read', dato: C.fuera(), ir: 'cuenta/chats'},
-          dir ? null : {nombre: 'What I found in your chats', ir: 'mapa'},
+          dir || VETA.vedada('mapa') ? null : {nombre: 'What I found in your chats', ir: 'mapa'},
           dir ? null : {nombre: 'See the first day', ir: 'primer-dia/0'},
           dir && existe('conexiones') ? {nombre: 'Connections and settings', ir: 'conexiones'} : null,
           desc ? null : {nombre: 'Disconnect WhatsApp', hoja: 'c-confirma', datos: {que: 'desconectar'}}

@@ -11,7 +11,7 @@
     cerradas: [
       {id: 'x-toni', cliente: 'toni', corto: 'Toni contestó', titulo: 'Toni Ribas ya contestó', texto: 'Lo cerré ayer, 21:10.',
         tuya: 'Escribir a Toni Ribas', abierta: 'Abierto otra vez. Te toca a ti.'},
-      {id: 'x-casals', icono: 'check', corto: 'el DNI llegó', titulo: 'Llegó el DNI de Casals', texto: 'Lo cerré el viernes.',
+      {id: 'x-casals', cliente: 'casals', icono: 'check', corto: 'el DNI llegó', titulo: 'Llegó el DNI de Casals', texto: 'Lo cerré el viernes.',
         tuya: 'Pedir el DNI a Casals', abierta: 'Abierto otra vez. Te toca a ti.'}],
     // «Vigilo N cosas»: de qué tipo es cada cosa de En espera (lo que no esté aquí cuenta como «respuestas»)
     vigilo: {'e-elena': 'promesas', 'e-nuria': 'promesas', 'e-pere': 'papeles', 'e-jordi': 'papeles', 'e-laia': 'fechas', 'e-pere-encargo': 'fechas', 'e-llamar-elena': 'llamadas'},

@@ -50,7 +50,7 @@
     const l = [];
     if (VETA.r6.reglaVisitas() === 'propuesta') l.push({id: 'r-visitas', veces: R6().visitas.hechas});
     M.reglas().filter(r => r.estado === 'propuesta' || r.estado === 'nueva').forEach(r => l.push({id: r.id, veces: C.veces(r)}));
-    return l;
+    return l.filter(x => !VETA.vedada('regla/' + x.id));
   };
   // lo que ya hago: lo que está a prueba, primero
   C.hago = () => {
@@ -58,12 +58,12 @@
     if (v.estado !== 'propuesta') l.push({id: 'r-visitas', prueba: v.estado === 'prueba' ? 'Trying · from today' : ''});
     M.reglas().filter(r => r.estado === 'activa' || r.estado === 'a-prueba').sort((a, b) => (a.estado === 'activa') - (b.estado === 'activa'))
       .forEach(r => l.push({id: r.id, prueba: r.estado === 'a-prueba' ? `Trying · day ${r.dia || 1} of ${r.pruebaDias || 14}` : ''}));
-    return l;
+    return l.filter(x => !VETA.vedada('regla/' + x.id));
   };
   // lo que me dijiste que no (la hoja c-nohago)
-  C.noHago = () => M.reglas().filter(r => r.estado === 'descartada');
+  C.noHago = () => M.reglas().filter(r => r.estado === 'descartada' && !VETA.vedada('regla/' + r.id));
   // lo que cerré sola desde ayer (sale del Inicio; misma clave de estado que hoy.js: a.r6.abiertas)
-  C.cerradas = () => { const ab = VETA.est.lee('a.r6.abiertas', []) || []; return ((VETA.datos.r6.dia || {}).cerradas || []).filter(x => !ab.includes(x.id)); };
+  C.cerradas = () => { const ab = VETA.est.lee('a.r6.abiertas', []) || []; return ((VETA.datos.r6.dia || {}).cerradas || []).filter(x => !ab.includes(x.id) && (!x.cliente || !VETA.llevaAhora || VETA.llevaAhora(x.cliente) === VETA.yo().id)); };
 
   // “Lo que dirección ve de ti” (Cuenta › hoja c-lee): la misma ficha que Montse ve de Laura, dato a dato, y lo que no ve.
   // Una sola fuente: lo que dirección ve en la ficha de la persona (VETA.dir.personaOps), con las mismas frases

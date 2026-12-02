@@ -259,7 +259,7 @@
   VETA.hojaTexto('c-mano', {
     titulo: 'What you still do by hand',
     bloques: () => [{texto: 'Work that repeats in your chats and that you still do yourself.'}, {lista: D().aMano.map(([t, n]) => `${t} · you've done it ${n} times`)}],
-    boton: {texto: 'See the first one', ir: 'regla/r-valoraciones'}
+    boton: () => (VETA.vedada('regla/r-valoraciones') ? null : {texto: 'See the first one', ir: 'regla/r-valoraciones'})
   });
 
   // ---- c-avisos · Avisos (A15) ----
