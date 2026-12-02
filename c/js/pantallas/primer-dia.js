@@ -14,14 +14,20 @@
     {av: 'marta', nombre: 'Marta Puig', que: 'Te espera desde ayer', frase: '¿Sigue disponible el piso de Gràcia? Podríamos verlo este sábado', cuando: '2026-11-22T18:42'},
     {av: 'elena', nombre: 'Elena Vives', que: 'Te prometió un papel y no ha llegado', frase: 'El miércoles te paso la nómina', cuando: '2026-11-16'},
     {av: 'jordi', nombre: 'Jordi Ferrer', que: 'Le prometiste el informe del piso', frase: 'Perfecto, quedo a la espera del informe del piso', cuando: '2026-11-20'}];
-  const hallado = () => HALLADO.map((h, k) => R.tarjeta({de: `${h.nombre} · ${h.que}`, html: `<p>«${esc(h.frase)}»</p><span class="r7-ficha-de c-pd-orig">${esc(h.nombre.split(' ')[0])} · ${esc(VETA.fecha.corta(h.cuando))}</span>`, i: Math.min(4, k + 1)})).join('');
+  const hallado = () => HALLADO.filter(h => VETA.yo().papel === 'direccion' || VETA.llevaAhora(h.av) === VETA.yo().id).map((h, k) => R.tarjeta({de: `${h.nombre} · ${h.que}`, html: `<p>«${esc(h.frase)}»</p><span class="r7-ficha-de c-pd-orig">${esc(h.nombre.split(' ')[0])} · ${esc(VETA.fecha.corta(h.cuando))}</span>`, i: Math.min(4, k + 1)})).join('');
   // cada título dice lo que enseña el paso
   const TITULOS = ['Un chat leído', 'Qué leo', 'Lo que encuentro', 'Tu mapa', 'Así trabajo'];
   const BUSCA = ['Busco a quién le debes respuesta', 'Busco tus promesas', 'Busco quién quería vender o comprar'];
 
+  // (tanda E) la cosa de la escena: c-marta para dirección y para quien lleva a su cliente; a otra agente, su primer pendiente con chat y cita (null: no tiene)
+  C.escenaCosa = () => {
+    const M = VETA.modelo, yo = VETA.yo(), c = M.cosa('c-marta');
+    if (yo.papel === 'direccion' || (c && VETA.llevaAhora(c.cliente) === yo.id)) return 'c-marta';
+    const x = M.pendientes(yo.id).find(k => k.chat && k.cita && VETA.llevaAhora(k.cliente) === yo.id); return x ? x.id : null;
+  };
   function cuerpo(n) {
     const repaso = C.repaso(), dir = VETA.yo().papel === 'direccion';
-    if (n === 0) return `<div data-i="1">${VETA.vivo.escena({clave: 'primer-dia'})}</div>`;
+    if (n === 0) return `<div data-i="1">${VETA.vivo.escena({clave: 'primer-dia', cosa: C.escenaCosa()})}</div>`;
     if (n === 1) {
       const dentro = C.dentro();
       return (repaso ? R.hecho({texto: 'WhatsApp Business conectado', i: 1}) : '') +
@@ -35,7 +41,7 @@
           `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" vector-effect="non-scaling-stroke" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>${esc(t)}</span></li>`).join('')}</ul>` +
         `<div class="c-leido" id="c-leido"${leido ? '' : ' hidden'} data-i="2">${hallado()}${R.hecho({texto: `He leído ${VETA.num(C.leidos())} chats de 6 meses. ${C.fuera()} quedan fuera`})}` + `</div>`;
     }
-    if (n === 3) return C.mapaHtml(1);
+    if (n === 3) return VETA.vedada('mapa') ? '' : C.mapaHtml(1);
     const av = C.lee('avisos', false);
     return R.lista(NUDOS.map(t => ({nombre: t})), {i: 1}) +
       `<div data-i="1">${R.lista([{nombre: 'Qué hace Veta', pasa: 'Todo lo que hago, con ejemplos de tus chats', ir: 'que-hace'}])}</div>` +

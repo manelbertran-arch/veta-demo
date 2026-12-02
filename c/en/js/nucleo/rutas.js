@@ -214,7 +214,8 @@
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
     if (e.def.cod === 'A4b' && !(((VETA.datos.diaA || {}).entendido || {})[e.p && e.p.id])) return true;   // (row 13, 1b) an id that is not a dictation paints nothing: to Home
-    if (VETA.yo().papel !== 'direccion' && !VETA.modelo.mios() && deLosDatos(e)) return true;   // (tanda E) las reglas aprendidas de otra agente y su mapa: a Inicio
+    if (VETA.yo().papel !== 'direccion' && !VETA.modelo.mios() && deLosDatos(e)) return true;
+    if (e.def.cod === 'A18' && VETA.yo().papel !== 'direccion' && Number((e.p || {}).paso || 0) === 0 && VETA.c && VETA.c.escenaCosa && !VETA.c.escenaCosa()) return true;   // (tanda E) sin un pendiente suyo que enseñar: a Inicio   // (tanda E) las reglas aprendidas de otra agente y su mapa: a Inicio
     if (!e.def.destino) return false;
     return VETA.yo().papel === 'direccion' ? deOtra(e) : (SOLO_DIRECCION.includes(e.def.destino) && !ABRE_LA_AGENTE.includes(e.def.cod) && e.def.soloPapel !== 'agente');
   };

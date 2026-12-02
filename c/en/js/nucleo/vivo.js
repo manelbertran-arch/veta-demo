@@ -36,7 +36,7 @@
     let ms = o.mensajes;
     if (!ms) {
       const ch = c.chat && M.chat(c.chat), suyo = ch && (ch.mensajes.find(m => !m.tu && m.texto.indexOf(frase) >= 0) || ch.mensajes[0]);
-      const otros = Object.keys(VETA.datos.chats).filter(id => id !== c.chat && VETA.datos.clientes[id] && !(VETA.duenoDe && VETA.ajeno(VETA.duenoDe({chat: id}))))
+      const otros = Object.keys(VETA.datos.chats).filter(id => id !== c.chat && VETA.datos.clientes[id] && !(VETA.duenoDe && VETA.ajeno(VETA.duenoDe({chat: id}))) && (VETA.yo().papel === 'direccion' || !VETA.duenoDe || VETA.llevaAhora(VETA.duenoDe({chat: id})) === VETA.yo().id))
         .map(id => ({quien: VETA.datos.clientes[id].corto || VETA.datos.clientes[id].nombre, m: (VETA.datos.chats[id].mensajes || []).find(m => !m.tu)})).filter(x => x.m).slice(0, 2);
       ms = [otros[0] && {quien: otros[0].quien, texto: otros[0].m.texto}, suyo && {quien: c.corto || c.titulo, texto: suyo.texto, clave: true}, otros[1] && {quien: otros[1].quien, texto: otros[1].m.texto}].filter(Boolean);
     }
