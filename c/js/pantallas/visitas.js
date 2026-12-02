@@ -33,7 +33,7 @@
     titulo: 'Visitas',
     sub: 'Aquí ves lo que viene y abres la visita que toca.',
     pinta: () => {
-      const l = A2().visitas();
+      const l = A2().visitas().filter(v => (VETA.llevaAhora ? VETA.llevaAhora(v.cliente) : null) === VETA.yo().id);   // (fila 13, 1c) solo las visitas de los clientes de quien mira; sin ellas, su estado vacío
       if (!l.length) return r7.vacio('Aún no tienes visitas.');
       const hoyISO = VETA.datos.fecha.hoyISO, [y, m, d] = hoyISO.split('-').map(Number);
       const dias = []; for (let k = 6; k >= 0; k--) dias.push(iso(new Date(y, m - 1, d - k)));

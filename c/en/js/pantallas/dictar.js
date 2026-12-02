@@ -291,15 +291,17 @@
   });
 
   // ============ paso 3 · “Pruébalo” ============
+  // (row 13, 1b) a lesson's cases belong to the agent who handles the client: to another agent, none (its empty state)
+  const casosDe = l => (dir() ? l.casos : l.casos.filter(k => !k.cara || (VETA.llevaAhora ? VETA.llevaAhora(k.cara) : null) === VETA.yo().id));
   paso('A3c', 'prueba', 'Try it', 'A3b', {
-    sub: p => { const l = leccion(curso(p)); return l.casos.length ? `It has happened ${VETA.num ? VETA.num(l.veces) : l.veces} times in ${P().chats}.` : `It has not happened in ${P().chats} yet.`; },
+    sub: p => { const l = leccion(curso(p)), cs = casosDe(l); return cs.length ? `It has happened ${VETA.num ? VETA.num(l.veces) : l.veces} times in ${P().chats}.` : `It has not happened in ${P().chats} yet.`; },
     cabDerecha: () => puntos(3),
     pinta: p => {
-      const c = curso(p), l = leccion(c), k = l.casos[(c.caso || 0) % (l.casos.length || 1)];
+      const c = curso(p), l = leccion(c), cs = casosDe(l), k = cs[(c.caso || 0) % (cs.length || 1)];
       if (!k) return r7.tarjeta({i: 0, veta: true, de: 'What I\'ll do', texto: E().tuya.sinCaso});
       return r7.tarjeta({i: 0, de: k.nombre + ' · ' + k.dia, texto: k.paso}) +
         r7.tarjeta({i: 1, veta: true, de: soloAviso(c) ? 'I would have told you about this' : dir() ? 'This is what I would have done' : 'What I\'d have written', texto: soloAviso(c) ? k.toca : k.hice}) +
-        (l.casos.length > 1 ? r7.enlace({i: 2, texto: 'See another case', accion: 'otro'}) : '');
+        (cs.length > 1 ? r7.enlace({i: 2, texto: 'See another case', accion: 'otro'}) : '');
     },
     botonFijo: () => r7.botones({texto: 'Yes, do it this way from today', accion: 'si'}),
     acciones: {

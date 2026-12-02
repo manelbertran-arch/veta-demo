@@ -8,7 +8,7 @@
   const def0 = p => ((VETA.datos.diaA || {}).entendido || {})[p.id] || ((VETA.datos.diaA || {}).entendido || {}).tarea;
   // dirección no ve el guion de la agente (Jordi, Pere): lo entendido es SIEMPRE lo que dictó ella misma, con su cliente si es suyo
   const def = p => {
-    if (VETA.yo().papel !== 'direccion') return def0(p);
+    if (VETA.yo().papel !== 'direccion') { const g = def0(p); if (!g.cliente || (VETA.llevaAhora ? VETA.llevaAhora(g.cliente) : null) === VETA.yo().id) return g; }   // (fila 13, 1b) el guion es de quien lleva su cliente: a otra agente, como a dirección, solo lo que dictó ella
     const u = VETA.est.lee('a.ultimoDictado', null) || {}, tipo = p.id === 'nota' ? 'nota' : 'tarea', c = u.cliente && VETA.esSuyo(u.cliente) ? M.cliente(u.cliente) : null;
     const corto = c ? (c.corto || c.nombre) : '';
     return {tipo, que: String(u.texto || ''), texto: String(u.texto || ''), cliente: c ? c.id : '', dias: [], propio: true,

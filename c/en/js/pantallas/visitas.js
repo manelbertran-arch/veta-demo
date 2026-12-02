@@ -33,7 +33,7 @@
     titulo: 'Viewings',
     sub: 'Here you see what\'s coming and open the viewing that\'s next.',
     pinta: () => {
-      const l = A2().visitas();
+      const l = A2().visitas().filter(v => (VETA.llevaAhora ? VETA.llevaAhora(v.cliente) : null) === VETA.yo().id);   // (row 13, 1c) only the viewings of the viewer's clients; without them, its empty state
       if (!l.length) return r7.vacio('No visits yet.');
       const hoyISO = VETA.datos.fecha.hoyISO, [y, m, d] = hoyISO.split('-').map(Number);
       const dias = []; for (let k = 6; k >= 0; k--) dias.push(iso(new Date(y, m - 1, d - k)));

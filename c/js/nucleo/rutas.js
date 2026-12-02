@@ -211,6 +211,7 @@
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
+    if (e.def.cod === 'A4b' && !(((VETA.datos.diaA || {}).entendido || {})[e.p && e.p.id])) return true;   // (fila 13, 1b) un id que no es de un dictado no pinta nada: a Inicio
     if (!e.def.destino) return false;
     return VETA.yo().papel === 'direccion' ? deOtra(e) : (SOLO_DIRECCION.includes(e.def.destino) && !ABRE_LA_AGENTE.includes(e.def.cod) && e.def.soloPapel !== 'agente');
   };
