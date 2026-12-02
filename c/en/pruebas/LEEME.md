@@ -1,6 +1,6 @@
 # c/pruebas · arnés de la conexión de Hoy (fase 0)
 
-Correr: `node c/en/pruebas/humo.js` desde la raíz del repo (copia inglesa del humo: sirve y prueba `c/en/`; la lista de frases está en `FRASES_PROPUESTAS.md`). Solo Node y Playwright global; sin `npm install`. Sale 0 si todo pasa.
+Correr: `node c/pruebas/humo.js` desde la raíz del repo. Solo Node y Playwright global; sin `npm install`. Sale 0 si todo pasa.
 
 - `servidor_falso.js [puerto] [--origen=URL]`: API v1 falso (sesión, yo, salir, hoy, detalle, borrador, estado, resultado,
   wa-link, abrir, enviado, aprender, leido, veta-hoy) y estáticos de la raíz. `?forzar=401|404|409|422|500` (o cabecera
