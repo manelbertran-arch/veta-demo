@@ -83,7 +83,7 @@
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)
   VETA.duenoDe = ({chat, de} = {}) => {
     const cl = VETA.datos.clientes || {};
-    if (chat) { const c = Object.values(cl).find(x => x.chat === chat) || cl[chat] || cl[String(chat).split('-')[0]]; return c ? c.id : null; }
+    if (chat) { const c = Object.values(cl).find(x => x && (x.chat === chat || (x.chats || []).includes(chat))) || cl[chat]; return c ? c.id : null; }   // (fila 15) por id exacto contra la lista de chats del cliente (`chats`; `chat` vale como lista de uno), o su mismo id; sin prefijo
     if (de) {
       if (cl[de]) return de;
       const k = VETA.modelo && VETA.modelo.cosa && VETA.modelo.cosa(de); if (k && k.cliente) return k.cliente;
