@@ -103,6 +103,8 @@ html:not([data-mov=reducido]) .c-busca-l.hecho-l .c-busca-m{animation:c-late var
 .pv-cifras div:first-child{margin-top:0;padding:0 0 var(--e1);border-top:0}
 .pv-cifras b{display:block;min-width:var(--e6);margin:0;font:700 var(--f-hoja)/1.1 var(--display)}
 .pv-cifras div:first-child b{font-size:var(--f-cifra);line-height:1}
+/* C3: los títulos de sección de A8 (20 px) toman el peso 700 de las cifras de apoyo de 20 px: un estilo menos, sin tocar ninguna cifra */
+.pant-A8 .v-pres h1,.pant-A8 .pv-et,.pant-A8 .v-prop h3{font-weight:700}
 .pv-nohago{display:flex;align-items:center;gap:var(--e2,8px);min-height:48px;margin:var(--e4,16px) 16px 0;padding:0 var(--e2,8px) 0 var(--e4,16px);border-radius:var(--v-radio-card);background:var(--s1);border:1px solid var(--borde);color:var(--t1);font:700 var(--f-apoyo)/1.2 var(--body);text-align:left;cursor:pointer}
 .pv-nohago>span:first-child{flex:1}
 .pv-nohago-n{color:var(--t2);font-weight:700}
