@@ -26,6 +26,14 @@
       noHay: 'You don\'t have any commercial premises in the Eixample. It\'s logged in “Asked for what you don\'t have”.',
       pueden: [{id: 'david', sub: 'Sant Gervasi · I would give it to him'}, {id: 'marc', sub: 'Sant Gervasi'}, {id: 'montse', sub: 'Sant Gervasi', tu: true}]
     },
+    // (row 15) the unnamed number: asks about Verdi 42 (Gràcia); with the same templates as Carmen, Pau and Lucía
+    'sin-nombre': {
+      contacto: 'sin-nombre', tipo: 'contacto', zona: 'Gràcia', propone: 'laura',
+      etiqueta: 'No one has him · Gràcia',
+      pide: {texto: 'Price of the Verdi flat?', origen: 'Office WhatsApp · ' + ff('2026-11-23T08:55')},
+      paso: [{cuando: f('2026-11-23T08:55'), texto: 'Writes to the office WhatsApp'}],
+      pueden: [{id: 'laura', sub: 'Gràcia · I would give it to him'}, {id: 'anna', sub: 'Gràcia'}, {id: 'montse', sub: 'Sant Gervasi', tu: true}]
+    },
     lucia: {
       contacto: 'lucia', tipo: 'contacto', zona: 'Sant Gervasi', propone: 'marc',
       etiqueta: 'No one has her · Sant Gervasi',

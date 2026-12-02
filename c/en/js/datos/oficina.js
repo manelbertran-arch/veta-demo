@@ -77,7 +77,7 @@
     {id: 'pau-rios', nombre: 'Pau Ríos', sinDueno: true, cita: 'Do you have any commercial premises to rent in the Eixample?', cuando: f('2026-11-21T13:20'), propone: 'david'},
     {id: 'lucia', nombre: 'Lucía Gómez', sinDueno: true, cita: 'I want to sell my parents\' flat in Sant Gervasi. How do you work?', cuando: f('2026-11-23T07:40'), propone: 'marc'},
     {id: 'ramon', nombre: 'Ramon Pujol', sinDueno: false, lleva: 'teresa', cita: 'Is Thursday\'s viewing still on?', cuando: f('2026-11-22T17:30')},
-    {id: 'sin-nombre', nombre: 'Unnamed number', sinDueno: false, cita: 'Price of the Verdi flat?', cuando: f('2026-11-23T08:55')}
+    {id: 'sin-nombre', nombre: 'Unnamed number', sinDueno: true, cita: 'Price of the Verdi flat?', cuando: f('2026-11-23T08:55')}
   ];
 
   // las 12 operaciones (Clientes › Todos): 6 en marcha + 4 paradas + 1 cerrada + 1 caída

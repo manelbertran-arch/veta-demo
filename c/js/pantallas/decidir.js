@@ -22,7 +22,8 @@
   // un contacto que no lleva nadie (Pau Ríos, Lucía Gómez) es una decisión más, como Carmen: su ficha es asunto/:id
   const CONTACTO = {
     'pau-rios': {pasa: 'Nadie lo lleva · busca un local', primero: 'Yo se lo daría a David', pastilla: 'Nadie lo lleva'},
-    lucia: {pasa: 'Nadie la lleva · quiere vender', primero: 'Yo se la daría a Marc'}
+    lucia: {pasa: 'Nadie la lleva · quiere vender', primero: 'Yo se la daría a Marc'},
+    'sin-nombre': {pasa: 'Nadie lo lleva', primero: 'Yo se lo daría a Laura', pastilla: 'Nadie lo lleva'}
   };
   const cosa = e => {
     if (e.tipo === 'contacto') return Object.assign({cara: e.x.id, nombre: e.x.nombre, pasa: 'Contacto nuevo', pastilla: 'Nadie la lleva', ir: 'asunto/' + e.x.id}, CONTACTO[e.x.id]);

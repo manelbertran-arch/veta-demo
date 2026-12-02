@@ -26,6 +26,14 @@
       noHay: 'No tenéis ningún local en el Eixample. Queda apuntado en «Piden lo que no tenéis».',
       pueden: [{id: 'david', sub: 'Sant Gervasi · yo se lo daría'}, {id: 'marc', sub: 'Sant Gervasi'}, {id: 'montse', sub: 'Sant Gervasi', tu: true}]
     },
+    // (fila 15) el número sin nombre: pregunta por Verdi 42 (Gràcia); con las mismas plantillas que Carmen, Pau y Lucía
+    'sin-nombre': {
+      contacto: 'sin-nombre', tipo: 'contacto', zona: 'Gràcia', propone: 'laura',
+      etiqueta: 'No lo lleva nadie · Gràcia',
+      pide: {texto: '¿Precio del piso de Verdi?', origen: 'WhatsApp de la oficina · ' + ff('2026-11-23T08:55')},
+      paso: [{cuando: f('2026-11-23T08:55'), texto: 'Escribe al WhatsApp de la oficina'}],
+      pueden: [{id: 'laura', sub: 'Gràcia · yo se lo daría'}, {id: 'anna', sub: 'Gràcia'}, {id: 'montse', sub: 'Sant Gervasi', tu: true}]
+    },
     lucia: {
       contacto: 'lucia', tipo: 'contacto', zona: 'Sant Gervasi', propone: 'marc',
       etiqueta: 'No la lleva nadie · Sant Gervasi',
