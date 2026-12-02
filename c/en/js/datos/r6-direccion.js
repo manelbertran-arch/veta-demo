@@ -250,7 +250,7 @@
     const o = base(id); if (!o) return;
     if (o.contacto) { X.asigna(id, a); return; }
     const t = X.lee('opLleva', {});
-    if (a === o.lleva) delete t[id]; else t[id] = {a, hora: VETA.ahora()};
+    if (a === o.lleva) delete t[id]; else t[id] = {a, hora: VETA.ahora(), desde: VETA.ahoraISO(), de: llevaOp(id)};
     X.guarda('opLleva', t);
   };
   const apunta = (clave, id, texto) => { const t = X.lee(clave, {}); (t[id] = t[id] || []).push({texto, hora: VETA.ahora()}); X.guarda(clave, t); };

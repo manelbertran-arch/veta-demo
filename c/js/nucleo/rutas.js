@@ -197,7 +197,8 @@
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
     const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // y que esté de verdad en su cola (c-carmen solo entra en la de laura cuando dirección se la asigna)
-    const lleva = c ? VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // sin dueño (ni asignado) es de dirección: tampoco lo abre una agente
+    const X = VETA.dir, cambio = c && X && X.lee ? (X.lee('opLleva', {}) || {})[id] : null, teresa = c && c.lleva === 'teresa' && X && X.cartera && X.cartera() && X.llevaOp ? X.llevaOp(id) : null;   // lo que dirección reasignó en vivo (una operación, o la cartera de Teresa ya pasada) manda sobre el dato: la entrante lo abre y la saliente ya no
+    const lleva = c ? (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // sin dueño (ni asignado) es de dirección: tampoco lo abre una agente
     return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
   };
   const vedada = ruta => {

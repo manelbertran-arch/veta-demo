@@ -153,11 +153,11 @@
       const p = VETA.dir.persona(a), nombre = ((D.contactos || []).find(x => x.id === id) || {}).nombre || id;
       const linea = a === 'montse' ? nombre + ' · you have it' : nombre + ', assigned to ' + p.corto;
       if (id === 'carmen') {
-        if (a === 'laura') M().marca('d-carmen', 'hecha', {a, linea: 'Carmen López, assigned to Laura'});
-        else M().marca('d-carmen', 'quitada', {a, linea: a === 'montse' ? 'Carmen López · you handle her' : 'Carmen López, assigned to ' + p.corto});
+        if (a === 'laura') M().marca('d-carmen', 'hecha', {a, desde: VETA.ahoraISO(), de: null, linea: 'Carmen López, assigned to Laura'});
+        else M().marca('d-carmen', 'quitada', {a, desde: VETA.ahoraISO(), de: null, linea: a === 'montse' ? 'Carmen López · you handle her' : 'Carmen López, assigned to ' + p.corto});
         return;
       }
-      const t = lee('asignados', {}); t[id] = {a, hora: VETA.ahora(), linea: id === 'lucia' ? linea.replace('asignado', 'asignada') : linea}; guarda('asignados', t);
+      const t = lee('asignados', {}); t[id] = {a, hora: VETA.ahora(), desde: VETA.ahoraISO(), de: null, linea: id === 'lucia' ? linea.replace('asignado', 'asignada') : linea}; guarda('asignados', t);
     },
     desasigna: id => {
       if (id === 'carmen') { M().deshaz('d-carmen'); return; }

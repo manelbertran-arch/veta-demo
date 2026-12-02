@@ -197,7 +197,8 @@
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
     const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // and it must really be in her queue (c-carmen only enters laura's when management assigns it to her)
-    const lleva = c ? VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // no owner (and not assigned) means it belongs to management: an agent does not open it either
+    const X = VETA.dir, cambio = c && X && X.lee ? (X.lee('opLleva', {}) || {})[id] : null, teresa = c && c.lleva === 'teresa' && X && X.cartera && X.cartera() && X.llevaOp ? X.llevaOp(id) : null;   // what management reassigned live (an operation, or Teresa's portfolio once passed) overrides the data: the new owner opens it and the previous one no longer does
+    const lleva = c ? (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // no owner (and not assigned) means it belongs to management: an agent does not open it either
     return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
   };
   const vedada = ruta => {

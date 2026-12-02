@@ -21,6 +21,8 @@
     const m = INICIO + corre + (desfaseMin || 0);
     return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
   };
+  // the same time with its full date (“2026-11-23T09:41”): stored by a reassignment (row 11); never painted
+  VETA.ahoraISO = () => { const [h, mi] = VETA.ahora().split(':'); return ((VETA.datos.fecha || {}).hoyISO || '') + 'T' + h.padStart(2, '0') + ':' + mi; };
 
   // ---- fechas y horas: un solo formato en toda la app (ronda 8, 6.3). Tres formas cerradas; nadie escribe una fecha a mano ----
   //   VETA.fecha.corta('2026-11-25')        → “Mié 25”   la cola de una fila y cualquier sitio estrecho. Hoy, ayer y mañana → “Hoy”, “Ayer”, “Mañana”;
