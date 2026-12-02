@@ -108,7 +108,7 @@
   };
   VETA.pantalla('A8', {
     titulo: 'Veta',
-    sub: 'Lo que Veta te propone, lo que ya hace por ti y cómo aprende.',
+    sub: 'Lo que Veta propone, lo que hace por ti y cómo aprende.',
     pinta: () => {
       const v = V(), pr = C.propuestas(), hago = C.hago(), fuera = C.noHago(), apr = C.aprendidoN(), cf = cifrasHoy();
       const props = pr.map(x => v.propuesta({titulo: C.corto(x.id), n: x.veces, vez: `Lo has hecho <b>${vecesTexto(x.veces)}</b>`, boton: 'Ver este trabajo', ir: 'regla/' + x.id}));

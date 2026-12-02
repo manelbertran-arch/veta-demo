@@ -12,7 +12,7 @@
     const u = VETA.est.lee('a.ultimoDictado', null) || {}, tipo = p.id === 'nota' ? 'nota' : 'tarea', c = u.cliente && VETA.esSuyo(u.cliente) ? M.cliente(u.cliente) : null;
     const corto = c ? (c.corto || c.nombre) : '';
     return {tipo, que: String(u.texto || ''), texto: String(u.texto || ''), cliente: c ? c.id : '', dias: [], propio: true,
-      pie: tipo === 'tarea' ? 'I keep an eye on it. I will put it in your calendar if you ask me.' : c ? 'It stays in their History.' : 'It stays in your notes.',
+      pie: tipo === 'tarea' ? 'I watch it. It goes in your calendar if asked.' : c ? 'It stays in their History.' : 'It stays in your notes.',
       linea: tipo === 'tarea' ? 'Saved · Your task' : c ? 'Saved · Note on ' + corto + '\'s page' : 'Saved · Your note'};
   };
   const idLocal = e => 'a-' + e.tipo + '-' + e.cliente;

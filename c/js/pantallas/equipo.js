@@ -22,7 +22,7 @@
 
   VETA.pantalla('G1', {
     titulo: 'Equipo',
-    sub: 'Quién está en la oficina y a quién pasarle clientes.',
+    sub: 'Quién está y a quién pasarle clientes.',
     pinta: () => {
       const e = X.equipoOps(), yo = VETA.yo().id;
       const todas = X.ops(), sin = todas.filter(o => o.mirar && o.aviso && o.aviso.tipo === 'sin-contestar').length;

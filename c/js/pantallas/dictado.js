@@ -12,7 +12,7 @@
     const u = VETA.est.lee('a.ultimoDictado', null) || {}, tipo = p.id === 'nota' ? 'nota' : 'tarea', c = u.cliente && VETA.esSuyo(u.cliente) ? M.cliente(u.cliente) : null;
     const corto = c ? (c.corto || c.nombre) : '';
     return {tipo, que: String(u.texto || ''), texto: String(u.texto || ''), cliente: c ? c.id : '', dias: [], propio: true,
-      pie: tipo === 'tarea' ? 'La vigilo yo. Te la pongo en el calendario si me lo pides.' : c ? 'Queda en su Historia.' : 'Queda en tus notas.',
+      pie: tipo === 'tarea' ? 'La vigilo yo. Si quieres, la pongo en el calendario.' : c ? 'Queda en su Historia.' : 'Queda en tus notas.',
       linea: tipo === 'tarea' ? 'Guardada · Tu tarea' : c ? 'Guardada · Nota en la ficha de ' + corto : 'Guardada · Nota tuya'};
   };
   const idLocal = e => 'a-' + e.tipo + '-' + e.cliente;
@@ -24,7 +24,7 @@
 
   VETA.pantalla('A4b', {
     titulo: 'Lo que he entendido',
-    // la promesa va sobre el botón: «La vigilo yo. Te la pongo en el calendario si me lo pides.» / «Queda en su Historia.»
+    // la promesa va sobre el botón: «La vigilo yo. Si quieres, la pongo en el calendario.» / «Queda en su Historia.»
     nota: p => (VETA.A.local(idLocal(def(p))) ? '' : def(p).pie),
     pinta: p => {
       const e = def(p), g = VETA.A.local(idLocal(e)), tarea = e.tipo === 'tarea';
