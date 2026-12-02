@@ -99,4 +99,69 @@
       }
     }
   });
+
+  // ---- con servidor: #/tarjeta/<id>/mensaje, cambiar el mensaje de una tarjeta de Hoy (POST hoy/{id}/borrador con el sello leído) ----
+  // Lo que la agente teclea vive en VETA.cn.BORR[id] hasta que el servidor lo guarda: ningún error se lo quita. El sello se descarta al releer la tarjeta.
+  if (VETA.conectado()) {
+    const cn = VETA.cn, A = VETA.adaptador;
+    const tuMensaje = txt => r7.tarjeta({de: 'Your message', texto: txt, clase: 'cn-msg'});
+    const ponAviso = (st, txt) => { st.edAviso = txt; const n = VETA.$('#cn-ed-err'); if (n) { n.textContent = txt; n.hidden = !txt; } };
+    const botonGuarda = on => { const b = VETA.$('[data-accion=cn-guarda]'); if (b) b.disabled = !on; };
+    VETA.pantalla('CN2', {
+      ruta: 'tarjeta/:id/mensaje', destino: 'hoy', centra: false,
+      titulo: 'Change the message',
+      padreRuta: p => 'tarjeta/' + p.id,
+      pinta: p => {
+        const st = cn.DET[p.id], b = cn.BORR[p.id];
+        if (!st || st.fase === 'nuevo' || st.fase === 'cargando') return `<div class="cn-estado" role="status" aria-busy="true"><p>Loading…</p></div>`;
+        if (st.fase === 'error') return `<div class="cn-estado" role="alert"><p>${esc(st.error)}</p>` + UI.boton({tipo: 'secundario', texto: 'Try again', accion: 'cn-ed-reintenta', ancho: false}) + '</div>';
+        if (st.fase === 'quitada') return `<p class="cn-aviso cn-error" role="alert">${esc(st.aviso)}</p>` + (b && b.texto.trim() ? tuMensaje(b.texto) : '');
+        if (!A.puedeEditar(st.t)) { // sin sello (o ya no íntegro): solo lectura, y lo que había tecleado sigue a la vista
+          return `<p class="cn-aviso cn-error" role="alert">${esc(A.fraseError({codigo: 'conflicto', motivo: 'no_editable'}, 'guardar'))}</p>` + (b && b.texto.trim() ? tuMensaje(b.texto) : '');
+        }
+        const valor = b ? b.texto : st.t.borrador;
+        return `<p class="cn-aviso cn-error" id="cn-ed-err" role="alert"${st.edAviso ? '' : ' hidden'}>${esc(st.edAviso || '')}</p>` +
+          (st.cambiado ? r7.tarjeta({de: 'It is now saved like this', texto: st.t.borrador, clase: 'cn-msg'}) : '') +
+          `<div class="campo a-msg"><label class="campo-e" for="a-msg">Your message</label><div class="campo-caja"><textarea id="a-msg" class="campo-i" rows="3">\n${esc(valor)}</textarea></div></div>`;
+      },
+      botonFijo: p => {
+        const st = cn.DET[p.id]; if (!st) return '';
+        if (st.fase === 'quitada') return r7.sigue();
+        return st.fase === 'ok' && A.puedeEditar(st.t) ? r7.botones({texto: 'Save the message', accion: 'cn-guarda'}) : '';
+      },
+      alMontar: (el, p) => {
+        const st = cn.detDe(p.id);
+        if (st.fase === 'nuevo') cn.carga(p.id);
+        const t = el.querySelector('#a-msg'); if (!t) return;
+        crece(t);
+        t.addEventListener('input', () => { crece(t); cn.BORR[p.id] = {texto: t.value}; }); // sin repintar: no se pierde ni el cursor ni nada
+      },
+      acciones: {
+        'cn-ed-reintenta'(ev, el, p) { cn.detDe(p.id).fase = 'nuevo'; VETA.repinta(); },
+        'cn-guarda'(ev, el, p) {
+          const st = cn.DET[p.id]; if (!st || st.fase !== 'ok' || st.guardando || !A.puedeEditar(st.t)) return;
+          const ta = VETA.$('#a-msg'), texto = ta ? ta.value : (cn.BORR[p.id] || {texto: st.t.borrador}).texto, id = p.id, mia = cn.gen();
+          if (texto === st.t.borrador) { delete cn.BORR[id]; VETA.atras(); return; } // nada que guardar
+          cn.BORR[id] = {texto}; ponAviso(st, ''); st.guardando = true; botonGuarda(false);
+          VETA.api.guardarBorrador(id, texto, st.t.sello).then(d => {
+            if (mia !== cn.gen()) return; st.guardando = false;
+            if (!d || d.id !== id || typeof d.borrador_integro !== 'boolean') { botonGuarda(true); return ponAviso(st, A.FALLO); } // el servidor no confirmó: no se da por guardado
+            delete cn.BORR[id]; st.cambiado = false; st.edAviso = ''; st.vale = false; st.bloqueo = false; // otro mensaje: el vale de WhatsApp de antes ya no vale
+            if (d.borrador_integro === true && typeof d.borrador_sello === 'string' && d.borrador_sello) Object.assign(st, {t: Object.assign({}, st.t, {borrador: texto, sello: d.borrador_sello, integro: true}), t0: Date.now(), aprende: 'pregunta'}); // «¿Lo escribo siempre así?» solo tras un cambio guardado
+            else st.fase = 'nuevo'; // guardado, pero ya no es íntegro (p. ej. un teléfono tecleado): se relee lo que sirve
+            VETA.atras(); // vuelve a la tarjeta
+          }, e => {
+            if (mia !== cn.gen()) return; st.guardando = false; botonGuarda(true);
+            if (e && e.codigo === 'sin_sesion') return VETA.sesionCaducada();
+            const frase = A.fraseError(e, 'guardar');
+            if (e && e.codigo === 'no_existe') return cn.quita(id, frase);
+            if (e && e.codigo === 'conflicto') { // alguien cambió la tarjeta: se relee, se le dice y se le enseña lo guardado; su texto sigue en la caja y no se pisa nada sin otro toque suyo
+              st.cambiado = e.motivo === 'borrador_cambiado'; ponAviso(st, frase); cn.carga(id); return;
+            }
+            ponAviso(st, frase);
+          });
+        }
+      }
+    });
+  }
 })();

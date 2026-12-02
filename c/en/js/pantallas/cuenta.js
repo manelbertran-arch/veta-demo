@@ -8,6 +8,7 @@
   'use strict';
   const UI = VETA.UI, M = VETA.modelo, C = VETA.c;
   const R7 = () => VETA.r7;
+  let cargandoYo = false;
   const existe = r => { try { return !!VETA.MAPA && Object.values(VETA.MAPA).some(m => m.ruta === r); } catch (e) { return false; } };
 
   // ---- A15 · Cuenta ----
@@ -15,8 +16,16 @@
   // En dirección, “Conexiones y ajustes” y “Tus avisos” cuelgan de aquí; el primer día y el mapa salen de los chats de la agente.
   VETA.pantalla('A15', {
     titulo: 'Account',
-    sub: () => { const yo = VETA.yo(), acceso = yo.papel === 'direccion' ? 'Management and agent' : 'Agent'; return `${yo.nombre} · ${acceso} · ${(VETA.datos.oficinas[yo.oficina] || {}).nombre || ''} office`; },
+    sub: () => { if (VETA.conectado()) return typeof (VETA.sesionYo || {}).oficina === 'string' ? VETA.sesionYo.oficina : ''; const yo = VETA.yo(), acceso = yo.papel === 'direccion' ? 'Management and agent' : 'Agent'; return `${yo.nombre} · ${acceso} · ${(VETA.datos.oficinas[yo.oficina] || {}).nombre || ''} office`; },
+    // con servidor: solo la oficina que dice el servidor y «Cerrar sesión» (lo demás de Cuenta es de la maqueta)
+    alMontar: () => {
+      if (!VETA.conectado() || VETA.sesionYo || cargandoYo) return;
+      cargandoYo = true;
+      VETA.api.yo().then(y => { cargandoYo = false; VETA.sesionYo = y; VETA.repinta(); }, e => { cargandoYo = false; if (e && e.codigo === 'sin_sesion') VETA.sesionCaducada(); });
+    },
     pinta: () => {
+      if (VETA.conectado()) return R7().lista([{nombre: 'Sign out', accion: 'cierra-sesion'}], {rotulo: 'Leave', i: 1}) +
+        `<p class="r7-nota" data-i="2">This also signs you out on the web and on your other devices.</p>`;
       const R = R7(), dir = VETA.yo().papel === 'direccion', desc = C.lee('desconectado', false), inicio = C.inicio();
       return (desc ? R.hecho({texto: 'WhatsApp disconnected', hora: desc, deshacer: 'reconecta', vt: 'c-confirma'}) : '') +
         R.lista([{nombre: 'How Veta works', ir: 'que-hace'}], {i: 1}) +
