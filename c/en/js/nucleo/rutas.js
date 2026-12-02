@@ -203,10 +203,10 @@
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     if (!c) { const pid = e.p && e.p.id; return !!(pid && pid !== '-' && !VETA.conectado() && !(VETA.modelo.cosa && VETA.modelo.cosa(pid)) && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // an identifier that belongs to no client, card or visit: for an agent, the same as somebody else's
-    const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
-    const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // and it must really be in her queue (c-carmen only enters laura's when management assigns it to her)
     const lleva = c ? llevaAhora(id) : null;
-    return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
+    if (!c || lleva === VETA.yo().id) return false;
+    const pid = e.p && e.p.id, suya = ['A2', 'A23'].includes(e.def.cod) && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid && ['por-hacer', 'pregunta-envio'].includes(x.estado));   // (row 13, 1e) if the client is not hers, she only opens the route of a pending item in HER queue (the card or the message), never the file
+    return !suya;
   };
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;

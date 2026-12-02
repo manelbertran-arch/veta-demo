@@ -57,6 +57,10 @@
   M.cosa = id => mezcla(base(id));
   M.cola = quien => {
     const d = D(); let lista = (d.cola[quien] || []).slice();
+    // (fila 13, 1f) tras un traspaso, lo pendiente de la saliente en ese cliente es de la entrante (d.cosasPasadas: autora, de, a y desde)
+    const pas = VETA.est.lee('d.cosasPasadas', {});
+    lista = lista.filter(c => !(pas[c.id] && pas[c.id].a !== quien));
+    Object.keys(pas).forEach(id => { if (pas[id].a !== quien) return; const c = Object.values(d.cola).flat().find(x => x && x.id === id); if (c && !lista.includes(c)) lista.push(c); });
     if (quien === 'laura' && flag('carmen-asignada', false) && d.colaExtra['c-carmen']) lista.push(d.colaExtra['c-carmen']);
     const f = fuera();
     return lista.filter(c => !f.includes(c.cliente)).map(mezcla);
@@ -111,7 +115,7 @@
   // filtro: nada (todos) · 'a-la-vista' · 'al-dia' (al día y cerrados) · un estado · una función
   M.clientes = (quien, filtro) => {
     const todos = Object.keys(D().clientes || {}).map(M.cliente);
-    let l = todos.filter(c => !c.fuera && (quien === 'oficina' ? true : c.lleva === quien && c.cartera !== false));
+    let l = todos.filter(c => !c.fuera && (quien === 'oficina' ? true : (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === quien && c.cartera !== false));
     if (filtro === 'a-la-vista') l = l.filter(c => !['al-dia', 'cerrado'].includes(c.estado));
     else if (filtro === 'al-dia') l = l.filter(c => ['al-dia', 'cerrado'].includes(c.estado));
     else if (typeof filtro === 'function') l = l.filter(filtro);

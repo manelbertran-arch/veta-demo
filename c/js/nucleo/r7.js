@@ -16,7 +16,7 @@
   // ---- R9 · las cuentas ----
   // Cada cifra sale de lo que la app ya enseña dentro (VETA.r6.tocan, VETA.dir.ops, M.decisiones…). Si tu pantalla cuenta
   // otra cosa, cambia aquí su fuente (VETA.r7.fuentes.visitas = quien => n) y la caja y tu pantalla dirán lo mismo.
-  const mios = q => Object.values(D().clientes || {}).filter(c => c && !c.fuera && c.lleva === q && c.cartera !== false);
+  const mios = q => Object.values(D().clientes || {}).filter(c => c && !c.fuera && (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === q && c.cartera !== false);
   const esperan = q => M().pendientes(q).map(c => c.cliente).filter(Boolean);
   const ops = () => (VETA.dir && VETA.dir.ops ? VETA.dir.ops() : []);
   const equipo = () => (VETA.dir && VETA.dir.equipoOps ? VETA.dir.equipoOps().todos.map(x => x.id) : []);

@@ -203,10 +203,10 @@
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     if (!c) { const pid = e.p && e.p.id; return !!(pid && pid !== '-' && !VETA.conectado() && !(VETA.modelo.cosa && VETA.modelo.cosa(pid)) && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // un identificador que no es de ningún cliente, ni de ninguna cosa ni visita: para la agente, igual que uno ajeno
-    const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
-    const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // y que esté de verdad en su cola (c-carmen solo entra en la de laura cuando dirección se la asigna)
     const lleva = c ? llevaAhora(id) : null;
-    return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
+    if (!c || lleva === VETA.yo().id) return false;
+    const pid = e.p && e.p.id, suya = ['A2', 'A23'].includes(e.def.cod) && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid && ['por-hacer', 'pregunta-envio'].includes(x.estado));   // (fila 13, 1e) si el cliente no es suyo, solo abre la ruta de un elemento pendiente que esté en SU cola (la tarjeta o el mensaje), nunca la ficha
+    return !suya;
   };
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;

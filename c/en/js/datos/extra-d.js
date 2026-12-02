@@ -149,6 +149,12 @@
       const x = lee('asignados', {})[id];
       return x || null;
     },
+    // (row 13, 1f) the outgoing agent's pending items on the client pass to the incoming one; the original author, from, to and since are kept. Going back returns them
+    pasaPendientes: (id, de, a) => {
+      if (!de || !a || de === a) return; const t = lee('cosasPasadas', {}), desde = VETA.ahoraISO();
+      Object.values(VETA.datos.cola || {}).flat().filter(k => k && k.cliente === id).forEach(k => { const actual = t[k.id] ? t[k.id].a : k.quien; if (actual !== de) return; if (a === k.quien) delete t[k.id]; else t[k.id] = {autora: k.quien, de, a, desde}; });
+      guarda('cosasPasadas', t);
+    },
     asigna: (id, a) => {
       const antes = (VETA.dir.asignado(id) || {}).a || null;   // the current owner BEFORE reassigning (null: nobody)
       const p = VETA.dir.persona(a), nombre = ((D.contactos || []).find(x => x.id === id) || {}).nombre || id;
@@ -158,6 +164,7 @@
         else M().marca('d-carmen', 'quitada', {a, desde: VETA.ahoraISO(), de: antes, linea: a === 'montse' ? 'Carmen López · you handle her' : 'Carmen López, assigned to ' + p.corto});
         return;
       }
+      VETA.dir.pasaPendientes(id, antes, a);
       const t = lee('asignados', {}); t[id] = {a, hora: VETA.ahora(), desde: VETA.ahoraISO(), de: antes, linea: id === 'lucia' ? linea.replace('asignado', 'asignada') : linea}; guarda('asignados', t);
     },
     desasigna: id => {

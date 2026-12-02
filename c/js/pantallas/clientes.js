@@ -17,7 +17,7 @@
   // lo que se escribe y el filtro elegido (viven mientras la pestaña esté abierta); foco: el buscador está tocado
   const st = {q: '', vista: 'todos', foco: false};
 
-  const mios = () => Object.keys(D.clientes).map(id => B.cli(id)).filter(c => c && !c.fuera && c.lleva === VETA.yo().id && c.cartera !== false);
+  const mios = () => Object.keys(D.clientes).map(id => B.cli(id)).filter(c => c && !c.fuera && (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === VETA.yo().id && c.cartera !== false);
   // te necesita = está en lo que te toca hoy: las mismas personas que el Inicio
   const hoyIds = () => [...new Set(r7.quienes('hoy'))];
   const necesita = (c, s) => (Array.isArray(s) ? s : hoyIds()).includes(c.id);
