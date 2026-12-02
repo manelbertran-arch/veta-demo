@@ -192,7 +192,7 @@
   // y la agente no abre lo de la cartera de otra agente (ficha, papeles, historia, nota, visita, mensaje, tarjeta, informe), que sale del dueño del cliente; ni «Tus avisos» (G6), que es de dirección
   const DE_UN_CLIENTE = ['A2', 'A4', 'A5p', 'A6', 'A6d', 'A12', 'A16', 'A22', 'A23', 'A24'];
   const deOtraAgente = e => {
-    if (e.def.cod === 'G6') return true;
+    if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b y G7c: pantallas de dirección sin destino (avisos, conexiones, confianza, piloto)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)

@@ -192,7 +192,7 @@
   // and an agent does not open another agent's portfolio (file, papers, history, note, visit, message, card, report), which comes from the client's owner; nor "Your alerts" (G6), which is for management
   const DE_UN_CLIENTE = ['A2', 'A4', 'A5p', 'A6', 'A6d', 'A12', 'A16', 'A22', 'A23', 'A24'];
   const deOtraAgente = e => {
-    if (e.def.cod === 'G6') return true;
+    if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b and G7c: management screens with no destination (alerts, connections, trust, pilot)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
