@@ -202,6 +202,7 @@
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b and G7c: management screens with no destination (alerts, connections, trust, pilot)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
+    if (!c) { const pid = e.p && e.p.id; return !!(pid && pid !== '-' && !VETA.conectado() && !(VETA.modelo.cosa && VETA.modelo.cosa(pid)) && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // an identifier that belongs to no client, card or visit: for an agent, the same as somebody else's
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
     const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // and it must really be in her queue (c-carmen only enters laura's when management assigns it to her)
     const lleva = c ? llevaAhora(id) : null;
@@ -213,6 +214,9 @@
     if (!e.def.destino) return false;
     return VETA.yo().papel === 'direccion' ? deOtra(e) : (SOLO_DIRECCION.includes(e.def.destino) && !ABRE_LA_AGENTE.includes(e.def.cod) && e.def.soloPapel !== 'agente');
   };
+  // (row 14, B) for an agent, the route of somebody else's client and one that does not exist get the SAME answer: the empty file card, at the same address
+  const NO_HAY = 'cliente/-';
+  const destinoVedada = ruta => { const e = VETA.yo().papel !== 'direccion' && !VETA.conectado() ? resuelve(redirige(ruta, true)) : null; return e && DE_UN_CLIENTE.includes(e.def.cod) ? NO_HAY : INICIO; };
   VETA.vedada = vedada;   // “Cómo funciona Veta” (A19) filtra con esto las filas que cada papel no puede abrir
   // ronda 8 · los sitios de la barra (y del menú de ordenador): Inicio y las raíces del papel (agente: cinco más Hoy = seis; dirección: tres más Inicio); en el centro, el micro (Dictar).
   // “hoy” y “decidir” ya no son sitios (son el Inicio); sus nombres se quedan en SITIOS por si alguien los lee.
@@ -521,7 +525,7 @@
     if (!e) { VETA.aviso('That screen doesn\'t exist yet.'); return; }
     sueltaTodo();
     // sin permiso, o al acabar de entrar (portada, entrar, primer día): se aterriza en Inicio
-    if (vedada(ruta) || (actual && esPre(actual) && esRaiz(e))) { ruta = INICIO; e = resuelve(ruta); }
+    if (vedada(ruta) || (actual && esPre(actual) && esRaiz(e))) { ruta = vedada(ruta) ? destinoVedada(ruta) : INICIO; e = resuelve(ruta); }
     guardaScroll();
     const k = pila.findIndex(x => x.ruta === ruta), L = pila.length;
     if (L && k === L - 1) { if (!actual) pinta(null); return; }
@@ -583,7 +587,7 @@
     const anima = d => (gesto() ? null : d);
     const e0 = resuelve(ruta);
     if (!st || !st.veta || !e0 || vedada(ruta) || redirige(ruta, true) !== ruta) {   // dirección escrita a mano o enlace: camino nuevo por el mapa (V5)
-      const r = e0 && !vedada(ruta) ? redirige(ruta) : (VETA.dentro() ? INICIO : VETA.rutaSinSesion());
+      const r = e0 && !vedada(ruta) ? redirige(ruta) : (VETA.dentro() ? (e0 ? destinoVedada(ruta) : INICIO) : VETA.rutaSinSesion());
       pila = []; camino(r).forEach((x, i) => { pila.push(x); pon(x.ruta, i, i === 0); });
       pinta('adelante'); return;
     }
@@ -757,7 +761,7 @@
     // sin sesión (nadie ha entrado aún, o cerró sesión) se empieza siempre por la marca y el idioma (E1)
     if (!ruta || !resuelve(ruta)) ruta = VETA.dentro() ? INICIO : VETA.rutaSinSesion();
     ruta = redirige(ruta);
-    if (vedada(ruta)) ruta = INICIO;
+    if (vedada(ruta)) ruta = destinoVedada(ruta);
     // recarga: el camino guardado sigue valiendo si acaba aquí y el historial lo acompaña; si no (entrada en frío), se reconstruye por el mapa (V5)
     const top = pila.length ? pila[pila.length - 1] : null, st = history.state;
     const sano = top && top.ruta === ruta && !nuevo && st && st.veta && st.n === pila.length - 1 && (pila[0].ruta === INICIO || esPre(resuelve(pila[0].ruta))) &&
