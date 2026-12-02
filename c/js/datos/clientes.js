@@ -6,57 +6,57 @@
 (function () {
   'use strict';
   const D = VETA.datos;
-  const c = (id, o) => Object.assign({id, lleva: 'laura', cartera: true, historia: [], documentos: []}, o);
+  const c = (id, o) => Object.assign({id, lleva: null, cartera: true, historia: [], documentos: []}, o), deLaura = (id, o) => c(id, Object.assign({lleva: 'laura'}, o));
   // las fechas no se escriben a mano: f('2026-11-21') → «Sáb 21» (cola de una fila) · ff(…) → «sáb 21» (dentro de una frase)
   const f = iso => VETA.fecha.corta(iso), ff = iso => VETA.fecha.corta(iso, {frase: true});
 
   D.clientes = {
     // ---- Laura · ficha completa ----
-    marta: c('marta', {nombre: 'Marta Puig', corto: 'Marta', tel: '634 90 56 21', foto: 'marta', quienEs: 'Compradora; busca 3 habitaciones en Gràcia', estado: 'te-toca',
+    marta: deLaura('marta', {nombre: 'Marta Puig', corto: 'Marta', tel: '634 90 56 21', foto: 'marta', quienEs: 'Compradora; busca 3 habitaciones en Gràcia', estado: 'te-toca',
       operacion: {tipo: 'compra', fase: 1, texto: 'La compra · Contacto · paso 1 de 5'}, siguiente: {texto: 'Contestar a Marta', cosa: 'c-marta'},
       encajan: {titulo: 'Pisos que le encajan · 1', pisos: ['verdi']},
       historia: [{cuando: f('2026-11-22T18:42'), tipo: 'Mensaje', texto: 'Pide ver el piso de Gràcia'}], chat: 'marta'}),
-    elena: c('elena', {nombre: 'Elena Vives', corto: 'Elena', tel: '655 21 70 34', foto: 'elena', quienEs: 'Compradora; busca 2 habitaciones con luz', estado: 'te-toca',
+    elena: deLaura('elena', {nombre: 'Elena Vives', corto: 'Elena', tel: '655 21 70 34', foto: 'elena', quienEs: 'Compradora; busca 2 habitaciones con luz', estado: 'te-toca',
       operacion: {tipo: 'compra', fase: 2, texto: 'La compra · Visitas · paso 2 de 5'}, siguiente: {texto: 'Visita hoy a las 9:00 en Verdi 42', boton: {texto: 'Cuéntame cómo ha ido', ir: 'visita/elena'}, cosa: 'c-elena'},
       documentos: [{texto: 'Nómina, para el banco', estado: 'falta', fecha: ff('2026-11-25')}],
       historia: [{cuando: f('2026-11-16'), tipo: 'Mensaje', texto: '«El miércoles te paso la nómina»'}, {cuando: f('2026-10-28'), tipo: 'Mensaje', texto: '«Esta semana estoy liada»'}], chat: 'elena'}),
-    pere: c('pere', {nombre: 'Pere Soler', corto: 'Pere', tel: '612 48 39 07', foto: 'pere', quienEs: 'Propietario del piso de Verdi 42', estado: 'te-toca', piso: 'verdi',
+    pere: deLaura('pere', {nombre: 'Pere Soler', corto: 'Pere', tel: '612 48 39 07', foto: 'pere', quienEs: 'Propietario del piso de Verdi 42', estado: 'te-toca', piso: 'verdi',
       operacion: {tipo: 'venta', fase: 3, texto: 'La venta · Visitas · paso 3 de 5'}, siguiente: {texto: 'Enviarle el informe de la semana.', boton: {texto: 'Ver el informe para Pere', ir: 'informe/pere'}, cosa: 'c-pere'},
       encajan: {titulo: 'Compradores que encajan · 2', clientes: ['marta', 'toni']},
       documentos: [{texto: 'Certificado energético', estado: 'falta', fecha: ff('2026-11-27')}],
       historia: [{cuando: f('2026-11-21T21:10'), tipo: 'Mensaje', texto: '«Bajo a 385.000 €, no menos.»'}, {cuando: f('2026-11-16'), tipo: 'Informe', texto: 'Informe de la semana enviado'}], chat: 'pere'}),
-    jordi: c('jordi', {nombre: 'Jordi Ferrer', corto: 'Jordi', tel: '609 77 14 52', foto: 'jordi', quienEs: 'Comprador; piso de Sants, c/ Olzinelles', estado: 'te-toca', piso: 'olzinelles',
+    jordi: deLaura('jordi', {nombre: 'Jordi Ferrer', corto: 'Jordi', tel: '609 77 14 52', foto: 'jordi', quienEs: 'Comprador; piso de Sants, c/ Olzinelles', estado: 'te-toca', piso: 'olzinelles',
       operacion: {tipo: 'compra', fase: 2, texto: 'La compra · Visitas · paso 2 de 5'}, siguiente: {texto: 'Pasarle el informe del piso antes del jueves', cosa: 'c-jordi'},
       documentos: [{texto: 'Nota simple de Olzinelles', estado: 'falta', fecha: ff('2026-11-30'), nota: 'Pedida al Registro'}],
       historia: [{cuando: f('2026-11-20T12:05'), tipo: 'Mensaje', texto: 'Pide el informe del piso'}, {cuando: f('2026-11-20T12:20'), tipo: 'Tú', texto: '«Claro, te lo paso antes del jueves.»'}], chat: 'jordi'}),
-    nuria: c('nuria', {nombre: 'Núria Camps', corto: 'Núria', tel: '678 03 92 15', foto: 'nuria', quienEs: 'Compradora; busca en Sant Antoni, con balcón', estado: 'oportunidad',
+    nuria: deLaura('nuria', {nombre: 'Núria Camps', corto: 'Núria', tel: '678 03 92 15', foto: 'nuria', quienEs: 'Compradora; busca en Sant Antoni, con balcón', estado: 'oportunidad',
       operacion: {tipo: 'compra', fase: 1, texto: 'La compra · Contacto · paso 1 de 5'}, siguiente: {texto: 'Contarle el piso de Sant Antoni', cosa: 'c-nuria'},
       encajan: {titulo: 'Pisos que le encajan · 1', pisos: ['santantoni']},
       historia: [{cuando: f('2026-11-03T20:15'), tipo: 'Mensaje', texto: '«Si sale algo en Sant Antoni, avísame»'}], chat: 'nuria'}),
-    albert: c('albert', {nombre: 'Albert Roca', corto: 'Albert', tel: '620 15 84 03', foto: 'albert', quienEs: 'Inversor; busca locales para alquilar', estado: 'parado', estadoTexto: 'Parado · 7 semanas sin hablar',
+    albert: deLaura('albert', {nombre: 'Albert Roca', corto: 'Albert', tel: '620 15 84 03', foto: 'albert', quienEs: 'Inversor; busca locales para alquilar', estado: 'parado', estadoTexto: 'Parado · 7 semanas sin hablar',
       operacion: {texto: 'Sin operación abierta'}, siguiente: {texto: 'Llamarle por el local del Eixample', boton: {texto: 'Llamar a Albert', accion: 'llamar'}},
       antes: ['Qué quiere: un local por el centro, para alquilar.', `Qué se habló: «Si sale algún local por el centro, avísame» (${ff('2026-10-03')}).`, 'Qué falta: enseñarle el local del Eixample que entró el día 12.'],
       historia: [{cuando: f('2026-10-03'), tipo: 'Mensaje', texto: '«Si sale algún local, avísame»'}], chat: 'albert'}),
-    laia: c('laia', {nombre: 'Laia Casas', corto: 'Laia', tel: '646 37 29 18', foto: 'laia', quienEs: 'Compradora; piso en Poblenou', estado: 'al-dia',
+    laia: deLaura('laia', {nombre: 'Laia Casas', corto: 'Laia', tel: '646 37 29 18', foto: 'laia', quienEs: 'Compradora; piso en Poblenou', estado: 'al-dia',
       operacion: {tipo: 'compra', fase: 5, texto: 'La compra · Notaría · paso 5 de 5'}, siguiente: {texto: `Firma en notaría el ${VETA.fecha.larga('2026-12-01T12:00', {frase: true})}.`},
       historia: [{cuando: f('2026-11-09'), tipo: 'Arras', texto: 'Arras firmadas', papeles: true}]}),
-    'carme-font': c('carme-font', {nombre: 'Carme Font', corto: 'Carme', tel: '699 02 41 76', foto: 'carme', quienEs: 'Vendió en Horta en junio', estado: 'cerrado',
+    'carme-font': deLaura('carme-font', {nombre: 'Carme Font', corto: 'Carme', tel: '699 02 41 76', foto: 'carme', quienEs: 'Vendió en Horta en junio', estado: 'cerrado',
       operacion: {tipo: 'venta', fase: 5, texto: 'La venta · cerrada'}, siguiente: {texto: 'Nada pendiente', secundario: {texto: 'Preparar un mensaje para pedirle una recomendación'}},
       historia: [{cuando: f('2026-06-18'), tipo: 'Notaría', texto: 'Venta firmada en Horta'}]}),
     // ---- contacto nuevo, fuera de su cartera ----
-    sergi: c('sergi', {nombre: 'Sergi Mas', corto: 'Sergi', foto: 'sergi', quienEs: 'Contacto nuevo; preguntó por un alquiler en Les Corts', estado: null, cartera: false,
+    sergi: deLaura('sergi', {nombre: 'Sergi Mas', corto: 'Sergi', foto: 'sergi', quienEs: 'Contacto nuevo; preguntó por un alquiler en Les Corts', estado: null, cartera: false,
       siguiente: {texto: 'Anna Costa ya le contestó', boton: {texto: 'Quitarla de Hoy'}, cosa: 'c-sergi'}, chat: 'sergi'}),
     // ---- Laura · ficha corta (Al día, iniciales) ----
-    toni: c('toni', {nombre: 'Toni Ribas', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-19')}; volverá con su arquitecto`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Visitó Verdi 42; volverá con su arquitecto'}]}),
-    casals: c('casals', {nombre: 'Família Casals', estado: 'al-dia', quienEs: `Visitaron Verdi 42 el ${ff('2026-11-21')}; les gusta, lo ven caro`, historia: [{cuando: f('2026-11-21'), tipo: 'Visita', texto: 'Les gusta; lo ven caro'}]}),
-    'sergi-font': c('sergi-font', {nombre: 'Sergi Font', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-17')}; lo ve caro y sin ascensor`, historia: [{cuando: f('2026-11-17'), tipo: 'Visita', texto: 'Lo ve caro y sin ascensor'}]}),
-    'anna-bosch': c('anna-bosch', {nombre: 'Anna Bosch', estado: 'al-dia', quienEs: `Canceló una visita el ${ff('2026-11-19')}`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Canceló la visita'}]}),
-    'rosa-vidal': c('rosa-vidal', {nombre: 'Rosa Vidal', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-11-13')}`, historia: [{cuando: f('2026-11-13'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
-    'pau-mir': c('pau-mir', {nombre: 'Pau Mir', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-10-15')}`, historia: [{cuando: f('2026-10-15'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
-    'carme-roca': c('carme-roca', {nombre: 'Carme Roca', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-10-08')}`, historia: [{cuando: f('2026-10-08'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
-    'lluis-pons': c('lluis-pons', {nombre: 'Lluís Pons', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-09-30')}`, historia: [{cuando: f('2026-09-30'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
-    'joan-vila': c('joan-vila', {nombre: 'Joan Vila', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-09-16')}`, historia: [{cuando: f('2026-09-16'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
-    'oriol-bas': c('oriol-bas', {nombre: 'Oriol Bas', estado: 'al-dia', quienEs: 'Nada pendiente', historia: []}),
+    toni: deLaura('toni', {nombre: 'Toni Ribas', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-19')}; volverá con su arquitecto`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Visitó Verdi 42; volverá con su arquitecto'}]}),
+    casals: deLaura('casals', {nombre: 'Família Casals', estado: 'al-dia', quienEs: `Visitaron Verdi 42 el ${ff('2026-11-21')}; les gusta, lo ven caro`, historia: [{cuando: f('2026-11-21'), tipo: 'Visita', texto: 'Les gusta; lo ven caro'}]}),
+    'sergi-font': deLaura('sergi-font', {nombre: 'Sergi Font', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-17')}; lo ve caro y sin ascensor`, historia: [{cuando: f('2026-11-17'), tipo: 'Visita', texto: 'Lo ve caro y sin ascensor'}]}),
+    'anna-bosch': deLaura('anna-bosch', {nombre: 'Anna Bosch', estado: 'al-dia', quienEs: `Canceló una visita el ${ff('2026-11-19')}`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Canceló la visita'}]}),
+    'rosa-vidal': deLaura('rosa-vidal', {nombre: 'Rosa Vidal', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-11-13')}`, historia: [{cuando: f('2026-11-13'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
+    'pau-mir': deLaura('pau-mir', {nombre: 'Pau Mir', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-10-15')}`, historia: [{cuando: f('2026-10-15'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
+    'carme-roca': deLaura('carme-roca', {nombre: 'Carme Roca', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-10-08')}`, historia: [{cuando: f('2026-10-08'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
+    'lluis-pons': deLaura('lluis-pons', {nombre: 'Lluís Pons', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-09-30')}`, historia: [{cuando: f('2026-09-30'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
+    'joan-vila': deLaura('joan-vila', {nombre: 'Joan Vila', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-09-16')}`, historia: [{cuando: f('2026-09-16'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
+    'oriol-bas': deLaura('oriol-bas', {nombre: 'Oriol Bas', estado: 'al-dia', quienEs: 'Nada pendiente', historia: []}),
 
     // ---- Montse (6.6) ----
     ruben: c('ruben', {nombre: 'Rubén Gil', corto: 'Rubén', lleva: 'montse', quienEs: 'Vendedor del ático de Sant Gervasi', estado: 'te-toca', piso: 'atico', operacion: {tipo: 'venta', fase: 3, texto: 'La venta · Visitas · paso 3 de 5'}, chat: 'ruben'}),

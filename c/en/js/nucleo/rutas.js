@@ -196,7 +196,9 @@
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
     const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
-    return !!(c && c.lleva && c.lleva !== VETA.yo().id && !mia);
+    const enSuCola = !!(k && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === k.id));   // and it must really be in her queue (c-carmen only enters laura's when management assigns it to her)
+    const lleva = c ? VETA.modelo.cliente(id).lleva || ((VETA.dir && VETA.dir.asignado && VETA.dir.asignado(id)) || {}).a || null : null;   // no owner (and not assigned) means it belongs to management: an agent does not open it either
+    return !!(c && lleva !== VETA.yo().id && !(mia && enSuCola));
   };
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
