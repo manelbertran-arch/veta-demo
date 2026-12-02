@@ -34,6 +34,8 @@
     casos: [[F('2026-11-09'), 'Marta Puig'], [F('2026-10-30'), 'Toni Ribas'], [F('2026-10-28'), 'Elena Vives'], [F('2026-10-19'), 'Sergi Font'], [F('2026-10-15'), 'Jordi Ferrer'], [F('2026-10-02'), 'Anna Bosch']].map(([cuando, nombre]) => ({cuando, nombre}))};
 
   // A15, A15b, H13 · lo que lee Veta
+  // de quién son lo que lee Veta (D.lectura), sus reglas con sus casos (D.reglas) y su mapa de trabajo (c.mapa): cada agente ve solo lo suyo
+  D.datosDe = 'laura';
   D.lectura = {chats: 212, canales: [
     {nombre: 'WhatsApp Business', hace: '4 min ago'}],
     hoy: {chats: 8, audios: 10, porEscuchar: 1},

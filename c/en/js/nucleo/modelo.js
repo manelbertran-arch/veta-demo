@@ -172,7 +172,10 @@
     f['_prev_' + k] = pila; VETA.est.pon('flags', f); avisa({que: 'flag', k});
   };
   // lo que lee Veta es de cada persona: Montse tiene sus chats y sus personales (datos.lecturaPor), nunca los de Laura
-  M.lectura = () => { const id = VETA.yo && VETA.yo().id; return (D().lecturaPor && D().lecturaPor[id]) || D().lectura; };
+  // (tanda E) ¿son de quien mira los datos de siempre (D.datosDe)? Sin dueño declarado, sí
+  M.mios = () => { const de = D().datosDe, yo = VETA.yo && VETA.yo(); return !de || !yo || yo.id === de; };
+  // los chats personales que deja fuera la agente de los datos (D.lectura.fuera) no existen para otra agente
+  M.lectura = () => { const id = VETA.yo && VETA.yo().id, p = D().lecturaPor && D().lecturaPor[id], l = D().lectura; return p || (!l || M.mios() ? l : Object.assign({}, l, {fuera: []})); };
   const fueraMios = () => fuera().filter(id => { const c = (D().clientes || {})[id]; return !c || !c.lleva || c.lleva === VETA.yo().id; });
   M.chatsFuera = () => (M.lectura().fuera || []).length + fueraMios().length;
   M.chatsLeidos = () => M.lectura().chats - fueraMios().length;

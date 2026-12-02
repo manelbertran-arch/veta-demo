@@ -25,8 +25,8 @@
     if (n === 1) {
       const dentro = C.dentro();
       return (repaso ? R.hecho({texto: 'WhatsApp Business connected', i: 1}) : '') +
-        R.lista(VETA.modelo.lectura().fuera.map((x, k) =>
-          UI.interruptor({texto: x, sub: dentro.includes(x) ? 'In' : 'Out', on: !dentro.includes(x), accion: 'personal', datos: {n: k}})), {rotulo: 'Chats I leave out', i: 2}) +
+        (VETA.modelo.lectura().fuera.length ? R.lista(VETA.modelo.lectura().fuera.map((x, k) =>
+          UI.interruptor({texto: x, sub: dentro.includes(x) ? 'In' : 'Out', on: !dentro.includes(x), accion: 'personal', datos: {n: k}})), {rotulo: 'Chats I leave out', i: 2}) : '') +
         (repaso ? '' : `<div data-i="3">${R.enlace({texto: 'Upload an exported file', accion: 'sube'})}</div>`);
     }
     if (n === 2) {
