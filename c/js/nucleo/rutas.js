@@ -189,8 +189,19 @@
   };
   // ronda 8 · la agente sí abre «Cómo trabajamos» (G10) y «Lo que sabe tu oficina» (G14), aunque sean de la oficina
   const ABRE_LA_AGENTE = ['G10', 'G14'];
+  // y la agente no abre lo de la cartera de otra agente (ficha, papeles, historia, nota, visita, mensaje, tarjeta, informe), que sale del dueño del cliente; ni «Tus avisos» (G6), que es de dirección
+  const DE_UN_CLIENTE = ['A2', 'A4', 'A5p', 'A6', 'A6d', 'A12', 'A16', 'A22', 'A23', 'A24'];
+  const deOtraAgente = e => {
+    if (e.def.cod === 'G6') return true;
+    if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
+    const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
+    const k = c && VETA.modelo.cliente(id).cosa, mia = !!(k && k.quien === VETA.yo().id && ['por-hacer', 'pregunta-envio'].includes(k.estado));   // algo suyo pendiente en ese cliente: la ficha sí (ficha.js, «Qué toca ahora»)
+    return !!(c && c.lleva && c.lleva !== VETA.yo().id && !mia);
+  };
   const vedada = ruta => {
-    const e = resuelve(redirige(ruta, true)); if (!e || !e.def.destino) return false;
+    const e = resuelve(redirige(ruta, true)); if (!e) return false;
+    if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
+    if (!e.def.destino) return false;
     return VETA.yo().papel === 'direccion' ? deOtra(e) : (SOLO_DIRECCION.includes(e.def.destino) && !ABRE_LA_AGENTE.includes(e.def.cod) && e.def.soloPapel !== 'agente');
   };
   VETA.vedada = vedada;   // «Cómo funciona Veta» (A19) filtra con esto las filas que cada papel no puede abrir
