@@ -95,8 +95,16 @@ html:not([data-mov=reducido]) .c-busca-l.hecho-l .c-busca-m{animation:c-late var
 .pv-sec{margin-top:var(--e7,32px)}
 .pv-pres{margin-top:0}
 .pv-et{padding:0 20px var(--e3,12px);color:var(--t1);font:500 var(--f-hoja)/1.1 var(--display);letter-spacing:-.01em}
-.pv-cifras div{padding:0 6px}
-.pv-cifras b{font-size:var(--f-hoja)}
+/* R8 · A8: «Lo que Veta hace por ti» = una cifra principal (40 px) y dos datos de apoyo en fila (cifra a 20 px en negrita + etiqueta).
+   Con una cifra a 40 px la pantalla solo cabe en cuatro tamaños: el de apoyo (15) se funde con el de cuerpo (17), solo aquí. */
+.pant-A8{--f-apoyo:var(--f-cuerpo)}
+.pv-cifras{display:block;padding:var(--e4)}
+.pv-cifras div{display:flex;align-items:baseline;gap:var(--e3);margin-top:var(--e3);padding:var(--e3) 0 0;border-top:1px solid var(--borde);border-left:0;text-align:left}
+.pv-cifras div:first-child{margin-top:0;padding:0 0 var(--e1);border-top:0}
+.pv-cifras b{display:block;min-width:var(--e6);margin:0;font:700 var(--f-hoja)/1.1 var(--display)}
+.pv-cifras div:first-child b{font-size:var(--f-cifra);line-height:1}
+/* C3: los títulos de sección de A8 (20 px) toman el peso 700 de las cifras de apoyo de 20 px: un estilo menos, sin tocar ninguna cifra */
+.pant-A8 .v-pres h1,.pant-A8 .pv-et,.pant-A8 .v-prop h3{font-weight:700}
 .pv-nohago{display:flex;align-items:center;gap:var(--e2,8px);min-height:48px;margin:var(--e4,16px) 16px 0;padding:0 var(--e2,8px) 0 var(--e4,16px);border-radius:var(--v-radio-card);background:var(--s1);border:1px solid var(--borde);color:var(--t1);font:700 var(--f-apoyo)/1.2 var(--body);text-align:left;cursor:pointer}
 .pv-nohago>span:first-child{flex:1}
 .pv-nohago-n{color:var(--t2);font-weight:700}
