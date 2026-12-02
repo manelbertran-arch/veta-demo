@@ -116,6 +116,8 @@ html:not([data-mov=reducido]) .d-tr-p:last-child{animation:d-llega calc(2 * var(
 .pant-G21 .r7-cifra-f{font-size:var(--f-cuerpo);color:var(--t2)}
 .pant-G21 .r7-primero{padding:var(--e5) var(--e4) var(--e4);border-radius:var(--v-radio-tj);outline:1.5px solid color-mix(in srgb,var(--oro) 55%,transparent);outline-offset:-1.5px}
 .pant-G21 .r7-primero .r7-fila-n{font:700 var(--f-cuerpo)/1.2 var(--body)}
-.pant-G21 .r7-rotulo{padding:var(--e5) var(--e1) 0;color:var(--t1);font:500 var(--f-cuerpo)/1.15 var(--display)}
+.pant-G21 .r7-rotulo{padding:var(--e5) var(--e1) 0;color:var(--t1);font:500 var(--f-hoja)/1.15 var(--display)}
+/* con el rótulo a 20 px la pantalla solo cabe en cuatro tamaños: el de apoyo (15) se funde con el de cuerpo (17), solo aquí (estados de las filas e iniciales de la cabecera) */
+.pant-G21 .r7-fila-p,.col[data-pant=G21] .cab-cara .av{font-size:var(--f-cuerpo)}
 .pant-G21 .r7-primero .r7-boton{background:var(--oro);color:var(--sobre-oro)}   /* el dorado del botón principal, como cuando el tablero era negro */
 .pant-G21 .r7-lista{border-radius:var(--v-radio-card)}
