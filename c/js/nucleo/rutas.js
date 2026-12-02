@@ -193,7 +193,7 @@
   const DE_UN_CLIENTE = ['A2', 'A4', 'A5p', 'A6', 'A6d', 'A12', 'A16', 'A22', 'A23', 'A24'];
   // quién lleva AHORA un cliente: lo reasignado en vivo (una operación, la cartera de Teresa ya pasada), el dato, o el contacto asignado; null = nadie (es de dirección)
   const llevaAhora = id => {
-    const c = (VETA.datos.clientes || {})[id]; if (!c) return null;
+    const c = VETA.de(VETA.datos.clientes, id); if (!c) return null;
     const X = VETA.dir, cambio = X && X.lee ? (X.lee('opLleva', {}) || {})[id] : null, teresa = c.lleva === 'teresa' && X && X.cartera && X.cartera() && X.llevaOp ? X.llevaOp(id) : null;
     return (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((X && X.asignado && X.asignado(id)) || {}).a || null;
   };
@@ -201,7 +201,7 @@
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b y G7c: pantallas de dirección sin destino (avisos, conexiones, confianza, piloto)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
-    const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? (VETA.datos.clientes || {})[id] : null;
+    const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? VETA.de(VETA.datos.clientes, id) : null;
     if (!c) { const pid = e.p && e.p.id; return !!(pid && pid !== '-' && !VETA.conectado() && !(VETA.modelo.cosa && VETA.modelo.cosa(pid)) && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // un identificador que no es de ningún cliente, ni de ninguna cosa ni visita: para la agente, igual que uno ajeno
     const lleva = c ? llevaAhora(id) : null;
     if (!c || lleva === VETA.yo().id) return false;
@@ -213,7 +213,7 @@
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
-    if (e.def.cod === 'A4b' && !(((VETA.datos.diaA || {}).entendido || {})[e.p && e.p.id])) return true;   // (fila 13, 1b) un id que no es de un dictado no pinta nada: a Inicio
+    if (e.def.cod === 'A4b' && !VETA.de((VETA.datos.diaA || {}).entendido, e.p && e.p.id)) return true;   // (fila 13, 1b) un id que no es de un dictado no pinta nada: a Inicio
     if (VETA.yo().papel !== 'direccion' && !VETA.modelo.mios() && deLosDatos(e)) return true;
     if (e.def.cod === 'A18' && VETA.yo().papel !== 'direccion' && Number((e.p || {}).paso || 0) === 0 && VETA.c && VETA.c.escenaCosa && !VETA.c.escenaCosa()) return true;   // (tanda E) sin un pendiente suyo que enseñar: a Inicio   // (tanda E) las reglas aprendidas de otra agente y su mapa: a Inicio
     if (!e.def.destino) return false;

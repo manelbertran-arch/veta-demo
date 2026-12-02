@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const M = VETA.modelo, r7 = VETA.r7, esc = VETA.esc;
-  const def0 = p => ((VETA.datos.diaA || {}).entendido || {})[p.id] || ((VETA.datos.diaA || {}).entendido || {}).tarea;
+  const def0 = p => VETA.de((VETA.datos.diaA || {}).entendido, p.id) || ((VETA.datos.diaA || {}).entendido || {}).tarea;
   // dirección no ve el guion de la agente (Jordi, Pere): lo entendido es SIEMPRE lo que dictó ella misma, con su cliente si es suyo
   const def = p => {
     if (VETA.yo().papel !== 'direccion') { const g = def0(p); if (!g.cliente || (VETA.llevaAhora ? VETA.llevaAhora(g.cliente) : null) === VETA.yo().id) return g; }   // (row 13, 1b) the script belongs to whoever handles its client: another agent, like management, only gets what she dictated

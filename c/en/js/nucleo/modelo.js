@@ -106,7 +106,7 @@
 
   // ---- clientes ----
   M.cliente = id => {
-    const b = (D().clientes || {})[id]; if (!b) return null;
+    const b = VETA.de(D().clientes, id); if (!b) return null;
     const c = JSON.parse(JSON.stringify(b)), ef = efectos();
     if (ef.estado[id]) c.estado = ef.estado[id];
     if (ef.siguiente[id]) c.siguiente = Object.assign({}, ef.siguiente[id]);
@@ -134,7 +134,9 @@
   // ---- En espera (por fecha) ----
   M.espera = quien => {
     const f = fuera();
-    const l = (D().espera[quien] || []).concat(efectos().espera.filter(x => x.quien === quien)).filter(x => !f.includes(x.cliente));
+    const todas = [].concat(...Object.keys(D().espera || {}).map(k => (D().espera[k] || []).map(x => ({x, de: k}))), efectos().espera.map(x => ({x, de: x.quien})));
+    const suya = ({x, de}) => { const ll = x.cliente && VETA.llevaAhora ? VETA.llevaAhora(x.cliente) : null; return (ll || de) === quien; };
+    const l = todas.filter(suya).map(t => t.x).filter(x => !f.includes(x.cliente));
     return l.map(mezcla).sort((a, b) => (a.fechaISO < b.fechaISO ? -1 : a.fechaISO > b.fechaISO ? 1 : 0));
   };
 
@@ -196,10 +198,10 @@
   M.chatsLeidos = () => M.lectura().chats - fueraMios().length;
 
   // ---- quién es quién (personas y clientes), pisos ----
-  M.persona = id => (D().personas || {})[id] || null;
-  M.quien = id => M.persona(id) || (D().clientes || {})[id] || null;
-  M.piso = id => (D().pisos || {})[id] || null;
-  M.chat = id => (D().chats || {})[id] || null;
+  M.persona = id => VETA.de(D().personas, id) || null;
+  M.quien = id => M.persona(id) || VETA.de(D().clientes, id) || null;
+  M.piso = id => VETA.de(D().pisos, id) || null;
+  M.chat = id => VETA.de(D().chats, id) || null;
 
   // ---- atajo ?momento=fin: la cola de Laura hecha ----
   M.momentoFin = () => {

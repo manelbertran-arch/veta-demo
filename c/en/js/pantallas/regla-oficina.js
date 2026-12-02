@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const M = VETA.modelo, X = VETA.dir, r7 = VETA.r7, C = () => VETA.c;
-  const R = id => (VETA.datos.reglasOficina || {})[id] || VETA.datos.reglasOficina.dossier;
+  const R = id => VETA.de(VETA.datos.reglasOficina, id) || VETA.datos.reglasOficina.dossier;
   let confirmando = null;                                        // id de la regla que enseña su confirmación
   let recien = null;                                             // id de la regla recién decidida: mientras siga abierta, el pie dice lo siguiente
   window.addEventListener('hashchange', () => { recien = null; });
@@ -40,13 +40,13 @@
   // la fase de un trabajo de la oficina, para “Cómo trabajamos” (G10): la misma práctica no puede decir dos cosas. null si no tiene pantalla aquí
   VETA.d1.decideRegla = id => { recien = id; VETA.repinta({hecho: 'regla-' + id}); VETA.d1.numeros(); };   // lo llama “Más” (d-regla-otra)
   VETA.d1.pasoRegla = id => nivel(id, fase(id));   // en qué paso de “¿Quién lo hace?” va este trabajo de la OFICINA (lo lee la hoja d-escalera-of)
-  VETA.d1.faseRegla = id => ((VETA.datos.reglasOficina || {})[id] ? fase(id) : null);
+  VETA.d1.faseRegla = id => (VETA.de(VETA.datos.reglasOficina, id) ? fase(id) : null);
   // “Subir un paso para todos” (hoja h22, desde “¿Quién lo hace?”): el paso siguiente de ESTE trabajo y hacerlo. Es el mismo recorrido de la pantalla:
   // propuesta → a prueba (“Pruébalo”) → en marcha (“Extenderla a todo el equipo”) → “Ya no pido permiso”. null si no hay otro paso que dar.
   const probar = id => { M.marca(R(id).decision, 'hecha', {fase: 'a-prueba', linea: hasta()}); recien = id; VETA.repinta({hecho: 'regla-' + id}); VETA.d1.numeros(); };
   const extender = id => { confirmando = null; recien = id; const t = X.lee('practicas', {}); t[id] = {hora: VETA.ahora()}; X.guarda('practicas', t); VETA.repinta({hecho: 'regla-' + id}); VETA.d1.numeros(); };
   VETA.d1.sigPaso = id => {
-    if (!(VETA.datos.reglasOficina || {})[id]) return null;
+    if (!VETA.de(VETA.datos.reglasOficina, id)) return null;
     const e = fase(id); if (['descartada', 'luego'].includes(e.f) || subido(id)) return null;
     // solo hay paso que subir donde la pantalla lo da de verdad: probar una propuesta, extender lo que está a prueba (si no depende de una decisión: el dossier espera
     // a que acabe la prueba, “Al acabar, te pregunto”) y dejar de pedir permiso a lo que ya está en marcha. Lo demás, sin botón: ni se ofrece ni se promete

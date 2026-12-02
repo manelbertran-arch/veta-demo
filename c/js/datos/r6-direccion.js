@@ -247,7 +247,7 @@
   };
 
   const ponLleva = (id, a) => {
-    const o = base(id); if (!o) return;
+    const o = base(id); if (!o) { if ((D.contactos || []).some(c => c.id === id)) X.asigna(id, a); return; }   // (tanda E, E6) sin-nombre: como Carmen
     if (o.contacto) { X.asigna(id, a); return; }
     const t = X.lee('opLleva', {});
     const antes = llevaOp(id);

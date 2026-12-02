@@ -57,12 +57,19 @@
 
   // privacidad de dirección: un cliente es «ajeno» si quien mira es dirección y lo lleva otra persona.
   // De un cliente ajeno no se enseña nunca el texto de su chat (ni citas ni burbujas): solo quién lo lleva y los hitos.
+  // (tanda E, E6) el valor de una clave PROPIA de un objeto de datos; un nombre de Object.prototype no es un id de nadie
+  VETA.de = (o, k) => (o && k != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  // (tanda E, E6) quién lleva AHORA un cliente (lo reasignado en vivo incluido: VETA.llevaAhora, en rutas.js); antes de cargarse rutas.js, el dato
+  const llevaDe = id => {
+    const c = VETA.de(VETA.datos.clientes, id); if (!c) return null;
+    if (VETA.llevaAhora) return VETA.llevaAhora(id);
+    const asig = !c.lleva && VETA.dir && VETA.dir.asignado ? VETA.dir.asignado(id) : null;
+    return c.lleva || (asig && asig.a) || null;
+  };
   VETA.ajeno = id => {
     const yo = VETA.yo && VETA.yo(); if (!yo || yo.papel !== 'direccion') return false;
-    const c = (VETA.datos.clientes || {})[id];
-    // un contacto sin dueño que dirección asigna a otra persona pasa a ser de esa persona
-    const asig = c && !c.lleva && VETA.dir && VETA.dir.asignado ? VETA.dir.asignado(id) : null;
-    const lleva = c && (c.lleva || (asig && asig.a));
+    // un contacto sin dueño que dirección asigna a otra persona pasa a ser de esa persona; un cliente traspasado en vivo, de quien lo recibe
+    const lleva = llevaDe(id);
     return !!(lleva && lleva !== yo.id);
   };
   // ¿puede quien mira leer el literal (cita, burbuja) de este contacto? Una sola puerta para todo lo que pinta texto de un contacto.
@@ -73,9 +80,7 @@
   };
   VETA.esSuyo = id => {
     const yo = VETA.yo && VETA.yo(); if (!yo) return false;
-    const c = (VETA.datos.clientes || {})[id]; if (!c) return false;
-    const asig = !c.lleva && VETA.dir && VETA.dir.asignado ? VETA.dir.asignado(id) : null;
-    return (c.lleva || (asig && asig.a)) === yo.id;
+    const lleva = llevaDe(id); return !!lleva && lleva === yo.id;
   };
   VETA.sinLiteral = id => !VETA.verLiteral(id);
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
@@ -83,18 +88,17 @@
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)
   VETA.duenoDe = ({chat, de} = {}) => {
     const cl = VETA.datos.clientes || {};
-    if (chat) { const c = Object.values(cl).find(x => x && (x.chat === chat || (x.chats || []).includes(chat))) || cl[chat]; return c ? c.id : null; }   // (fila 15) por id exacto contra la lista de chats del cliente (`chats`; `chat` vale como lista de uno), o su mismo id; sin prefijo
+    if (chat) { const c = Object.values(cl).find(x => x && (x.chat === chat || (x.chats || []).includes(chat))) || VETA.de(cl, chat); return c ? c.id : null; }   // (fila 15) por id exacto contra la lista de chats del cliente (`chats`; `chat` vale como lista de uno), o su mismo id; sin prefijo
     if (de) {
-      if (cl[de]) return de;
+      if (VETA.de(cl, de)) return de;
       const k = VETA.modelo && VETA.modelo.cosa && VETA.modelo.cosa(de); if (k && k.cliente) return k.cliente;
-      const id = String(de).replace(/^[a-z]+-/, ''); return cl[id] ? id : null;
+      const id = String(de).replace(/^[a-z]+-/, ''); return VETA.de(cl, id) ? id : null;
     }
     return null;
   };
   // «Está en el chat de Laura con Jordi»: la frase que sustituye a una cita ajena
   VETA.chatAjenoTexto = id => {
-    const c = (VETA.datos.clientes || {})[id] || {}, asig = !c.lleva && VETA.dir && VETA.dir.asignado ? VETA.dir.asignado(id) : null;
-    const p = (VETA.datos.personas || {})[c.lleva || (asig && asig.a)];
+    const c = VETA.de(VETA.datos.clientes, id) || {}, p = VETA.de(VETA.datos.personas, llevaDe(id));
     if (!p) return 'Todavía no lo lleva nadie. Dirección no lee lo que escriben los contactos: solo ve el estado.';
     return `Está en el chat de ${p.corto || 'otra persona'} con ${c.corto || c.nombre || 'su cliente'}. Dirección no lee los chats de cada persona.`;
   };

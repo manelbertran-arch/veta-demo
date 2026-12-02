@@ -20,7 +20,7 @@
   VETA.pantalla('G19', {
     titulo: p => { const x = X.persona(p.id); return p.id === VETA.yo().id ? 'Tú' : (x.nombre || 'Una persona'); },
     sub: p => {
-      if (!VETA.datos.personas[p.id]) return '';
+      if (!VETA.de(VETA.datos.personas, p.id)) return '';
       const x = X.personaOps(p.id), yo = p.id === VETA.yo().id, n = x.ops.length;
       if (x.baja) return `${x.baja}. Sus clientes esperan.`;
       if (!n) return yo ? 'Ahora no llevas ninguna operación.' : 'Ahora no lleva ninguna operación.';
@@ -28,7 +28,7 @@
       return EL[p.id] ? `Trabaja en ${X.zona(p.id)}. Él ve esto mismo.` : `Trabaja en ${X.zona(p.id)}. Ella ve esto mismo.`;
     },
     pinta: p => {
-      if (!VETA.datos.personas[p.id]) return VETA.UI.vacio({titulo: 'No encuentro a esta persona.', texto: 'Vuelve al equipo y elige otra.'});
+      if (!VETA.de(VETA.datos.personas, p.id)) return VETA.UI.vacio({titulo: 'No encuentro a esta persona.', texto: 'Vuelve al equipo y elige otra.'});
       const x = X.personaOps(p.id), yo = p.id === VETA.yo().id;
       const resto = [];
       // Montse también vende: su día y sus clientes, con su nombre
@@ -37,7 +37,7 @@
       return (x.ops.length ? r7.lista(x.ops.map(filaOp), {i: 0}) : '') + r7.lista(resto, {rotulo: yo ? 'Lo tuyo' : 'De ' + x.p.corto, i: 1});
     },
     botonFijo: p => {
-      const x = VETA.datos.personas[p.id] ? X.personaOps(p.id) : null;
+      const x = VETA.de(VETA.datos.personas, p.id) ? X.personaOps(p.id) : null;
       return x && x.baja ? r7.botones({texto: 'Pasar sus clientes', ir: 'reparto'}) : '';
     }
   });
