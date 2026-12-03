@@ -117,7 +117,7 @@
   const R8 = {
     A1: {destino: null, area: 'hoy'},   // «Te toca a ti» no es raíz: la ruta 'hoy' redirige a Inicio (agente) o es un detalle de Inicio (dirección), y ahí lleva «volver»
     A23: {padre: 'R0', padreRuta: porA1}, A7: {padre: 'R0', destino: 'hoy', padreRuta: porA1},
-    A10: {padre: 'A8', padreRuta: () => (esDir() ? 'veta/mia' : null)}, A13: {padre: 'A8'}, A9b: {padre: 'A8'}, A20: {padre: 'A8'}, A14: {padre: 'A8', padreRuta: porA1}, A11: {padre: 'A13'},
+    A10: {padre: 'A8', padreRuta: () => (esDir() ? 'veta/mia' : null)}, A13: {padre: 'A8'}, A9b: {padre: 'A8'}, A20: {padre: 'A8'}, A14: {padre: 'A8', padreRuta: porA1}, A11: {padre: 'A13', padreRuta: () => (VETA.vedada('aprendido') ? 'veta' : null)},   // (tanda G, G3) a quien no abre lo aprendido, el «‹» lo lleva a Veta
     G2: {padre: 'R0'}, G2b: {padre: 'R0'}, G5: {padre: 'R0'},
     G11: {padre: 'G21'}, G13: {padre: 'G11'}, G14: {padre: 'G11', padreRuta: porAprendido}, G10: {padre: 'G15', padreRuta: porAprendido}, G12: {padre: 'G15'},
     A12: {completa: true}, G3b: {completa: true}, G8: {completa: true}
