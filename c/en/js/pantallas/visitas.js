@@ -6,6 +6,7 @@
   'use strict';
   const r7 = VETA.r7, V = () => VETA.v, A2 = () => VETA.a2, esc = VETA.esc;
   let sel = null;   // día elegido (AAAA-MM-DD); aguanta el repintado al volver de una visita
+  VETA.est.alCambiarCuenta(() => { sel = null; });   // (tanda L, L5) el día que eligió otra cuenta no se queda elegido para la siguiente
 
   // lo que toca con la visita de hoy: contarla, enviar el acta o enviar el informe
   const toca = v => {

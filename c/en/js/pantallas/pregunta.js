@@ -8,6 +8,7 @@
   const UI = VETA.UI, B = VETA.B, M = VETA.modelo, D = VETA.datos, r7 = VETA.r7;
   const min = t => { t = String(t || ''); return t.charAt(0).toLowerCase() + t.slice(1); };   // en mitad de la frase, sin tocar los nombres
   const vistas = new Set();            // preguntas ya contestadas en esta visita (la silueta sale solo la primera vez)
+  VETA.est.alCambiarCuenta(() => { vistas.clear(); });   // (tanda L, L5) lo que preguntó otra cuenta en la pestaña no sale ya contestado a la siguiente
 
   // la respuesta a una ruta: {pregunta, respuesta, cita | sabe, cliente, filas} o {pregunta, nada: true}
   function responde(id) {
