@@ -215,6 +215,7 @@
     (['A10', 'A10b'].includes(e.def.cod) && (e.p && e.p.id) !== (VETA.datos.reglaNueva || {}).id);
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
+    if (['A2', 'A23'].includes(e.def.cod) && !VETA.conectado() && VETA.modelo.regla && VETA.modelo.regla(e.p && e.p.id)) return true;   // (tanda N, F4) el id de una regla (r-actas…) no es una tarjeta: como un id que no existe
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
     if (e.def.cod === 'A4b' && !VETA.de((VETA.datos.diaA || {}).entendido, e.p && e.p.id)) return true;
     if (e.def.cod === 'A11' && (e.p && e.p.id) === 'recordatorios' && VETA.est.lee('a.dijoOrden', null) !== VETA.yo().id) return true;   // (tanda I, I2 · tanda K, K2) «Lo que dijiste · hoy» no se atribuye a quien no lo ha dicho (la marca guarda quién): a Inicio   // (row 13, 1b) an id that is not a dictation paints nothing: to Home
