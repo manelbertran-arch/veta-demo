@@ -101,12 +101,14 @@
 
   // G10 · cómo trabajamos (H23). `corto`: el nombre en una línea para la fila y el título de la hoja
   C.practicas = [
-    {id: 'actas', titulo: 'Viewing notes taken when you leave', corto: 'Notes taken when you leave', estado: 'en-marcha', estadoTexto: 'In use', usan: 'used by 4 of 6', propuso: 'suggested by the office',
+    {id: 'actas', titulo: 'Viewing notes taken when you leave', corto: 'Notes taken when you leave', estado: 'en-marcha', estadoTexto: 'In use', usan: 'used by 4 of 6', propuso: 'suggested by the office', aDireccion: {propuso: 'proposed by Anna Costa'},
       caso: 'It started with the September viewings: the notes were written two days later, or never.'},
     {id: 'mismo-dia', titulo: 'Reply the same day', estado: 'a-prueba', estadoTexto: 'We are trying it · day 9 of 14', usan: 'on trial with the whole team', propuso: 'came with Veta',
       caso: 'It came ready with Veta: contacts waiting more than a day go cold.'},
-    {id: 'dossier', titulo: 'Flat report the next day', corto: 'Report the next day', estado: 'propuesta', estadoTexto: 'My suggestion', usan: 'used by Laura Martí', propuso: 'by the office',
-      caso: 'It started with Laura\'s chats: 14 valuations since August, 11 with the flat report the next day.'}
+    {id: 'dossier', titulo: 'Flat report the next day', corto: 'Report the next day', estado: 'propuesta', estadoTexto: 'My suggestion', usan: 'used by Laura Martí', propuso: 'by the office', aDireccion: {propuso: 'by Laura Martí'},
+      caso: 'It started with Laura\'s chats: 14 valuations since August, 11 with the flat report the next day.',
+      // (tanda I, I1) a quien no es la dueña de los datos: sin su nombre
+      aOtras: {usan: 'used by an agent at the office', caso: 'It started with the office\'s chats: 14 valuations since August, 11 with the flat report the next day.'}}
   ];
   C.practicaClaudia = {id: 'llamar-48', titulo: 'Call within 48 hours anyone who asks for a viewing', corto: 'Call within 48 hours', estado: 'propuesta', estadoTexto: 'My suggestion', usan: 'nobody uses it yet',
     propuso: 'comes from a case', caso: 'It came out of Clàudia Ribas\'s case: she asked to see a flat in Sants and nobody called her.'};

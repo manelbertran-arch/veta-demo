@@ -18,7 +18,9 @@
   C.conPantalla = id => !!faseOf(id);
   C.practicas = () => D().practicas.concat(C.lee('practicaClaudia', false) ? [D().practicaClaudia] : []).map(x => {
     const f = faseOf(x.id), e = f ? (!f.inicial && FASE[f.f]) : C.lee('practica', {})[x.id];
-    return e ? Object.assign({}, x, e) : x;
+    // (tanda I, I1) quién la propuso: dirección ve el nombre (aDireccion); a quien no es la dueña de los datos, sin su nombre (aOtras)
+    const yo = VETA.yo(), v = Object.assign({}, x, yo.id !== VETA.datos.datosDe ? x.aOtras : null, yo.papel === 'direccion' ? x.aDireccion : null);
+    return e ? Object.assign(v, e) : v;
   });
   // el estado, en texto: cómo va y quién la usa o quién la propuso
   const estado = x => (x.estado === 'a-prueba' ? x.estadoTexto : x.estado === 'en-marcha' ? `En marcha · ${x.usan}` : `Propuesta · ${x.propuso}`);

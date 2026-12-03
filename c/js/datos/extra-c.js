@@ -101,12 +101,14 @@
 
   // G10 · cómo trabajamos (H23). `corto`: el nombre en una línea para la fila y el título de la hoja
   C.practicas = [
-    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso la oficina',
+    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso la oficina', aDireccion: {propuso: 'la propuso Anna Costa'},
       caso: 'Nació de las visitas de septiembre: las actas de visita se escribían dos días después, o nunca.'},
     {id: 'mismo-dia', titulo: 'Responder el mismo día', estado: 'a-prueba', estadoTexto: 'Lo estamos probando · día 9 de 14', usan: 'a prueba con todo el equipo', propuso: 'vino con Veta',
       caso: 'Venía preparada con Veta: los contactos que esperan más de un día se enfrían.'},
-    {id: 'dossier', titulo: 'Informe del piso al día siguiente', corto: 'Informe al día siguiente', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'la usa Laura Martí', propuso: 'de la oficina',
-      caso: 'Nació de los chats de Laura: 14 valoraciones desde agosto, 11 con el informe del piso al día siguiente.'}
+    {id: 'dossier', titulo: 'Informe del piso al día siguiente', corto: 'Informe al día siguiente', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'la usa Laura Martí', propuso: 'de la oficina', aDireccion: {propuso: 'de Laura Martí'},
+      caso: 'Nació de los chats de Laura: 14 valoraciones desde agosto, 11 con el informe del piso al día siguiente.',
+      // (tanda I, I1) a quien no es la dueña de los datos: sin su nombre
+      aOtras: {usan: 'la usa una agente de la oficina', caso: 'Nació de los chats de la oficina: 14 valoraciones desde agosto, 11 con el informe del piso al día siguiente.'}}
   ];
   C.practicaClaudia = {id: 'llamar-48', titulo: 'Llamar en 48 horas a quien pide una visita', corto: 'Llamar en 48 horas', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'todavía no la usa nadie',
     propuso: 'sale de un caso', caso: 'Nació del caso de Clàudia Ribas: pidió ver un piso de Sants y nadie la llamó.'};
