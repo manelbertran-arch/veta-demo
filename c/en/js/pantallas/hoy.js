@@ -286,9 +286,11 @@
   // lo que hay en la pila: las pendientes y lo que Veta cerró y has vuelto a abrir (las mismas tarjetas que cuentan los puntos)
   const enPila = q => pendientes(q).length + reabiertas(q).length;
   // la línea de la cabecera: lo que queda (tantas cosas como tarjetas) y, a un toque, lo hecho (con su “Deshacer”). Es la única que dice cuántas quedan
+  // (tanda F, F6-3a) hoy no hubo nada para quien mira: ni en su lista (en cualquier estado) ni cerrado por Veta
+  const nadaHubo = q => !(VETA.modelo.cola(q) || []).length && !A.cerradas(q).length;
   function lineaHoy(q) {
     const n = enPila(q), h = A.hechas(q).length;
-    if (!n) return esc(cerrado() ? 'Day closed. New list tomorrow at 8:00.' : h ? 'All done for today.' : 'Nothing is left for you today.');
+    if (!n) return esc(cerrado() ? 'Day closed. New list tomorrow at 8:00.' : h ? 'All done for today.' : nadaHubo(q) ? 'Nothing pending for you today.' : 'Nothing is left for you today.');
     const quedan = n === 1 ? '1 thing left' : `${n} things left`;
     const hechas = h ? ' · ' + `<button type="button" class="hy-hechas"${UA({hoja: 'h05'})}>${esc(h === 1 ? '1 done' : `${h} done`)}</button>` : '';
     return esc(quedan) + hechas;

@@ -22,7 +22,7 @@
         R.tarjeta({de: 'What you said · today', texto: `“${o.dijiste}”`, i: 0}) +
         R.tarjeta({veta: true, de: ya ? 'I\'m trying it' : 'I\'ll do this', texto: C.info(ID).frase, vt: 'c-entendido', i: 1}) +
         R.lista([
-          {nombre: 'Where it applies', dato: ((r || {}).casos || []).length || null, hoja: 'h19', datos: {regla: ID}},
+          ((r || {}).casos || []).length ? {nombre: 'Where it applies', dato: ((r || {}).casos || []).length, hoja: 'h19', datos: {regla: ID}} : null,   // (tanda F, F6-3b) sin casos, sin rótulo
           {nombre: 'What I understood', hoja: 'h21'},
           ya ? {nombre: 'See this job', ir: 'regla/' + ID} : null
         ], {i: 2}) +

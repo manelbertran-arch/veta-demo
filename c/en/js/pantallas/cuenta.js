@@ -87,9 +87,10 @@
     VETA.repinta();
     VETA.aviso(entra ? `${x.n} is off the list. Veta reads it again.` : `${x.n}: I am not reading it again.`, {deshacer: () => { C.pon('dentro', entra ? l.filter(y => y !== x.n) : l.concat(x.n)); VETA.repinta(); }});
   };
+  const hayLista = () => personales().length + fueraClientes().length + C.lee('borrados', []).length > 0;
   VETA.pantalla('A15b', {
     titulo: 'Chats I don\'t read',
-    sub: 'I don\'t read them and nobody sees them.',
+    sub: () => (hayLista() ? '' : 'No chats of yours yet. ') + 'I don\'t read them and nobody sees them.',   // (tanda F, F6-3c)
     pinta: () => {
       const dentro = C.dentro(), borr = C.lee('borrados', []);
       const filas = personales().map((n, k) => ({nombre: n, dato: dentro.includes(n) ? 'I read it' : null, hoja: 'c-chat', datos: {n: k}}))
