@@ -39,7 +39,7 @@
   // ---- A6 · cerrado (Carme): el mensaje para pedirle una recomendación (inventado por B) ----
   b.recomendacion = {
     'carme-font': {texto: `Vendió en Horta en junio. Te escribió el ${ff('2026-11-14')} para darte las gracias.`,
-      borrador: 'Hola, Carme, soy Laura. Me alegra mucho que todo saliera bien con la venta. Si alguien de tu entorno piensa en vender o comprar, ¿le pasarías mi contacto?'}
+      get borrador() { return VETA.firma('Hola, Carme, soy Laura. Me alegra mucho que todo saliera bien con la venta. Si alguien de tu entorno piensa en vender o comprar, ¿le pasarías mi contacto?'); }}   // (tanda M, M4) la firma quien lo va a enviar
   };
 
   // ---- A6d · documentos y fechas ----
