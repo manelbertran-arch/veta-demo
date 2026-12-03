@@ -16,7 +16,8 @@
   function datos(id) {
     const v = A2().visita(id), s = !v && A2().semana(id);
     if (v) return {id: v.id, clave: v.id, v, piso: v.piso, propietario: v.propietario, dia: v.dia.replace(/, \d+:\d+$/, '').replace(/^./, c => c.toLowerCase()), calle: v.calle, titulo: v.informe.titulo, cifras: v.informe.cifras,
-      base: {resumen: v.informe.resumen, dijo: v.informe.dijo, paso: v.informe.paso}, hDijo: 'Lo que dijo ' + (v.corto === 'los Casals' ? 'la familia' : v.corto), cosa: null};
+      base: {resumen: VETA.terceros(v.informe.resumen), dijo: VETA.terceros(v.informe.dijo), paso: VETA.terceros(v.informe.paso)},   // (tanda N, F3) quien lleva al propietario y no al comprador: «Un comprador»
+      hDijo: VETA.terceros(v.nombre) !== v.nombre ? 'Lo que dijo' : 'Lo que dijo ' + (v.corto === 'los Casals' ? 'la familia' : v.corto), cosa: null};
     if (s) return {id, clave: 'semana-' + id, piso: s.piso, propietario: s.propietario, dia: s.dia.replace(/^./, c => c.toLowerCase()), calle: (M.piso(s.piso) || {}).nombre || '', titulo: s.titulo, cifras: s.cifras,
       base: {resumen: s.resumen, dijo: s.dijeron.map(x => `${VETA.terceros(x.quien)}: ${x.texto}`).join('\n'), paso: s.paso}, hDijo: 'Lo que dijeron', cosa: s.cosa, semana: true};
     return null;
@@ -53,7 +54,7 @@
       if (!e.estado) l.push({texto: 'Guardar para luego', hace: () => { guardaLuego(x, 'luego'); arriba(); VETA.repinta({hecho: true}); }});
     }
     // de dónde sale: el de la semana, del chat en el que Pere lo pidió; el de una visita, de lo que contaste
-    l.push(x.semana ? {texto: 'Ver de dónde sale', hoja: 'h01', datos: {de: x.cosa}} : {texto: 'Ver de dónde sale', hoja: 'h07', datos: {visita: x.id}});
+    l.push(x.semana ? {texto: 'Ver de dónde sale', hoja: 'h01', datos: {de: x.cosa}} : VETA.vedada('visita/' + x.id) ? null : {texto: 'Ver de dónde sale', hoja: 'h07', datos: {visita: x.id}});   // (tanda N, F3) lo contado de una visita que no se abre, tampoco
     if (e.estado !== 'enviada') l.push({texto: 'Guardar en PDF', hace: () => { guardaLuego(x, 'pdf'); arriba(); VETA.repinta({hecho: true}); }});
     return l;
   };

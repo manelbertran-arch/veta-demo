@@ -201,15 +201,16 @@
   // (tanda N, F5) de la cartera de quien lo lleva: lo que el dato deja fuera (cartera: false) entra si alguien lo recibió (traspaso, cartera de Teresa, contacto asignado)
   VETA.enCartera = c => !!c && (c.cartera !== false || llevaAhora(c.id) !== (VETA.de(VETA.datos.clientes, c.id) || {}).lleva);
   // (tanda N, F2) un flujo de la agenda (la visita, cómo ha ido, el acta) solo lo abre quien lleva a TODOS los que intervienen (el comprador y el
-  // dueño del piso). Si no, como un id que no existe
+  // dueño del piso); (F3) el informe es un papel para su destinatario: solo lo abre quien lleva al propietario. Si no, como un id que no existe
   const AGENDA = ['A22', 'A24', 'A4'];
   const intervienen = e => { const A2 = VETA.a2, id = e.p && e.p.id; if (!A2 || !id) return null;
+    if (e.def.cod === 'A12') { const w = A2.visita(id) || A2.semana(id); return w ? [w.propietario] : null; }
     if (!AGENDA.includes(e.def.cod)) return null; const v = A2.de(id); return v ? [v.cliente, v.propietario] : null; };
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b y G7c: pantallas de dirección sin destino (avisos, conexiones, confianza, piloto)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
     { const pid0 = e.p && e.p.id, cs0 = ['A2', 'A23'].includes(e.def.cod) && pid0 && VETA.modelo.cosa ? VETA.modelo.cosa(pid0) : null; if (cs0 && cs0.quien && cs0.quien !== VETA.yo().id && !VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid0)) return true; }   // (tanda G, G6-4) la tarjeta es de quien la tiene en su cola (la de dirección, quien: 'equipo'), aunque hable de un cliente de quien mira; (tanda M, M2) y la que le pasó un traspaso (d.cosasPasadas) ya está en la de quien la recibe
-    { const iv = intervienen(e); if (iv) return iv.some(x => VETA.de(VETA.datos.clientes, x) && llevaAhora(x) !== VETA.yo().id); }   // (tanda N, F2)
+    { const iv = intervienen(e); if (iv) return iv.some(x => VETA.de(VETA.datos.clientes, x) && llevaAhora(x) !== VETA.yo().id); }   // (tanda N, F2-F3)
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? VETA.de(VETA.datos.clientes, id) : null;
     if (!c) { const pid = e.p && e.p.id, cs = VETA.modelo.cosa && pid ? VETA.modelo.cosa(pid) : null; if (cs && ['A2', 'A23'].includes(e.def.cod)) return !!(cs.quien && cs.quien !== VETA.yo().id);   // (tanda G, G6-4) la tarjeta de otra (la de dirección, quien: 'equipo'), cerrada
       return !!(pid && pid !== '-' && !VETA.conectado() && !cs && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // un identificador que no es de ningún cliente, ni de ninguna cosa ni visita: para la agente, igual que uno ajeno
