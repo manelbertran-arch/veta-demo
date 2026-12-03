@@ -210,7 +210,7 @@
   B.historia = id => {
     const c = M().cliente(id); if (!c) return [];
     const base = (D.clientes[id] || {}).historia || [];
-    const nuevas = c.historia.slice(0, Math.max(0, c.historia.length - base.length)).map(h => Object.assign({}, h, b.vivo[id + '|' + h.de] || {}, {cuando: h.cuando}));
+    const nuevas = c.historia.slice(0, Math.max(0, c.historia.length - base.length)).map(h => Object.assign({}, h, b.vivo[id + '|' + h.de] || {}, {cuando: h.cuando, antes: !!h.por && VETA.autorTu(id, h.por) === VETA.ANTERIOR}));   // (tanda M, M4)
     const propia = (b.historia[id] || base).map(h => Object.assign({antes: VETA.deAntes(id)}, h));   // (tanda M, M3) lo del dato, de quien lo llevaba entonces
     // lo que pediste desde H14 (va a su historia)
     const pedidos = ((b.docs[id] || {docs: []}).docs).map(d => ({d, p: B.pedido(id, d.k)})).filter(x => x.p)

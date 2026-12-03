@@ -94,7 +94,7 @@
   // si quien mira es otra agente (lo recibió en un traspaso), se le dice «The previous agent», sin nombrarla; lo que escribe ella después sí es «You». Dirección, igual
   VETA.ANTERIOR = 'The previous agent';
   VETA.deAntes = cliente => { const y = VETA.yo && VETA.yo(), c = cliente ? VETA.de(VETA.datos.clientes, cliente) : null; return !!y && y.papel !== 'direccion' && !!c && !!c.lleva && c.lleva !== y.id; };
-  VETA.autorTu = cliente => (VETA.deAntes(cliente) ? VETA.ANTERIOR : 'You');
+  VETA.autorTu = (cliente, por) => { const y = VETA.yo && VETA.yo(); if (por) return y && y.papel !== 'direccion' && por !== y.id ? VETA.ANTERIOR : 'You'; return VETA.deAntes(cliente) ? VETA.ANTERIOR : 'You'; };   // (tanda M, M4) «por»: quién lo envió, si se guardó
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat (“pere-voz” → pere) o de una cosa de la cola (“c-marta” → marta)

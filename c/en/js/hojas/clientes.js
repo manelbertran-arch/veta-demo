@@ -169,7 +169,7 @@
       const k = h.de && M.cosa(h.de);
       if (k && (k.borrador || (k.extra && k.extra.borradorHtml))) {
         const t = String((k.extra && (k.extra.borradorHtml || k.extra.borrador)) || k.borrador).replace(/<[^>]+>/g, '');
-        return `<p class="hoja-x tenue">WhatsApp chat with ${esc(c.nombre)}</p>` + UI.burbujas([{texto: t, cuando: 'today, ' + (k.hora || ''), tu: true}]);
+        return `<p class="hoja-x tenue">WhatsApp chat with ${esc(c.nombre)}</p>` + UI.burbujas([{texto: t, cuando: 'today, ' + (k.hora || ''), tu: true, por: k.extra && k.extra.por}], id);   // (tanda M, M4) quién lo envió
       }
       const ch = c.chat && M.chat(c.chat);
       return `<p class="hoja-x tenue">${esc(ch ? ch.titulo : 'No source chat')}</p>` + (ch ? UI.burbujas(ch.mensajes, id) : '');

@@ -53,7 +53,7 @@
       const c = mezcla(b); if (!CUENTAN.includes(c.estado)) return;
       const a = b.alResolver;
       Object.assign(out.estado, a.estado || {}); Object.assign(out.siguiente, a.siguiente || {});
-      (a.historia || []).forEach(h => out.historia.push(Object.assign({de: b.id, orden: c.orden}, h)));
+      (a.historia || []).forEach(h => out.historia.push(Object.assign({de: b.id, orden: c.orden, por: (c.extra || {}).por}, h)));
       (a.espera || []).forEach(x => out.espera.push(Object.assign({quien: b.quien, tipo: 'espera', de: b.id}, x)));
       if (a.regla) (out.reglas[a.regla.id] = out.reglas[a.regla.id] || []).push(a.regla.caso);
       if (a.flag) out.flags[a.flag] = true;
@@ -90,7 +90,7 @@
     const todo = lee(), b = base(id);
     const ant = todo[id] || {estado: (b && b.estadoInicial) || 'por-hacer', extra: {}, prev: []};
     const seq = VETA.est.lee('seq', 0) + 1; VETA.est.pon('seq', seq);
-    todo[id] = {estado, hora: VETA.ahora(), extra: Object.assign({}, ant.extra || {}, extra || {}), orden: seq,
+    todo[id] = {estado, hora: VETA.ahora(), extra: Object.assign({}, ant.extra || {}, extra || {}, CUENTAN.includes(estado) && VETA.yo && VETA.yo() ? {por: VETA.yo().id} : {}), orden: seq,   // (tanda M, M4) quién lo envió o lo hizo
       prev: (ant.prev || []).concat([{estado: ant.estado, hora: ant.hora, extra: ant.extra || {}, orden: ant.orden}])};
     guardaTodo(todo);
     if (RESUELTOS.includes(estado) && b) VETA.est.pon('ultima.' + b.quien, id);
