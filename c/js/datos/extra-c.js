@@ -101,11 +101,11 @@
 
   // G10 · cómo trabajamos (H23). `corto`: el nombre en una línea para la fila y el título de la hoja
   C.practicas = [
-    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso Anna Costa',
+    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso la oficina',
       caso: 'Nació de las visitas de septiembre: las actas de visita se escribían dos días después, o nunca.'},
     {id: 'mismo-dia', titulo: 'Responder el mismo día', estado: 'a-prueba', estadoTexto: 'Lo estamos probando · día 9 de 14', usan: 'a prueba con todo el equipo', propuso: 'vino con Veta',
       caso: 'Venía preparada con Veta: los contactos que esperan más de un día se enfrían.'},
-    {id: 'dossier', titulo: 'Informe del piso al día siguiente', corto: 'Informe al día siguiente', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'la usa Laura Martí', propuso: 'de Laura Martí',
+    {id: 'dossier', titulo: 'Informe del piso al día siguiente', corto: 'Informe al día siguiente', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'la usa Laura Martí', propuso: 'de la oficina',
       caso: 'Nació de los chats de Laura: 14 valoraciones desde agosto, 11 con el informe del piso al día siguiente.'}
   ];
   C.practicaClaudia = {id: 'llamar-48', titulo: 'Llamar en 48 horas a quien pide una visita', corto: 'Llamar en 48 horas', estado: 'propuesta', estadoTexto: 'Te lo propongo', usan: 'todavía no la usa nadie',
