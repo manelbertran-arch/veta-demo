@@ -63,7 +63,7 @@
     if (igual(id) || notaDe(id)) return null;
     const s = subeDe(id);
     if (s) return {de: id === 'r-visitas' ? 'Te lo propongo' : 'Un paso más', antes: s.hechas != null ? `Lo he hecho ${s.hechas} veces y me corregiste ${s.corregidas || 0}.` : '', q: s.pregunta, accion: 'subir'};
-    if (r && (r.estado === 'propuesta' || r.estado === 'nueva')) return {de: 'Te lo propongo', antes: `Lo has hecho tú ${C.veces(r)} veces.`, q: '¿Lo pruebo yo dos semanas?', accion: 'prueba'};
+    if (r && (r.estado === 'propuesta' || r.estado === 'nueva')) return {de: 'Te lo propongo', antes: VETA.modelo.mios() ? `Lo has hecho tú ${C.veces(r)} veces.` : '', q: '¿Lo pruebo yo dos semanas?', accion: 'prueba'};   // (tanda G, G6-5) el recuento es del histórico de quien trae los datos: a otra agente no se le afirma
     return null;
   };
   // sin pregunta: lo que hago ahora en este trabajo, en una frase
