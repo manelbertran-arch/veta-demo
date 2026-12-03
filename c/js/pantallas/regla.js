@@ -10,7 +10,7 @@
   const M = VETA.modelo, C = VETA.c;
   const D = () => VETA.datos.c, R7 = () => VETA.r7;
   const linea = id => { const l = C.lee('linea', null); const r = M.regla(id); return l && r && l.id === id && l.estado === r.estado ? l : null; };
-  C.excepciones = id => C.lee('excepciones', {})[id] || [];
+  C.excepciones = id => VETA.de(C.lee('excepciones', {}), id) || [];
   C.ponExcepcion = (id, cliente) => { const e = C.lee('excepciones', {}); e[id] = (e[id] || []).filter(x => x !== cliente).concat(cliente ? [cliente] : []); C.pon('excepciones', e); };
   C.quitaExcepcion = (id, cliente) => { const e = C.lee('excepciones', {}); e[id] = (e[id] || []).filter(x => x !== cliente); C.pon('excepciones', e); };
   // cambia el estado de una regla y deja la línea en el sitio

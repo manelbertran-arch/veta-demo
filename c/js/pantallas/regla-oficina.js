@@ -24,11 +24,11 @@
       if (c.estado === 'para-manana') return {f: 'luego', linea: x.linea, hora: c.hora};
       return {f: x.fase || 'a-prueba', linea: x.linea || hasta(), hora: c.hora};
     }
-    const e = X.lee('practicas', {})[id];
+    const e = VETA.de(X.lee('practicas', {}), id);
     if (e) return {f: 'en-marcha', linea: 'En marcha con todo el equipo', hora: e.hora, propio: true};
     return {f: r.estado, inicial: true};
   }
-  const subido = id => X.lee('nivelOf', {})[id];
+  const subido = id => VETA.de(X.lee('nivelOf', {}), id);
   const nivel = (id, e) => subido(id) ? 4 : ({propuesta: 1, 'a-prueba': 2, 'en-marcha': 3})[e.f] || 1;
   // ya en marcha y sin subir: puede dar un paso más (dejar de pedir permiso). Si el pie está libre, es el botón; si no, va en «Más»
   const puedeSubir = (id, e) => e.f === 'en-marcha' && !subido(id);
