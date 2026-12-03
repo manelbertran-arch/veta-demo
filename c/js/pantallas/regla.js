@@ -96,7 +96,7 @@
       f.push({nombre: `${k.distinto.length} veces lo hiciste distinto`, hoja: 'c-veces', datos: {regla: id}});
       f.push(Object.assign({nombre: 'Lo que pasará'}, abre('pasara', id)));
     } else if (r.estado === 'a-prueba') {
-      if (id !== 'r-cancelaciones' && r.casos && !r.casos.comoYo) f.push({nombre: 'Dónde habría tocado', dato: r.casos.length, hoja: 'h19', datos: {regla: id}});
+      if (id !== 'r-cancelaciones' && r.casos && !r.casos.comoYo && (r.casos.length || !VETA.recibido())) f.push({nombre: 'Dónde habría tocado', dato: r.casos.length, hoja: 'h19', datos: {regla: id}});
       f.push(Object.assign({nombre: 'Quién lo ve', pasa: VETA.de(C.lee('aOficina', {}), id) ? 'Montse, con tu nombre' : 'Solo tú'}, abre('quien-ve', id)));
     } else if (r.estado === 'activa') {
       const u = C.ultimo(r).length;

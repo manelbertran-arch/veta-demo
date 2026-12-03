@@ -145,7 +145,7 @@
   const casosMios = r => {
     if (!r || !Array.isArray(r.casos) || !VETA.llevaAhora || !VETA.yo || VETA.yo().papel === 'direccion') return r;
     const cl = D().clientes || {}, idDe = c => c.cliente || Object.keys(cl).find(k => cl[k] && cl[k].nombre === c.nombre) || null;
-    r.casos = r.casos.filter(c => { const id = idDe(c); return id ? VETA.llevaAhora(id) === VETA.yo().id : M.mios(); });
+    r.casos = r.casos.filter(c => { const id = idDe(c); return (c.de || D().datosDe || VETA.yo().id) === VETA.yo().id && (id ? VETA.llevaAhora(id) === VETA.yo().id : M.mios()); });   // (tanda L, L3) y solo los que vivió quien mira (c.de, o la dueña del dato): a quien recibe un cliente traspasado no se le cuenta la etapa de otra
     return r;
   };
   M.reglas = () => {

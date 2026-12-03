@@ -145,7 +145,7 @@
   const casosMios = r => {
     if (!r || !Array.isArray(r.casos) || !VETA.llevaAhora || !VETA.yo || VETA.yo().papel === 'direccion') return r;
     const cl = D().clientes || {}, idDe = c => c.cliente || Object.keys(cl).find(k => cl[k] && cl[k].nombre === c.nombre) || null;
-    r.casos = r.casos.filter(c => { const id = idDe(c); return id ? VETA.llevaAhora(id) === VETA.yo().id : M.mios(); });
+    r.casos = r.casos.filter(c => { const id = idDe(c); return (c.de || D().datosDe || VETA.yo().id) === VETA.yo().id && (id ? VETA.llevaAhora(id) === VETA.yo().id : M.mios()); });   // (batch L, L3) and only the ones whoever is looking lived (c.de, or the owner of the data): whoever receives a transferred client is not told another agent's stage
     return r;
   };
   M.reglas = () => {
