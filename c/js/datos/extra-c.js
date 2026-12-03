@@ -101,7 +101,7 @@
 
   // G10 · cómo trabajamos (H23). `corto`: el nombre en una línea para la fila y el título de la hoja
   C.practicas = [
-    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso la oficina', aDireccion: {propuso: 'la propuso Anna Costa'},
+    {id: 'actas', titulo: 'Actas de visita contadas al salir', corto: 'Actas contadas al salir', estado: 'en-marcha', estadoTexto: 'En marcha', usan: 'la usan 4 de 6', propuso: 'la propuso la oficina',
       caso: 'Nació de las visitas de septiembre: las actas de visita se escribían dos días después, o nunca.'},
     {id: 'mismo-dia', titulo: 'Responder el mismo día', estado: 'a-prueba', estadoTexto: 'Lo estamos probando · día 9 de 14', usan: 'a prueba con todo el equipo', propuso: 'vino con Veta',
       caso: 'Venía preparada con Veta: los contactos que esperan más de un día se enfrían.'},
