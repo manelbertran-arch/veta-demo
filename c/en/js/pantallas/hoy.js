@@ -167,6 +167,7 @@
     if (nc) t.push(cuantas(nc, '1 closed', `${nc} closed`));
     if (nv) t.push(cuantas(nv, '1 watched', `${nv} watched`));
     if (nl) t.push(cuantas(nl, '1 chat read', `${nl} chats read`));
+    if (!t.length) return null;   // (tanda G, G4) vacía no se pinta: nada que decir
     return {nombre: 'Veta did today', pasa: t.join(' · '), hoja: 'r8-hoy'};
   }
   // las filas que solo salen cuando ocurren, de una línea: cada una abre su hoja
@@ -298,6 +299,7 @@
   // “Veta ha hecho hoy”: una fila tranquila, de una línea, con lo que cerró y lo que vigila; sigue abriendo su hoja (de ahí: lo cerrado con “Deshacer”, lo que vigila y los chats leídos)
   function filaVeta(q) {
     const nc = A.cerradas(q).length, nv = A.esperaPend(q).length, t = [];
+    if (!nc && !nv && !(((M.lectura() || {}).hoy || {}).chats || 0)) return '';   // (tanda G, G4) sin nada cerrado, vigilado ni leído, la fila no sale
     if (nc) t.push(`closed ${nc}`);
     if (nv) t.push(`is watching ${nv}`);
     const dice = !t.length ? 'Veta did today' : t.length === 1 ? `Veta ${t[0]}` : `Veta ${t[0]} and ${t[1]}`;

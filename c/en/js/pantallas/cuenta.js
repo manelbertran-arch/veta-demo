@@ -96,7 +96,7 @@
       const filas = personales().map((n, k) => ({nombre: n, dato: dentro.includes(n) ? 'I read it' : null, hoja: 'c-chat', datos: {n: k}}))
         .concat(fueraClientes().map(id => ({nombre: (M.quien(id) || {}).nombre || id, dato: 'Client', hoja: 'c-chat', datos: {cliente: id}})));
       return borr.map(x => R7().hecho({texto: `${x.nombre} · deletion requested`, hora: x.hora, hoja: 'h30', de: x.nombre})).join('') +
-        R7().lista(filas, {i: 0}) + R7().enlace({texto: 'Delete a chat', hoja: 'h30', i: 1});
+        R7().lista(filas, {i: 0}) + (filas.length ? R7().enlace({texto: 'Delete a chat', hoja: 'h30', i: 1}) : '');   // (tanda G, G4) sin chats, nada que borrar
     },
     botonFijo: () => R7().botones({texto: 'Add a chat', hoja: 'c-anadir'})
   });
