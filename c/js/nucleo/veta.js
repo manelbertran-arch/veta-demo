@@ -103,6 +103,11 @@
   VETA.terceros = t => { const y = VETA.yo && VETA.yo(); if (enTerceros || typeof t !== 'string' || !y || y.papel === 'direccion' || !VETA.llevaAhora) return t;
     enTerceros = true; try { Object.values(VETA.datos.clientes || {}).forEach(c => { const ns = c && c.nombre ? [c.nombre].concat(c.alias || []).filter(n => t.includes(n)) : [];
       if (ns.length && VETA.llevaAhora(c.id) !== y.id) ns.forEach(n => { t = t.split(n).join(VETA.UN_COMPRADOR[c.varios ? 1 : 0]); }); }); } finally { enTerceros = false; } return t; };   // `alias`: otra grafía del nombre en el dato
+  // (tanda N, F4) lo mismo para un piso: a quien recibió un cliente y no lleva al dueño del piso, el piso sin calle, precio, fotos ni enlace
+  // («Un piso de la oficina · 3 habitaciones · terraza»: solo dos rasgos que no lo identifican). Laura, dirección y quien lleva al dueño, el piso entero
+  VETA.UN_PISO = 'Un piso de la oficina';
+  VETA.pisoDe = p => { if (!p || !p.de || !VETA.recibido() || !VETA.llevaAhora || VETA.llevaAhora(p.de) === VETA.yo().id) return p;
+    return {id: p.id, oculto: true, nombre: VETA.UN_PISO, corto: VETA.UN_PISO, zona: '', datos: String(p.datos || '').split(' · ').slice(0, 2).join(' · '), fotos: []}; };
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)

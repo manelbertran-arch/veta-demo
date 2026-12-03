@@ -205,7 +205,7 @@
   // ---- quién es quién (personas y clientes), pisos ----
   M.persona = id => VETA.de(D().personas, id) || null;
   M.quien = id => M.persona(id) || VETA.de(D().clientes, id) || null;
-  M.piso = id => VETA.de(D().pisos, id) || null;
+  M.piso = id => { const p = VETA.de(D().pisos, id) || null; return VETA.pisoDe ? VETA.pisoDe(p) : p; };   // (tanda N, F4) a quien no lleva al dueño, sin calle ni precio
   M.chat = id => VETA.de(D().chats, id) || null;
 
   // ---- atajo ?momento=fin: la cola de Laura hecha ----

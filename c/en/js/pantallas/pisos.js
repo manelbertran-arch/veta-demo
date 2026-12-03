@@ -19,7 +19,7 @@
     const ids = new Set(cl.map(c => c.id));
     const visitas = (M && M.pendientes ? M.pendientes(q) : []).filter(c => c.tipo === 'visita' && c.piso);
     const out = [];
-    Object.values(D.pisos).forEach(p => {
+    Object.values(D.pisos).map(p => VETA.pisoDe(p)).forEach(p => {   // (tanda N, F4) el de un dueño que no lleva, sin calle ni precio ni fotos: no se pinta
       const enc = [];   // a quién le encaja, en el orden de las fichas
       const suma = id => { if (id && ids.has(id) && !enc.includes(id)) enc.push(id); };
       cl.forEach(c => {
