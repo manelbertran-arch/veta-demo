@@ -117,7 +117,7 @@
   const R8 = {
     A1: {destino: null, area: 'hoy'},   // «Te toca a ti» no es raíz: la ruta 'hoy' redirige a Inicio (agente) o es un detalle de Inicio (dirección), y ahí lleva «volver»
     A23: {padre: 'R0', padreRuta: porA1}, A7: {padre: 'R0', destino: 'hoy', padreRuta: porA1},
-    A10: {padre: 'A8', padreRuta: () => (esDir() ? 'veta/mia' : null)}, A13: {padre: 'A8'}, A9b: {padre: 'A8'}, A20: {padre: 'A8'}, A14: {padre: 'A8', padreRuta: porA1}, A11: {padre: 'A13', padreRuta: () => (VETA.vedada('aprendido') ? 'veta' : null)},   // (tanda G, G3) a quien no abre lo aprendido, el «‹» lo lleva a Veta
+    A10: {padre: 'A8', padreRuta: () => (esDir() ? 'veta/mia' : null)}, A13: {padre: 'A8'}, A9b: {padre: 'A8'}, A20: {padre: 'A8'}, A14: {padre: 'A8', padreRuta: porA1}, A11: {padre: 'A13'},
     G2: {padre: 'R0'}, G2b: {padre: 'R0'}, G5: {padre: 'R0'},
     G11: {padre: 'G21'}, G13: {padre: 'G11'}, G14: {padre: 'G11', padreRuta: porAprendido}, G10: {padre: 'G15', padreRuta: porAprendido}, G12: {padre: 'G15'},
     A12: {completa: true}, G3b: {completa: true}, G8: {completa: true}
@@ -297,7 +297,13 @@
   const scrollDe = ruta => { const x = pila.slice().reverse().find(y => y.ruta === ruta); return x ? x.scroll || 0 : 0; };
 
   // ruta del padre (para entrar en frío y para el «‹»)
+  // (tanda G, G6-1) un padre vedado para quien mira se salta hacia el siguiente abierto (al final, Inicio): ni el «‹», ni su rótulo, ni la pila reconstruida pasan por él
   function padreDe(e) {
+    let r = padreBruto(e), g = 0;
+    while (r && r !== INICIO && vedada(r) && g++ < 8) { const e2 = resuelve(r); if (!e2) return INICIO; r = padreBruto(e2); }
+    return r || INICIO;
+  }
+  function padreBruto(e) {
     const m = MAPA[e.def.cod];
     // FA · una misma ruta con dos padres (informe/pere cuelga de cliente/pere; informe/elena, de visita/elena): la pantalla lo dice con `padreRuta`
     if (typeof e.def.padreRuta === 'function') { const r = e.def.padreRuta(e.p); if (r && resuelve(r)) return r; }
@@ -312,7 +318,7 @@
   function camino(ruta) {
     const out = []; let e = resuelve(ruta), g = 0;
     while (e && g++ < 8) {
-      out.unshift({ruta: e.ruta, titulo: titulo(e)});
+      if (e.ruta === INICIO || out.length === 0 || !vedada(e.ruta)) out.unshift({ruta: e.ruta, titulo: titulo(e)});   // (tanda G, G6-1) en la pila no entra nada vedado
       if (esPre(e) || e.ruta === INICIO) break;
       e = resuelve(padreDe(e));
     }
