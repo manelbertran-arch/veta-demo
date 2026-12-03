@@ -41,7 +41,7 @@
         const t = document.getElementById('c-escribe');
         if (t && !t.value.trim()) { t.focus(); VETA.aviso('Escribe primero qué quieres que haga.'); return; }
         escribe = false; M.marca(ID, 'a-prueba');
-        if (noEntendida(p)) { VETA.est.pon('a.dijoOrden', true); VETA.ir('entendido/recordatorios', {reemplaza: true}); return; }
+        if (noEntendida(p)) { VETA.est.pon('a.dijoOrden', VETA.yo().id); VETA.ir('entendido/recordatorios', {reemplaza: true}); return; }
         VETA.repinta({hecho: 'c-entendido'});
       },
       escribir() { escribe = true; texto = VETA.datos.c.orden.dijiste; VETA.repinta(); setTimeout(() => { const t = document.getElementById('c-escribe'); if (t) t.focus(); }, 60); },

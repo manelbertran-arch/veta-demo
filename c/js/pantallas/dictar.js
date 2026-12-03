@@ -241,7 +241,7 @@
         if (d) {   // un solo paso: se abre lo que sale, sobre la pantalla desde la que se empezó (Dictar sale del camino)
           VETA.est.quita('r7.caso');
           const va = d.va || 'entendido-dictado/tarea';
-          if (va === 'entendido/recordatorios') VETA.est.pon('a.dijoOrden', true);   // (tanda I, I2) «Lo que dijiste» solo a quien lo ha dicho en esta sesión
+          if (va === 'entendido/recordatorios') VETA.est.pon('a.dijoOrden', VETA.yo().id);   // (tanda I, I2 · tanda K, K2) «Lo que dijiste» solo a quien lo ha dicho en esta sesión: se guarda quién
           VETA.ir(va, /\//.test(va) || va === 'avisos' ? {sobre: antesDe()} : {});
           if (d.guion === 'queja') setTimeout(() => VETA.hoja('h39', {de: 'joan-serra'}), VETA.reducido() ? 50 : 450);
           return;
