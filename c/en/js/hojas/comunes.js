@@ -140,6 +140,7 @@
   VETA.accionGlobal('reintentar', () => VETA.repinta());
   // copiar de verdad al portapapeles (regla de las 24 h)
   VETA.copia = texto => {
+    if (VETA.recibido && VETA.recibido()) texto = VETA.limpiaTexto(String(texto));   // (fl8, H-1) lo que se copia pasa por la misma limpieza que lo pintado (rutas.js, hoja.js): un solo punto para todo «Copiar»
     const reserva = () => { try { const t = document.createElement('textarea'); t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } catch (e) {} };
     try { if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).catch(reserva); else reserva(); } catch (e) { reserva(); }
   };
