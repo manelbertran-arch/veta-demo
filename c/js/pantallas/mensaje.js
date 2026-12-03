@@ -8,7 +8,7 @@
   const limpio = s => String(s || '').replace(/<[^>]+>/g, '');
   const informe = c => c && c.tipo === 'informe' ? ((VETA.datos.diaA || {}).informe || {})[c.cliente] : null;
   // el texto de Veta: el borrador de la cosa (o el que rehízo tras el cambio, o el mensaje del informe)
-  const deVeta = c => { const x = c.extra || {}; const inf = informe(c); return limpio(x.borradorHtml || c.borrador || (inf && inf.mensaje) || ''); };
+  const deVeta = c => { const x = c.extra || {}; const inf = informe(c); return VETA.firma(limpio(x.borradorHtml || c.borrador || (inf && inf.mensaje) || '')); };   // (tanda N, F1) por el mismo punto que los ajustes
   // lo que se está editando (vive en la pestaña, por si se sale y se vuelve)
   const ed = id => VETA.est.lee('a.edita.' + id, null);
   const ponEd = (id, v) => VETA.est.pon('a.edita.' + id, v);
