@@ -80,7 +80,7 @@
       const preg = {cara: 'veta', nombre: 'Preguntárselo a Veta', pasa: `«${st.q.trim()}»`, ir: B.rutaPregunta(st.q), datos: {limpia: '1'}};
       return (pregunta || hay.length ? '' : r7.vacio('Nadie se llama así.')) + r7.lista(pregunta ? [preg].concat(hay) : hay.concat([preg]));
     }
-    if (st.foco) return r7.lista(Object.entries(B.preguntas()).map(([k, x]) => ({nombre: x.pregunta, ir: 'pregunta/' + k})), {rotulo: 'Pregunta a Veta'});
+    if (st.foco) return Object.keys(B.preguntas()).length ? r7.lista(Object.entries(B.preguntas()).map(([k, x]) => ({nombre: x.pregunta, ir: 'pregunta/' + k})), {rotulo: 'Pregunta a Veta'}) : '';   // (tanda N, F1) sin preguntas suyas, sin rótulo vacío
     const f = FILTROS.find(x => x.id === st.vista) || FILTROS[0], l = f.l();
     return cartera(f, l);
   }

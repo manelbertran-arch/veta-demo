@@ -154,7 +154,10 @@
   B.ponEn = (k, id, v) => { const m = Object.assign({}, B.mapa(k)); if (v == null) delete m[id]; else m[id] = v; B.pon(k, m); };
   B.norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿?¡!.,;:«»"]/g, ' ').replace(/\s+/g, ' ').trim();
   // las preguntas de ejemplo de quien mira (Laura: las suyas; dirección: las de Montse)
-  B.preguntas = () => VETA.yo().papel === 'direccion' ? b.preguntasDir : b.preguntas;
+  // (tanda N, F1) a una agente, solo las de un cliente (o del dueño del piso) que lleva AHORA: las de Laura no salen a otra cuenta; quien recibe a Jordi por traspaso, la suya sí
+  B.duenoPregunta = x => x.cliente || (x.piso && ((VETA.datos.pisos || {})[x.piso] || {}).de) || null;
+  B.preguntas = () => { const y = VETA.yo(); if (y.papel === 'direccion') return b.preguntasDir;
+    return Object.fromEntries(Object.entries(b.preguntas).filter(([, x]) => { const d = B.duenoPregunta(x); return !d || VETA.llevaAhora(d) === y.id; })); };
   B.corto = c => (c && (c.corto || String(c.nombre || '').replace(/^Família\s+/, 'familia ').split(' ')[0])) || '';
   const CUENTAN = ['enviada', 'hecha'];
 
