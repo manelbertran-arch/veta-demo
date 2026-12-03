@@ -96,6 +96,7 @@
     lista.push({id, papel: papel(), regla: l.regla || null, texto: dice(l, c), que: valor(l, c, 'que'), cuando: valor(l, c, 'cuando'), quien: valor(l, c, 'quien'), hasta: soloAviso(c) ? 'aviso' : 'escrito', hora: VETA.ahora()});
     VETA.est.pon('r7e.aprendido', lista);
     VETA.est.quita('r7.caso');   // terminado: el caso de partida no vuelve a salir
+    if (l.id === 'recordatorios' && c.texto === l.dices) VETA.est.pon('a.dijoOrden', VETA.yo().id);   // (tanda K, K3) ha dicho la orden de #/entendido/recordatorios: ya puede abrirla
     // lo que ya tiene sitio en Veta pasa a «lo estoy probando», con las claves de siempre
     if (l.regla === 'r-visitas') { if (VETA.r6 && VETA.r6.reglaVisitas() === 'propuesta') VETA.r6.ponReglaVisitas('prueba'); }
     else if (l.regla) { const r = M.regla(l.regla); if (r && (r.estado === 'nueva' || r.estado === 'propuesta')) M.marca(l.regla, 'a-prueba'); }
