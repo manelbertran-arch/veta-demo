@@ -20,10 +20,9 @@
   const palabras = t => String(t || '').trim().split(/\s+/).filter(Boolean);
 
   // ---- qué es cada guion ----
-  // (tanda I, I4) el guion simulado de un cliente que no lleva quien mira (agente): con un cliente de su lista, o sin nombre propio; dirección y quien lo lleva, el de siempre
+  // (tanda I, I4 · tanda K, K1 y K4) el guion simulado de un cliente que no lleva quien mira (agente): sin nombre propio y, si su destino es de ese cliente, a Inicio; dirección y quien lo lleva, el de siempre
   VETA.guionPara = g => { const d = VETA.de(VETA.datos.dictados, g), yo = VETA.yo(); if (!d || !d.aOtra || yo.papel === 'direccion' || VETA.llevaAhora(d.cliente) === yo.id) return d;
-    const id = VETA.miLista()[0], c = id && VETA.modelo.cliente(id), frase = c ? d.aOtra.conCliente.replace('{c}', c.corto || c.nombre.split(' ')[0]) : d.aOtra.sinNombre;
-    return Object.assign({}, d, {frase, cliente: id || null, va: d.aOtra.va ? 'pregunta/' + (id || encodeURIComponent(frase)) : d.va}); };
+    return Object.assign({}, d, {frase: d.aOtra.sinNombre, cliente: null, va: d.aOtra.va || d.va}); };
   const dictado = p => {
     const d = VETA.guionPara(p.guion), c = VETA.de(E().dictados, p.guion);
     return d && c && !(d.papel === 'direccion' && !dir()) ? Object.assign({guion: p.guion, va: d.va, dices: d.frase}, c) : null;

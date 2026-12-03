@@ -83,9 +83,6 @@
     const lleva = llevaDe(id); return !!lleva && lleva === yo.id;
   };
   VETA.sinLiteral = id => !VETA.verLiteral(id);
-  // (tanda I, I4 e I6) la lista de Clientes de quien mira (la misma regla que «Todos»): sin ella, ni su ficha por URL ni sus nombres en un guion
-  VETA.enMiLista = id => { const c = VETA.modelo && VETA.modelo.cliente(id), yo = VETA.yo && VETA.yo(); return !!c && !!yo && !c.fuera && c.cartera !== false && (VETA.llevaAhora ? VETA.llevaAhora(id) : c.lleva) === yo.id; };
-  VETA.miLista = () => Object.keys(VETA.datos.clientes || {}).filter(VETA.enMiLista);
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat (“pere-voz” → pere) o de una cosa de la cola (“c-marta” → marta)
