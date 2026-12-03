@@ -12,7 +12,7 @@
   const contacto = id => (VETA.datos.contactos || []).find(c => c.id === id) || {};
   const nombre = id => (M.quien(id) || {}).nombre || contacto(id).nombre || '';   // nunca el id crudo
   const ELLA = {carmen: true, lucia: true};                       // “Dársela” / “Dárselo”: cada frase va entera (en inglés no hay “la” ni “lo”)
-  const ella = id => !!ELLA[id];
+  const ella = id => !!VETA.de(ELLA, id);
 
   // lo que haría Veta y por qué, en palabras de todos los días
   const PORQUE = {
@@ -23,7 +23,7 @@
   const propone = id => {
     const a = A(id);
     return a.tipo === 'queja' ? {de: 'I would ask Marc to call him today', texto: 'Marc handles the sale. With a call today, Joan knows someone is looking after it.'}
-      : {de: ella(id) ? `I'd give her to ${X.persona(a.propone).corto}` : `I'd give him to ${X.persona(a.propone).corto}`, texto: PORQUE[id] || ''};
+      : {de: ella(id) ? `I'd give her to ${X.persona(a.propone).corto}` : `I'd give him to ${X.persona(a.propone).corto}`, texto: VETA.de(PORQUE, id) || ''};
   };
 
   // ya decidido: asignado, aparcado (“Para luego”, “Descartarlo”) o, en la queja, pedido a Marc
@@ -60,7 +60,7 @@
       h += a.tipo === 'queja' && VETA.ajeno(a.contacto)
         ? r7.tarjeta({de: 'I know from your alert on ' + dia(a.pide.origen), texto: 'Ten days with no news about his home. He says he will go to another agency.', i: 0})
         // ni el contacto sin dueño ni el que ya es de una agente: dirección ve el estado (quién es, qué pide en resumen de Veta, desde cuándo espera), nunca el texto
-        : r7.tarjeta({de: corto + ' wrote ' + elDia(dia(a.pide.origen)), texto: (QUIERE[p.id] || 'Wrote to the office\'s WhatsApp.') + (r ? '' : ' No one has replied.'), i: 0});
+        : r7.tarjeta({de: corto + ' wrote ' + elDia(dia(a.pide.origen)), texto: (VETA.de(QUIERE, p.id) || 'Wrote to the office\'s WhatsApp.') + (r ? '' : ' No one has replied.'), i: 0});
       if (!r) h += r7.tarjeta(Object.assign({veta: true, i: 1}, propone(p.id)));
       h += r7.lista([{nombre: 'What has happened', dato: a.paso.length, hoja: 'd-pasos', datos: {asunto: p.id}}], {i: 2});
       return h;

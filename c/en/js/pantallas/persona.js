@@ -25,7 +25,7 @@
       if (x.baja) return `${x.baja}. Her clients are waiting.`;
       if (!n) return yo ? 'You have no deals right now.' : 'No deals right now.';
       if (yo) return `You work in ${X.zona(p.id)}.`;
-      return EL[p.id] ? `Works in ${X.zona(p.id)}. He sees this same thing.` : `Works in ${X.zona(p.id)}. She sees this same thing.`;
+      return VETA.de(EL, p.id) ? `Works in ${X.zona(p.id)}. He sees this same thing.` : `Works in ${X.zona(p.id)}. She sees this same thing.`;
     },
     pinta: p => {
       if (!VETA.de(VETA.datos.personas, p.id)) return VETA.UI.vacio({titulo: 'I can\'t find this person.', texto: 'Go back to the team and pick another.'});

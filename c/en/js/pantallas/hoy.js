@@ -202,7 +202,7 @@
       (resto.length ? R7.lista(resto, {i: 1}) : '') +
       // el final del día: la frase sola, en mitad de lo que queda de pantalla (arriba se dice otra cosa, para no repetirla)
       (nadaQueda(q) ? R7.vacio({i: 1, texto: 'Nothing is left for you today.'}) : '') +
-      R7.lista([deVeta(q)].concat(semana ? [{nombre: 'Your week', ir: 'semana'}] : [], ocasionales(q)), {i: 2});
+      R7.lista([deVeta(q)].concat(semana && !VETA.vedada('semana') ? [{nombre: 'Your week', ir: 'semana'}] : [], ocasionales(q)), {i: 2});
   }
   const fraseDia = () => {
     if (cerrado()) return 'Day closed. New list tomorrow at 8:00.';

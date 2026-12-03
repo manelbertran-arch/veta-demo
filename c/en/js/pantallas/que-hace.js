@@ -10,7 +10,7 @@
   const abre = r => { try { return !!r && !VETA.vedada(r) && VETA.redirige(r) !== 'inicio'; } catch (e) { return false; } };
   const grupos = () => [
     ['I read', [
-      ['I read your work chats', 'cuenta/chats', VETA.num(C.leidos())],
+      ['I read your work chats', 'cuenta/chats', C.leidos() ? VETA.num(C.leidos()) : null],
       ['I note what people promise you', 'espera'],
       ['I remember every client', {agente: 'cliente/marta', direccion: 'clientes'}]]],
     ['I prepare', [

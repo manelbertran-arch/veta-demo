@@ -192,7 +192,7 @@
   // (tanda E) ¿son de quien mira los datos de siempre (D.datosDe)? Sin dueño declarado, sí
   M.mios = () => { const de = D().datosDe, yo = VETA.yo && VETA.yo(); return !de || !yo || yo.id === de; };
   // los chats personales que deja fuera la agente de los datos (D.lectura.fuera) no existen para otra agente
-  M.lectura = () => { const id = VETA.yo && VETA.yo().id, p = D().lecturaPor && D().lecturaPor[id], l = D().lectura; return p || (!l || M.mios() ? l : Object.assign({}, l, {fuera: []})); };
+  M.lectura = () => { const id = VETA.yo && VETA.yo().id, p = D().lecturaPor && D().lecturaPor[id], l = D().lectura; return p || (!l || M.mios() ? l : Object.assign({}, l, {chats: 0, hoy: {chats: 0, audios: 0, porEscuchar: 0}, fuera: []})); };   // (tanda F, F6-1) las cifras de lectura son de quien trae los datos
   const fueraMios = () => fuera().filter(id => { const c = (D().clientes || {})[id]; return !c || !c.lleva || c.lleva === VETA.yo().id; });
   M.chatsFuera = () => (M.lectura().fuera || []).length + fueraMios().length;
   M.chatsLeidos = () => M.lectura().chats - fueraMios().length;

@@ -10,7 +10,7 @@
   const abre = r => { try { return !!r && !VETA.vedada(r) && VETA.redirige(r) !== 'inicio'; } catch (e) { return false; } };
   const grupos = () => [
     ['Leo', [
-      ['Leo tus chats de trabajo', 'cuenta/chats', VETA.num(C.leidos())],
+      ['Leo tus chats de trabajo', 'cuenta/chats', C.leidos() ? VETA.num(C.leidos()) : null],
       ['Apunto lo que te prometen', 'espera'],
       ['Me acuerdo de cada cliente', {agente: 'cliente/marta', direccion: 'clientes'}]]],
     ['Te dejo listo', [

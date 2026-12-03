@@ -67,7 +67,7 @@
     },
     acciones: {
       ajusta(ev, el, p) {
-        const c = M.cosa(p.id), aj = ((VETA.datos.diaA || {}).ajustes || {})[p.id] || {}; if (!c) return;
+        const c = M.cosa(p.id), aj = VETA.de((VETA.datos.diaA || {}).ajustes, p.id) || {}; if (!c) return;
         const k = el.dataset.valor;
         if (k === 'mio') { ponEd(p.id, {texto: deVeta(c), antes: actual(c)}); VETA.repinta(); return; }
         const txt = k === 'dosHoras' ? dosHoras(c) : aj[k]; if (!txt) return;

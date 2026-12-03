@@ -113,7 +113,7 @@
   // Con la cuenta de dirección, “Te toca a ti” (A1) es un detalle que cuelga de Inicio, y de él cuelgan su tarjeta, lo que vigila y su semana.
   // La agente abre “Cómo trabajamos” (G10) y “Lo que sabe tu oficina” (G14) desde “Lo he aprendido de ti”.
   const esDir = () => VETA.yo().papel === 'direccion';
-  const porA1 = () => (esDir() ? 'hoy' : null), porAprendido = () => (esDir() ? null : 'aprendido');
+  const porA1 = () => (esDir() ? 'hoy' : null), porAprendido = () => (esDir() || VETA.vedada('aprendido') ? null : 'aprendido');
   const R8 = {
     A1: {destino: null, area: 'hoy'},   // “Te toca a ti” no es raíz: la ruta 'hoy' redirige a Inicio (agente) o es un detalle de Inicio (dirección), y ahí lleva “volver”
     A23: {padre: 'R0', padreRuta: porA1}, A7: {padre: 'R0', destino: 'hoy', padreRuta: porA1},
@@ -209,7 +209,8 @@
     return !suya;
   };
   // (tanda E) lo que es entero de la agente de los datos (D.datosDe): sus trabajos aprendidos (regla/:id, salvo la que nace del dictado de quien mira) y su mapa de trabajo
-  const deLosDatos = e => e.def.cod === 'A18m' || (['A10', 'A10b'].includes(e.def.cod) && (e.p && e.p.id) !== (VETA.datos.reglaNueva || {}).id);
+  const deLosDatos = e => ['A18m', 'A13', 'A14', 'A20', 'A9b'].includes(e.def.cod) ||   // (tanda F, F6-1) lo aprendido, la semana, antes y ahora y la semana pasada son enteras de quien trae los datos
+    (['A10', 'A10b'].includes(e.def.cod) && (e.p && e.p.id) !== (VETA.datos.reglaNueva || {}).id);
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;

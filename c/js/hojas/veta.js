@@ -22,7 +22,7 @@
   // dirección abre estas hojas desde G2b (un trabajo de la oficina): ve los casos como hechos de la oficina, nunca el texto de un cliente de una agente
   // (la cita pasa por la puerta de siempre, UI.cita) y sin «lo hiciste»; las excepciones y el «con él, no» son de quien lleva a ese cliente
   const dirige = () => VETA.yo().papel === 'direccion';
-  const deOficina = id => !!(VETA.datos.reglasOficina || {})[id];
+  const deOficina = id => !!VETA.de(VETA.datos.reglasOficina, id);
 
   // ---- h18 · Un caso ----
   const caso = d => {

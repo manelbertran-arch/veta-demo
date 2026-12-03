@@ -12,7 +12,7 @@
   const contacto = id => (VETA.datos.contactos || []).find(c => c.id === id) || {};
   const nombre = id => (M.quien(id) || {}).nombre || contacto(id).nombre || '';   // nunca el id crudo
   const ELLA = {carmen: true, lucia: true};                       // «Dársela» / «Dárselo»: cada frase va entera (en inglés no hay «la» ni «lo»)
-  const ella = id => !!ELLA[id];
+  const ella = id => !!VETA.de(ELLA, id);
 
   // lo que haría Veta y por qué, en palabras de todos los días
   const PORQUE = {
@@ -23,7 +23,7 @@
   const propone = id => {
     const a = A(id);
     return a.tipo === 'queja' ? {de: 'Yo le pediría a Marc que le llame hoy', texto: 'Marc lleva la venta. Con una llamada hoy, Joan sabe que alguien se ocupa.'}
-      : {de: ella(id) ? `Yo se la daría a ${X.persona(a.propone).corto}` : `Yo se lo daría a ${X.persona(a.propone).corto}`, texto: PORQUE[id] || ''};
+      : {de: ella(id) ? `Yo se la daría a ${X.persona(a.propone).corto}` : `Yo se lo daría a ${X.persona(a.propone).corto}`, texto: VETA.de(PORQUE, id) || ''};
   };
 
   // ya decidido: asignado, aparcado («Para luego», «Descartarlo») o, en la queja, pedido a Marc
@@ -60,7 +60,7 @@
       h += a.tipo === 'queja' && VETA.ajeno(a.contacto)
         ? r7.tarjeta({de: 'Lo sé por tu aviso del ' + dia(a.pide.origen), texto: 'Diez días sin noticias de su casa. Dice que se irá a otra agencia.', i: 0})
         // ni el contacto sin dueño ni el que ya es de una agente: dirección ve el estado (quién es, qué pide en resumen de Veta, desde cuándo espera), nunca el texto
-        : r7.tarjeta({de: corto + ' escribió ' + elDia(dia(a.pide.origen)), texto: (QUIERE[p.id] || 'Ha escrito al WhatsApp de la oficina.') + (r ? '' : ' Nadie le ha contestado.'), i: 0});
+        : r7.tarjeta({de: corto + ' escribió ' + elDia(dia(a.pide.origen)), texto: (VETA.de(QUIERE, p.id) || 'Ha escrito al WhatsApp de la oficina.') + (r ? '' : ' Nadie le ha contestado.'), i: 0});
       if (!r) h += r7.tarjeta(Object.assign({veta: true, i: 1}, propone(p.id)));
       h += r7.lista([{nombre: 'Lo que ha pasado', dato: a.paso.length, hoja: 'd-pasos', datos: {asunto: p.id}}], {i: 2});
       return h;

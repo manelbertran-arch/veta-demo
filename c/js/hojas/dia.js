@@ -42,13 +42,13 @@
     titulo: 'Lo que he leído',
     pinta: d => {
       const L = M.lectura() || {}, hoy = L.hoy || {}, dir = VETA.yo().papel === 'direccion', equipo = dir && d && d.quien === 'equipo';
-      const sergi = dir ? null : M.cosa((DA().yaNo || {}).cosa);
+      const mios = M.mios(), sergi = dir || !mios ? null : M.cosa((DA().yaNo || {}).cosa);   // (tanda F, F6-1) lo del día de quien trae los datos no sale a otra agente
       let h = `<p class="hoja-x">Leído hasta hoy, ${esc(VETA.ahora(-3))}</p>`;
       h += `<ul class="a-canales">${(L.canales || []).filter(c => /whatsapp/i.test(c.nombre)).map(c => `<li><span class="a-verde" aria-hidden="true"></span><span class="a-can-n">${esc(c.nombre)}</span><span class="a-can-h">${esc(c.hace)}</span></li>`).join('')}</ul>`;
       h += `<p class="a-h-txt">${esc(equipo ? '46 chats de trabajo leídos hoy en la oficina' : hoy.chats + ' chats leídos hoy')}</p>`;
       // dirección: en Equipo, lo de la oficina (sin chats de nadie); en lo suyo, sus clientes
       const det = equipo ? ['Carmen López escribe al WhatsApp de la oficina y nadie le contesta', 'Joan Serra se queja: lleva diez días sin noticias', 'Teresa está de baja: sus conversaciones esperan']
-        : dir ? ['Rubén Gil pregunta por las visitas del ático', 'Guillem Roig pide que le confirmes la visita del miércoles', 'Sílvia Prat espera respuesta a su oferta'] : (DA().detectado || []);
+        : dir ? ['Rubén Gil pregunta por las visitas del ático', 'Guillem Roig pide que le confirmes la visita del miércoles', 'Sílvia Prat espera respuesta a su oferta'] : (mios ? DA().detectado || [] : []);
       h += sec('Detectado hoy · ' + det.length, `<ul class="a-h-lista">${det.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`);
       if (sergi && sergi.estado === 'quitada') h += sec('Ya no está aquí · 1', `<ul class="a-h-lista"><li>${esc(DA().yaNo.texto)}</li></ul>`);
       h += `<p class="a-h-gris a-h-aun"><span><b>Notas de voz:</b> transcribo la nota de voz y borro el audio.</span></p>`;
@@ -134,7 +134,7 @@
       const q = VETA.A.q(), nc = VETA.A.cerradas(q).length, nl = ((M.lectura() || {}).hoy || {}).chats || 0;
       return [nc ? {texto: `Ya lo he cerrado yo · ${nc}`, hoja: 'r8-cerradas'} : null,
         {texto: `Lo que vigilo por ti · ${VETA.A.esperaPend(q).length}`, ir: 'espera'},
-        {texto: nl === 1 ? 'He leído 1 chat desde ayer' : `He leído ${nl} chats desde ayer`, hoja: 'h04'}].filter(Boolean);
+        nl ? {texto: nl === 1 ? 'He leído 1 chat desde ayer' : `He leído ${nl} chats desde ayer`, hoja: 'h04'} : null].filter(Boolean);
     }
   });
 

@@ -58,7 +58,7 @@
   // privacidad de dirección: un cliente es «ajeno» si quien mira es dirección y lo lleva otra persona.
   // De un cliente ajeno no se enseña nunca el texto de su chat (ni citas ni burbujas): solo quién lo lleva y los hitos.
   // (tanda E, E6) el valor de una clave PROPIA de un objeto de datos; un nombre de Object.prototype no es un id de nadie
-  VETA.de = (o, k) => (o && k != null && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  VETA.de = (o, k) => (o && k != null && Object.hasOwn(o, k) ? o[k] : undefined);   // (tanda F, F6-2) la única guarda de ids de ruta: propiedad propia, nunca la heredada de Object.prototype
   // (tanda E, E6) quién lleva AHORA un cliente (lo reasignado en vivo incluido: VETA.llevaAhora, en rutas.js); antes de cargarse rutas.js, el dato
   const llevaDe = id => {
     const c = VETA.de(VETA.datos.clientes, id); if (!c) return null;

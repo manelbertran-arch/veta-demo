@@ -18,10 +18,10 @@
   C.lecturaTexto = () => `I read ${VETA.num(C.leidos())} chats · ${C.fuera()} ${C.fuera() === 1 ? 'is' : 'are'} not read`;
   // un trabajo: su frase entera (D.reglas), su nombre largo (el del dato) y sus dos nombres cortos (js/datos/r7-c.js):
   // `corto` para las filas (28 letras como mucho) y `titulo` para la cabecera (24)
-  C.info = id => D().reglas[id] || {nombre: 'A job', frase: ''};
+  C.info = id => VETA.de(D().reglas, id) || {nombre: 'A job', frase: ''};
   C.nombre = id => id === 'r-visitas' ? R6().visitas.nombre : ((M.regla(id) || {}).texto || C.info(id).nombre);
-  C.corto = id => ((VETA.datos.r7c || {}).corto || {})[id] || C.nombre(id);
-  C.titulo = id => ((VETA.datos.r7c || {}).titulo || {})[id] || C.corto(id);
+  C.corto = id => VETA.de((VETA.datos.r7c || {}).corto, id) || C.nombre(id);
+  C.titulo = id => VETA.de((VETA.datos.r7c || {}).titulo, id) || C.corto(id);
   C.fechaPrueba = 'until 7 Dec';
   // ronda 6 · datos de este carril y la cosa que se sube de verdad (confirmar las visitas la víspera)
   const R6 = () => VETA.datos.r6.veta;
@@ -32,7 +32,7 @@
   };
   // en qué paso de “¿Quién lo hace?” está cada cosa (1 Solo te aviso … 5 Lo envío yo, cerrado)
   // lo que todavía es una propuesta lo haces tú: paso 1
-  C.paso = id => id === 'r-visitas' ? C.visitas().n : (C.lee('nivel', {})[id] || (['propuesta', 'nueva'].includes((M.regla(id) || {}).estado) ? 1 : (R6().pasos[id] || {}).paso || 2));
+  C.paso = id => id === 'r-visitas' ? C.visitas().n : (VETA.de(C.lee('nivel', {}), id) || (['propuesta', 'nueva'].includes((M.regla(id) || {}).estado) ? 1 : (VETA.de(R6().pasos, id) || {}).paso || 2));
   // la pila contiene Cuenta: el primer día va en repaso
   C.repaso = () => VETA.pila().some(x => x.ruta === 'cuenta');
   // la semana de quien mira (Laura: 31 mensajes; Montse: los suyos)
@@ -119,12 +119,8 @@
         (pr.length ? `<section class="pv-sec">${et('My suggestion')}${v.carrusel({id: 'pv-prop', tarjetas: props, etiqueta: 'My suggestion', clase: 'v-car-prop'})}</section>` : '') +
         (hago.length ? `<section class="pv-sec">${et('I already do it')}${v.subSeccion('The bars show who does it. The last one, not yet: nothing goes out without you.')}<div class="v-baldosas">${hago.map(baldosaDe).join('')}</div></section>` : '') +
         (fuera.length ? `<button type="button" class="pv-nohago" ${VETA.UI.attrs({hoja: 'c-nohago'})}><span>What I no longer do</span><span class="pv-nohago-n">${fuera.length}</span>${VETA.ic('chev', 20)}</button>` : '') +
-        `<section class="pv-sec">${et('How it\'s going')}<div class="v-mos">` +
-        celda({icono: 'aprende', nombre: 'What I\'ve learned from you', n: apr || null, ir: 'aprendido'}, true) +
-        celda({icono: 'grafica', nombre: 'Your week', n: w.preparados + w.actas + w.promesas, sub: 'things ready', ir: 'semana'}) +
-        celda({icono: 'cambiar', nombre: 'Before and now', ir: 'antes-ahora'}) +
-        celda({icono: 'reloj', nombre: 'Last week', ir: 'reglas/semana-pasada'}) +
-        '</div></section></div>';
+        ((cv) => cv.length ? `<section class="pv-sec">${et('How it\'s going')}<div class="v-mos">` + cv.map((o, k) => celda(o, k === 0 && o.ir === 'aprendido')).join('') + '</div></section>' : '')(   // (tanda F, F6-1) solo lo que quien mira puede abrir
+        [{icono: 'aprende', nombre: 'What I\'ve learned from you', n: apr || null, ir: 'aprendido'}, {icono: 'grafica', nombre: 'Your week', n: w.preparados + w.actas + w.promesas, sub: 'things ready', ir: 'semana'}, {icono: 'cambiar', nombre: 'Before and now', ir: 'antes-ahora'}, {icono: 'reloj', nombre: 'Last week', ir: 'reglas/semana-pasada'}].filter(o => !VETA.vedada(o.ir))) + '</div>';
     },
     alMontar: el => { const c = el.querySelector('#pv-prop'); if (c) VETA.v.carruselVivo(c); }
   });

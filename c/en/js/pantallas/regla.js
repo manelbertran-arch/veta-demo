@@ -24,7 +24,7 @@
   const NV = () => VETA.vivo.niveles();
   const subeDe = id => {
     if (id === 'r-visitas') { const v = C.visitas(), s = C.r6().visitas.sube[v.estado]; return s ? Object.assign({accion: 'subir', de: id}, s) : null; }   // solo pregunta mientras es una propuesta
-    const x = C.r6().pasos[id]; return x && x.sube && C.paso(id) === x.paso && (M.regla(id) || {}).estado === 'activa' ? Object.assign({accion: 'subir', de: id}, x.sube) : null;
+    const x = VETA.de(C.r6().pasos, id); return x && x.sube && C.paso(id) === x.paso && (M.regla(id) || {}).estado === 'activa' ? Object.assign({accion: 'subir', de: id}, x.sube) : null;
   };
   // lo que digo justo después de subir un paso, en el sitio de la pregunta: sin historial (empieza hoy) y sin otra pregunta
   const MAS = ' When I have done it a few times, I ask you if I should do one more step.';
@@ -58,7 +58,7 @@
   };
 
   // ---- A10 · la pregunta de ahora (si hay que decidir algo): {de, antes: 'Lo he hecho 14 veces…', q: '¿Lo apunto yo…?', accion} ----
-  const igual = id => !!(C.lee('igual', {}) || {})[id];
+  const igual = id => !!VETA.de(C.lee('igual', {}), id);
   const pregunta = (id, r) => {
     if (igual(id) || notaDe(id)) return null;
     const s = subeDe(id);
@@ -97,7 +97,7 @@
       f.push(Object.assign({nombre: 'What will happen'}, abre('pasara', id)));
     } else if (r.estado === 'a-prueba') {
       if (id !== 'r-cancelaciones' && r.casos && !r.casos.comoYo) f.push({nombre: 'Where it applies', dato: r.casos.length, hoja: 'h19', datos: {regla: id}});
-      f.push(Object.assign({nombre: 'Who sees it', pasa: C.lee('aOficina', {})[id] ? 'Montse, with your name' : 'Only you'}, abre('quien-ve', id)));
+      f.push(Object.assign({nombre: 'Who sees it', pasa: VETA.de(C.lee('aOficina', {}), id) ? 'Montse, with your name' : 'Only you'}, abre('quien-ve', id)));
     } else if (r.estado === 'activa') {
       const u = C.ultimo(r).length;
       f.push(u ? Object.assign({nombre: 'The last thing I did', dato: u}, abre('ultimo', id)) : {nombre: 'The last thing I did', pasa: 'Nothing yet: I\'ll leave it in Home'});
@@ -120,7 +120,7 @@
   const existe = p => p.id === 'r-visitas' || !!M.regla(p.id);
   // ---- lo que comparten A10 y A10b: la fila de hecho, el pie y las acciones ----
   const arriba = p => {
-    const r = reglaDe(p), l = r ? linea(p.id) : null, desc = r && r.estado === 'descartada', ig = (C.lee('igual', {}) || {})[p.id];
+    const r = reglaDe(p), l = r ? linea(p.id) : null, desc = r && r.estado === 'descartada', ig = VETA.de(C.lee('igual', {}), p.id);
     return lineaPaso(p.id) || (l || desc ? R7().hecho({texto: l ? l.texto : 'I no longer do it · I will not suggest it again', hora: l ? r.hora : '', deshacer: 'deshacer', vt: 'c-regla'})
       : ig ? R7().hecho({texto: 'OK, keep it as is', hora: ig, deshacer: 'pregunta', vt: 'c-regla'}) : '');
   };

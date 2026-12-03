@@ -21,10 +21,10 @@
 
   // ---- qué es cada guion ----
   const dictado = p => {
-    const d = (VETA.datos.dictados || {})[p.guion], c = E().dictados[p.guion];
+    const d = VETA.de(VETA.datos.dictados, p.guion), c = VETA.de(E().dictados, p.guion);
     return d && c && !(d.papel === 'direccion' && !dir()) ? Object.assign({guion: p.guion, va: d.va, dices: d.frase}, c) : null;
   };
-  const esMia = id => { const l = E().lecciones[id]; return !!l && l.papel === papel(); };
+  const esMia = id => { const l = VETA.de(E().lecciones, id); return !!l && l.papel === papel(); };
 
   // ---- de dónde se viene: si es un caso (un mensaje, un acta, una visita…), el paso 1 lo enseña arriba ----
   function caso(p) {
@@ -63,7 +63,7 @@
       const t = E().tuya[papel()], txt = String(c.texto || '').replace(/[.\s]+$/, '');
       return Object.assign({id: 'tuya', dices: c.texto, que: txt, casos: []}, t);
     }
-    return Object.assign({id: c.leccion}, E().lecciones[c.leccion] || E().lecciones[P().ejemplos[0]]);
+    return Object.assign({id: c.leccion}, VETA.de(E().lecciones, c.leccion) || E().lecciones[P().ejemplos[0]]);
   }
   const HASTA = () => (dir() ? E().hastaOficina : E().hasta);
   const primera = t => (String(t || '').match(/^[^.?!]+[.?!]/) || [String(t || '')])[0];   // el ejemplo: la primera frase de lo que se dictaría
