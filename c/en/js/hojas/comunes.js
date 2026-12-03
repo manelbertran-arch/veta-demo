@@ -67,13 +67,6 @@
         if (o.hoja) { VETA.hoja(o.hoja, {de: d.de}); return; }
         VETA.cierraHoja({foco: false});
         if (o.ir) { VETA.ir(o.ir); return; }
-        // “Lo llevo yo”: se asigna a quien mira (Montse: queda suyo y no llega al Hoy de Laura; Laura: pasa a su Hoy)
-        if (o.llevoYo) {
-          const c = cosaDe(d.de), yo = VETA.yo().id;
-          if (VETA.dir && VETA.dir.asigna && c && c.cliente) VETA.dir.asigna(c.cliente, yo);
-          else M.marca(d.de, yo === 'laura' ? 'hecha' : 'quitada', {a: yo, linea: (c ? c.titulo : '') + ' · you have it'});
-          VETA.repinta({hecho: d.de}); return;
-        }
         if (o.accion) { const b = document.querySelector(`[data-accion="${o.accion}"][data-de="${d.de}"]`); if (b) b.click(); return; }
         M.marca(d.de, o.estado, o.linea ? {linea: o.linea, motivo: o.motivo || o.texto} : {motivo: o.texto});
         VETA.repinta({hecho: d.de});

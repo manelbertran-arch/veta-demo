@@ -77,7 +77,7 @@
     ensena: 'Put it another way',
     opciones: d => {
       if (deOficina(d.de)) return [{texto: 'Not with one client', hoja: 'c-excepto'}];   // un trabajo de la oficina (G2b): lo demás —“Para luego”, “Descartarlo”— está en su “Más”
-      const r = M.regla(d.de) || {}, activa = r.estado === 'activa', ofi = C.lee('aOficina', {})[d.de];
+      const r = M.regla(d.de) || {}, activa = r.estado === 'activa', ofi = VETA.de(C.lee('aOficina', {}), d.de);
       return [
         r.estado === 'a-prueba' ? {texto: 'Make it do it now, without waiting for 7 Dec', hace: () => C.cambiaRegla(d.de, 'activa', 'I already do it · I\'ll leave it in Home')} : null,
         r.estado === 'propuesta' || r.estado === 'nueva' ? {texto: 'Not with one client', hoja: 'c-excepto'} : null,

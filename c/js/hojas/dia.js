@@ -104,8 +104,8 @@
       }
       const g = d.guion || 'acta', u = VETA.est.lee('a.ultimoDictado', null);
       const mio = u && u.guion === g ? u : null;
-      const texto = mio ? mio.texto : ((VETA.datos.dictados || {})[g] || {}).frase;
-      const seg = mio ? mio.seg : (DA().duracion || {})[g] || 0;
+      const texto = mio ? mio.texto : (VETA.de(VETA.datos.dictados, g) || {}).frase;
+      const seg = mio ? mio.seg : VETA.de(DA().duracion, g) || 0;
       return `<p class="hoja-x">Hoy, ${esc(mio ? mio.hora : '9:47')} · ${esc(VETA.A.mmss(seg))}</p>` +
         `<blockquote class="a-h-dijo">«${esc(texto || '')}»</blockquote>` +
         `<p class="a-h-gris">Transcribo la nota de voz y borro el audio.</p>`;
