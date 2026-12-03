@@ -30,10 +30,10 @@
       if (VETA.literalCerrado(dueno)) return `<p class="hoja-x">${esc(VETA.chatAjenoTexto(dueno))}</p>${cerrar()}`;
       if (!ch) return `<p class="hoja-x">I can't find the source chat.</p>${cerrar()}`;
       const frase = fraseDe(d), k = frase ? ch.mensajes.findIndex(m => String(m.texto).indexOf(frase) >= 0) : -1;
-      if (k < 0) return `<p class="hoja-x tenue">${esc(ch.titulo)}</p>${UI.burbujas(ch.mensajes)}${cerrar()}`;
+      if (k < 0) return `<p class="hoja-x tenue">${esc(ch.titulo)}</p>${UI.burbujas(ch.mensajes, dueno)}${cerrar()}`;
       return `<p class="hoja-x tenue">${esc(ch.titulo)}</p><div class="burbujas">` + ch.mensajes.map((m, i) => i === k
-        ? `<div class="burbuja v-clave ${m.tu ? 'b-tu' : 'b-otro'}"><p>${VETA.vivo.marca(m.texto, frase)}</p>${VETA.vivo.pastilla((m.tu ? 'You · ' : '') + (m.cuando || ''), 'reloj')}</div>`
-        : `<div class="burbuja ${m.tu ? 'b-tu' : 'b-otro'}"><p>${esc(m.texto)}</p><span>${esc((m.tu ? 'You · ' : '') + (m.cuando || ''))}</span></div>`).join('') +
+        ? `<div class="burbuja v-clave ${m.tu ? 'b-tu' : 'b-otro'}"><p>${VETA.vivo.marca(m.texto, frase)}</p>${VETA.vivo.pastilla((m.tu ? VETA.autorTu(dueno) + ' · ' : '') + (m.cuando || ''), 'reloj')}</div>`
+        : `<div class="burbuja ${m.tu ? 'b-tu' : 'b-otro'}"><p>${esc(m.texto)}</p><span>${esc((m.tu ? VETA.autorTu(dueno) + ' · ' : '') + (m.cuando || ''))}</span></div>`).join('') +
         `</div><p class="v-h01-pie">${VETA.ic('check', 18)}<span>This sentence is where what I prepared for you comes from. It is word for word: I have not changed it.</span></p>${cerrar()}`;
     },
     alMontar(el) { const c = el.querySelector('.v-clave'); if (c && c.scrollIntoView) setTimeout(() => { try { c.scrollIntoView({block: 'nearest'}); } catch (e) {} }, 60); }

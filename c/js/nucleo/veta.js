@@ -90,6 +90,11 @@
     const P = VETA.datos.personas || {}, de = (P[VETA.datos.datosDe] || {}).corto, yo = (VETA.yo() || {}).corto;
     return de && yo && de !== yo ? t.replace(new RegExp('(^|[^\\p{L}])(soy|Soy|it\'s|It\'s) ' + de + '(?![\\p{L}])', 'gu'), '$1$2 ' + yo) : t;
   };
+  // (tanda M, M3) lo que el dato marca como escrito por quien usa la app (tu: true, el tipo «Tú») es de la agente que llevaba al cliente en el dato:
+  // si quien mira es otra agente (lo recibió en un traspaso), se le dice «La agente anterior», sin nombrarla; lo que escribe ella después sí es «Tú». Dirección, igual
+  VETA.ANTERIOR = 'La agente anterior';
+  VETA.deAntes = cliente => { const y = VETA.yo && VETA.yo(), c = cliente ? VETA.de(VETA.datos.clientes, cliente) : null; return !!y && y.papel !== 'direccion' && !!c && !!c.lleva && c.lleva !== y.id; };
+  VETA.autorTu = cliente => (VETA.deAntes(cliente) ? VETA.ANTERIOR : 'Tú');
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)

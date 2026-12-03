@@ -53,9 +53,9 @@
         {k: 'encargo', texto: 'Encargo de venta', falta: 'Falta el encargo de venta', estado: 'recibido', cuando: `Recibido el ${ff('2026-09-02')}`}],
       fechas: [{cuando: f('2026-11-27'), texto: 'Plazo que dio para el certificado'}, {cuando: f('2026-12-02'), texto: 'Vence el encargo de venta'}]},
     elena: {
-      docs: [{k: 'nomina', texto: 'Nómina, para el banco', falta: 'Falta la nómina', estado: 'falta', fecha: ff('2026-11-25'), plazo: `Quedó en pasártela el ${ff('2026-11-25')}`, pedir: true,
+      docs: [{k: 'nomina', texto: 'Nómina, para el banco', falta: 'Falta la nómina', estado: 'falta', fecha: ff('2026-11-25'), get plazo() { return VETA.deAntes('elena') ? `Quedó en pasarla el ${ff('2026-11-25')}` : `Quedó en pasártela el ${ff('2026-11-25')}`; }, pedir: true,
         borrador: 'Hola, Elena, soy Laura. ¿Me pasas la nómina cuando puedas? El banco la necesita para seguir.'}],
-      fechas: [{cuando: f('2026-11-25'), texto: 'Quedó en pasarte la nómina'}]},
+      fechas: [{cuando: f('2026-11-25'), get texto() { return VETA.deAntes('elena') ? 'Quedó en pasar la nómina' : 'Quedó en pasarte la nómina'; }}]},
     jordi: {
       docs: [{k: 'nota', texto: 'Nota simple de Olzinelles', falta: 'Falta la nota simple', estado: 'falta', fecha: ff('2026-11-30'), plazo: `Pedida al Registro · llega el ${ff('2026-11-30')}`, pedir: false}],
       fechas: [{cuando: f('2026-11-26'), get texto() { return VETA.recibido() ? 'Se le prometió el informe del piso' : 'Le prometiste el informe del piso'; }}, {cuando: f('2026-11-30'), texto: 'Llega la nota simple del Registro'}]},
@@ -115,7 +115,7 @@
   b.preguntas = {
     jordi: {pregunta: '¿Qué le prometí a Jordi?', claves: [['jordi', 'promet']], cliente: 'jordi',
       get respuesta() { return `${VETA.recibido() ? 'Se le prometió' : 'Le prometiste'} el informe del piso antes del ${ff('2026-11-26')}.`; },
-      cita: {texto: 'Claro, te lo paso antes del jueves.', get origen() { return `${VETA.recibido() ? (VETA.datos.personas[VETA.datos.datosDe] || {}).corto : 'Tú'} · ${ff('2026-11-20T12:20')} · chat con Jordi`; }, chat: 'jordi'}},
+      cita: {texto: 'Claro, te lo paso antes del jueves.', get origen() { return `${VETA.autorTu('jordi')} · ${ff('2026-11-20T12:20')} · chat con Jordi`; }, chat: 'jordi'}},
     'sant-antoni': {pregunta: '¿Quién busca en Sant Antoni?', claves: [['sant antoni']], cliente: 'nuria',
       respuesta: 'Núria Camps busca en Sant Antoni, con balcón.',
       cita: {texto: 'Si sale algo en Sant Antoni con balcón, avísame, porfa.', origen: `Núria · ${ff('2026-11-03T20:15')}`, chat: 'nuria'}},
@@ -211,12 +211,12 @@
     const c = M().cliente(id); if (!c) return [];
     const base = (D.clientes[id] || {}).historia || [];
     const nuevas = c.historia.slice(0, Math.max(0, c.historia.length - base.length)).map(h => Object.assign({}, h, b.vivo[id + '|' + h.de] || {}, {cuando: h.cuando}));
-    const propia = b.historia[id] || base.map(h => Object.assign({}, h));
+    const propia = (b.historia[id] || base).map(h => Object.assign({antes: VETA.deAntes(id)}, h));   // (tanda M, M3) lo del dato, de quien lo llevaba entonces
     // lo que pediste desde H14 (va a su historia)
     const pedidos = ((b.docs[id] || {docs: []}).docs).map(d => ({d, p: B.pedido(id, d.k)})).filter(x => x.p)
       .map(x => ({cuando: B.hoy(x.p.hora), tipo: 'Tú', texto: 'Le pides ' + B.sinFalta(x.d), doc: x.d.k, hoja: 'h16'}));
     return pedidos.concat(nuevas, propia).map((h, k) => Object.assign({k}, h, {
-      titulo: h.titulo || (h.tipo === 'Tú' ? 'Tú' : h.tipo),
+      titulo: h.titulo || (h.tipo === 'Tú' ? (h.antes ? VETA.ANTERIOR : 'Tú') : h.tipo),
       hoja: h.quieta ? null : h.hoja || (h.det ? 'h16' : (h.tipo === 'Mensaje' || h.tipo === 'Tú') && c.chat ? 'h16' : null)
     }));
   };

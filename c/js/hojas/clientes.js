@@ -172,7 +172,7 @@
         return `<p class="hoja-x tenue">Chat de WhatsApp con ${esc(c.nombre)}</p>` + UI.burbujas([{texto: t, cuando: 'hoy, ' + (k.hora || ''), tu: true}]);
       }
       const ch = c.chat && M.chat(c.chat);
-      return `<p class="hoja-x tenue">${esc(ch ? ch.titulo : 'Sin chat de origen')}</p>` + (ch ? UI.burbujas(ch.mensajes) : '');
+      return `<p class="hoja-x tenue">${esc(ch ? ch.titulo : 'Sin chat de origen')}</p>` + (ch ? UI.burbujas(ch.mensajes, id) : '');
     },
     acciones: { pdf() { VETA.cierraHoja({foco: false}); VETA.aviso('PDF preparado. Lo envías tú.'); } }
   });

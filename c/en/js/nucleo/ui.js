@@ -155,6 +155,6 @@
   };
 
   // ---- burbujas de chat (H01) ----
-  UI.burbujas = mensajes => `<div class="burbujas">${(mensajes || []).map(m => `<div class="burbuja ${m.tu ? 'b-tu' : 'b-otro'}"><p>${esc(m.texto)}</p><span>${esc((m.tu ? 'You · ' : '') + (m.cuando || ''))}</span></div>`).join('')}</div>`;
+  UI.burbujas = (mensajes, cliente) => `<div class="burbujas">${(mensajes || []).map(m => `<div class="burbuja ${m.tu ? 'b-tu' : 'b-otro'}"><p>${esc(m.texto)}</p><span>${esc((m.tu ? VETA.autorTu(cliente) + ' · ' : '') + (m.cuando || ''))}</span></div>`).join('')}</div>`;   // (tanda M, M3) el cliente del chat dice quién escribió lo «tuyo»
 
 })();

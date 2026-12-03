@@ -16,9 +16,9 @@
   const dia = h => String(h.cuando || '').split(',')[0];   // la cola: el día, sin la hora (la hora está al abrirlo)
   // qué fue: su título propio; si no lo tiene, de quién es el mensaje, o el hito tal cual («Arras firmadas»)
   function que(h, c, suyo) {
-    const propio = h.titulo && h.titulo !== h.tipo && h.titulo !== 'Tú';
+    const propio = h.titulo && h.titulo !== h.tipo && h.titulo !== 'Tú' && h.titulo !== VETA.ANTERIOR;
     if (propio) { const t = nombre(h.titulo).split(' · '); return {nombre: t[0], pasa: t.slice(1).concat(h.texto || []).filter(Boolean).join(' · ')}; }
-    if (h.tipo === 'Tú') return {nombre: suyo ? `Mensaje de ${suyo}` : 'Mensaje tuyo', pasa: h.texto};
+    if (h.tipo === 'Tú') return {nombre: suyo ? `Mensaje de ${suyo}` : h.antes ? 'Mensaje de la agente anterior' : 'Mensaje tuyo', pasa: h.texto};
     if (h.tipo === 'Mensaje') return {nombre: `Mensaje de ${B.corto(c)}`, pasa: h.texto};
     if (h.tipo === 'Nota de voz') return {nombre: `Nota de voz de ${B.corto(c)}`, pasa: h.texto};
     return {nombre: h.texto || h.tipo, pasa: ''};
