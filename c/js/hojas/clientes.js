@@ -82,7 +82,7 @@
     const doc = (d.k && docs.find(x => x.k === d.k)) || docs.find(x => x.estado === 'falta' && x.pedir && !x.pedido) || docs.find(x => x.estado === 'falta' && x.pedir);
     return {id, c: M.cliente(id), doc};
   };
-  const textoDe = (id, doc) => B.mapa('textos')[id + '|' + doc.k] || doc.borrador;
+  const textoDe = (id, doc) => B.mapa('textos')[id + '|' + doc.k] || VETA.firma(doc.borrador);   // (tanda M, M1) firma quien mira
   VETA.hojaDef('h14', {
     titulo: 'Petición lista',
     pinta: d => {

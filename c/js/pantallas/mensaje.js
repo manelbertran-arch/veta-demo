@@ -70,7 +70,7 @@
         const c = M.cosa(p.id), aj = VETA.de((VETA.datos.diaA || {}).ajustes, p.id) || {}; if (!c) return;
         const k = el.dataset.valor;
         if (k === 'mio') { ponEd(p.id, {texto: deVeta(c), antes: actual(c)}); VETA.repinta(); return; }
-        const txt = k === 'dosHoras' ? dosHoras(c) : aj[k]; if (!txt) return;
+        const txt = VETA.firma(k === 'dosHoras' ? dosHoras(c) : aj[k]); if (!txt) return;   // (tanda M, M1) el ajuste lo firma quien mira
         ponEd(c.id, {texto: txt, antes: actual(c), ajuste: k}); VETA.repinta();
       },
       'copiar-a2'(ev, el, p) {

@@ -34,10 +34,12 @@
   }
   // (tanda E) tras un traspaso (d.cosasPasadas), el borrador lo firma quien lo va a enviar: el nombre corto de la autora pasa a ser el de quien lo lleva ahora
   function firma(r) {
-    const p = (VETA.est.lee('d.cosasPasadas', {}) || {})[r.id], P = D().personas || {}; if (!p) return r;
-    const de = (P[p.autora] || {}).corto, a = (P[p.a] || {}).corto; if (!de || !a || de === a) return r;
-    const re = new RegExp('(^|[^\\p{L}])' + de + '(?![\\p{L}])', 'gu');
-    ['borrador', 'borradorHtml'].forEach(k => { if (typeof r[k] === 'string') r[k] = r[k].replace(re, '$1' + a); });
+    const p = (VETA.est.lee('d.cosasPasadas', {}) || {})[r.id], P = D().personas || {};
+    const de = p && (P[p.autora] || {}).corto, a = p && (P[p.a] || {}).corto;
+    if (de && a && de !== a) { const re = new RegExp('(^|[^\\p{L}])' + de + '(?![\\p{L}])', 'gu'); ['borrador', 'borradorHtml'].forEach(k => { if (typeof r[k] === 'string') r[k] = r[k].replace(re, '$1' + a); }); }
+    // (tanda M, M1) y lo preparado que lleva la firma de la dueña del dato (también lo guardado en extra: un ajuste, lo aprendido) lo firma quien mira si lo ha recibido
+    if (VETA.firma) { ['borrador', 'borradorHtml'].forEach(k => { if (typeof r[k] === 'string') r[k] = VETA.firma(r[k]); });
+      const x = r.extra || {}, f = {}; ['borrador', 'borradorHtml'].forEach(k => { if (typeof x[k] === 'string' && VETA.firma(x[k]) !== x[k]) f[k] = VETA.firma(x[k]); }); if (Object.keys(f).length) r.extra = Object.assign({}, x, f); }
     return r;
   }
   // efectos de lo resuelto (enviado o hecho), para las otras pantallas

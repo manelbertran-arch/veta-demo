@@ -84,6 +84,12 @@
   };
   VETA.sinLiteral = id => !VETA.verLiteral(id);
   VETA.recibido = () => { const y = VETA.yo && VETA.yo(); return !!y && y.papel !== 'direccion' && !!VETA.modelo && !VETA.modelo.mios(); };   // (tanda L, L2) una agente que no es la dueña del dato: lo que esta vivió antes de un traspaso no se le cuenta en segunda persona
+  // (tanda M, M1) un mensaje preparado se firma con el nombre de quien lo va a enviar: «soy Laura» → «soy Marc» para quien recibe un cliente de laura; laura y dirección, igual
+  VETA.firma = t => {
+    if (typeof t !== 'string' || !VETA.recibido()) return t;
+    const P = VETA.datos.personas || {}, de = (P[VETA.datos.datosDe] || {}).corto, yo = (VETA.yo() || {}).corto;
+    return de && yo && de !== yo ? t.replace(new RegExp('(^|[^\\p{L}])(soy|Soy|it\'s|It\'s) ' + de + '(?![\\p{L}])', 'gu'), '$1$2 ' + yo) : t;
+  };
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)
