@@ -226,7 +226,9 @@
   };
   // (fila 14, B) a una agente, la ruta de un cliente ajeno y la de uno que no existe dan la MISMA respuesta: la ficha vacía «No encuentro a este cliente.», en la misma dirección
   const NO_HAY = 'cliente/-';
-  const destinoVedada = ruta => { const e = VETA.yo().papel !== 'direccion' && !VETA.conectado() ? resuelve(redirige(ruta, true)) : null; return e && DE_UN_CLIENTE.includes(e.def.cod) ? NO_HAY : INICIO; };
+  const destinoVedada = ruta => { const e = VETA.yo().papel !== 'direccion' && !VETA.conectado() ? resuelve(redirige(ruta, true)) : null; return e && DE_UN_CLIENTE.includes(e.def.cod) && !deDireccion(e) ? NO_HAY : INICIO; };
+  // (tanda I, I5) una tarjeta de dirección (su «quien» no es una agente) no es un cliente que no se encuentra: a Inicio, como las demás vedadas
+  const deDireccion = e => { if (e.def.cod !== 'A23') return false; const q = ((VETA.modelo.cosa && VETA.modelo.cosa(e.p && e.p.id)) || {}).quien, P = VETA.datos.personas || {}; return !!q && !(P[q] && P[q].papel === 'agente'); };
   VETA.vedada = vedada;   // «Cómo funciona Veta» (A19) filtra con esto las filas que cada papel no puede abrir
   // ronda 8 · los sitios de la barra (y del menú de ordenador): Inicio y las raíces del papel (agente: cinco más Hoy = seis; dirección: tres más Inicio); en el centro, el micro (Dictar).
   // «hoy» y «decidir» ya no son sitios (son el Inicio); sus nombres se quedan en SITIOS por si alguien los lee.
