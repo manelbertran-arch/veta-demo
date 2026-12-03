@@ -15,7 +15,7 @@
 
   function pisosDe(q) {
     const D = VETA.datos, M = VETA.modelo;
-    const cl = Object.values(D.clientes).filter(c => (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === q && c.cartera !== false);
+    const cl = Object.values(D.clientes).filter(c => (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === q && VETA.enCartera(c));
     const ids = new Set(cl.map(c => c.id));
     const visitas = (M && M.pendientes ? M.pendientes(q) : []).filter(c => c.tipo === 'visita' && c.piso);
     const out = [];

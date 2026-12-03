@@ -18,7 +18,7 @@
   const st = {q: '', vista: 'todos', foco: false};
   VETA.est.alCambiarCuenta(() => { st.q = ''; st.vista = 'todos'; st.foco = false; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
 
-  const mios = () => Object.keys(D.clientes).map(id => B.cli(id)).filter(c => c && !c.fuera && (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === VETA.yo().id && c.cartera !== false);
+  const mios = () => Object.keys(D.clientes).map(id => B.cli(id)).filter(c => c && !c.fuera && (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === VETA.yo().id && VETA.enCartera(c));
   // te necesita = está en lo que te toca hoy: las mismas personas que el Inicio
   const hoyIds = () => [...new Set(r7.quienes('hoy'))];
   const necesita = (c, s) => (Array.isArray(s) ? s : hoyIds()).includes(c.id);

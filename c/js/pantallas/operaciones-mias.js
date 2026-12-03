@@ -7,7 +7,7 @@
   'use strict';
   const lista = q => {
     const D = VETA.datos;
-    return Object.values(D.clientes).filter(c => (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === q && c.cartera !== false && c.operacion && c.operacion.tipo && c.operacion.fase)
+    return Object.values(D.clientes).filter(c => (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === q && VETA.enCartera(c) && c.operacion && c.operacion.tipo && c.operacion.fase)
       .map((c, i) => ({c, i, cerrada: c.estado === 'cerrado'}))
       .sort((a, b) => (a.cerrada - b.cerrada) || (b.c.operacion.fase - a.c.operacion.fase) || (a.i - b.i));
   };

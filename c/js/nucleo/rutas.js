@@ -198,6 +198,8 @@
     return (cambio && cambio.a) || teresa || VETA.modelo.cliente(id).lleva || ((X && X.asignado && X.asignado(id)) || {}).a || null;
   };
   VETA.llevaAhora = llevaAhora;   // lo usan también la ficha y su «Lo lleva»
+  // (tanda N, F5) de la cartera de quien lo lleva: lo que el dato deja fuera (cartera: false) entra si alguien lo recibió (traspaso, cartera de Teresa, contacto asignado)
+  VETA.enCartera = c => !!c && (c.cartera !== false || llevaAhora(c.id) !== (VETA.de(VETA.datos.clientes, c.id) || {}).lleva);
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b y G7c: pantallas de dirección sin destino (avisos, conexiones, confianza, piloto)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;

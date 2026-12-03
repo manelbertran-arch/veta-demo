@@ -128,7 +128,7 @@
   // filtro: nada (todos) · 'a-la-vista' · 'al-dia' (al día y cerrados) · un estado · una función
   M.clientes = (quien, filtro) => {
     const todos = Object.keys(D().clientes || {}).map(M.cliente);
-    let l = todos.filter(c => !c.fuera && (quien === 'oficina' ? true : (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === quien && c.cartera !== false));
+    let l = todos.filter(c => !c.fuera && (quien === 'oficina' ? true : (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === quien && VETA.enCartera(c)));
     if (filtro === 'a-la-vista') l = l.filter(c => !['al-dia', 'cerrado'].includes(c.estado));
     else if (filtro === 'al-dia') l = l.filter(c => ['al-dia', 'cerrado'].includes(c.estado));
     else if (typeof filtro === 'function') l = l.filter(filtro);
