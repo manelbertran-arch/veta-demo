@@ -115,7 +115,8 @@
       PISO_EN.forEach(([re, por]) => { t = t.replace(new RegExp('(?<![\\p{L}])' + re(via) + '(?![\\p{L}])', 'gu'), por); }); if (p.precio) t = t.split(VETA.euros(p.precio)).join(''); }); return t; };
   // la última pasada de lo pintado (pantalla, hoja, título) para una agente que recibió clientes: nombres (terceros) y pisos (sinPisos), fuera de las citas literales
   const CITAS = '.cita,.burbuja,.cn-cita,.v-es-cita,.v-es-chat,.cita-t,blockquote,q';
-  VETA.limpiaTexto = t => (typeof t === 'string' ? t.split(/(«[^»]*»)/).map(x => (x[0] === '«' ? x : VETA.sinPisos(VETA.terceros(x)))).join('') : t);
+  // (fl8, H-2) la cita literal del cliente se marca por elemento (CITAS), no por las comillas: un ejemplo que escribe la app entre «» no es una cita
+  VETA.limpiaTexto = t => (typeof t === 'string' ? VETA.sinPisos(VETA.terceros(t)) : t);
   VETA.limpiaRecibido = el => { if (!el || !VETA.recibido || !VETA.recibido()) return;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest(CITAS)) continue; const t = VETA.limpiaTexto(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
     el.querySelectorAll('[title],[aria-label],[alt],[placeholder]').forEach(x => ['title', 'aria-label', 'alt', 'placeholder'].forEach(a => { const v = x.getAttribute(a); if (v && VETA.limpiaTexto(v) !== v) x.setAttribute(a, VETA.limpiaTexto(v)); })); };

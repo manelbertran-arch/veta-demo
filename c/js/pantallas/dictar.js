@@ -198,7 +198,7 @@
         // si se sale de la pantalla a medias, se queda en pausa: al volver («Seguir») está como se dejó
         if (!el.isConnected) s.pausa = true;
         if (!el.isConnected || v !== s || s.fase !== 'oye' || s.pausa) { clearInterval(reloj); halo(false); return; }
-        s.n += 1; s.t = Date.now(); sal.textContent = w.slice(0, s.n).join(' '); ponListo(true);
+        s.n += 1; s.t = Date.now(); sal.textContent = VETA.recibido() ? VETA.limpiaTexto(w.slice(0, s.n).join(' ')) : w.slice(0, s.n).join(' ');   /* (fl8, H-2) lo que se escribe palabra a palabra no pasa por el pintado: la misma limpieza */ ponListo(true);
         if (mt) mt.textContent = 'Te escucho · ' + mmss(seg(s));
         guardaMedias(s);
         if (s.n >= w.length) { clearInterval(reloj); setTimeout(fin, 450); }
