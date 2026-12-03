@@ -22,7 +22,7 @@
     pere: {inicial: 'Espera su informe', tras: 'Pedirle el certificado energético', pedido: 'Le pediste el certificado'},
     jordi: {inicial: 'Informe del piso, antes del jueves', esperando: 'Le pasaste el informe del piso'},
     nuria: {inicial: 'Le encaja un piso en Sant Antoni', esperando: 'Le contaste el piso de Sant Antoni'},
-    sergi: {inicial: 'Anna Costa ya le contestó'},
+    sergi: {inicial: 'Ya le contestaron desde la oficina'},
     laia: {inicial: `Firma en notaría el ${ff('2026-12-01')}`},
     // los que solo han pasado por una visita: lo último, en un renglón (lo entero está en su ficha)
     toni: {inicial: `Visitó el ${ff('2026-11-19')}; quiere volver`},

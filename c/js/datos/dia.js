@@ -68,7 +68,7 @@
     {id: 'c-sergi', quien: 'laura', tipo: 'bloqueada', cliente: 'sergi', titulo: 'Sergi Mas', corto: 'Sergi', nota: false, chat: 'sergi', sinPrisa: true,
       quienEs: 'Contacto nuevo · alquiler en Les Corts', etiqueta: 'no-se-puede',
       cita: {texto: 'Buenas, ¿el alquiler de Les Corts admite mascotas?', origen: 'Sergi · 9 nov, 21:48'},
-      bloqueo: 'No se puede enviar: Anna Costa ya le contestó el viernes 20 a las 12:15.',
+      bloqueo: 'No se puede enviar: ya le contestaron desde la oficina el viernes 20 a las 12:15.',
       boton: {texto: 'Quitarla de la lista', accion: 'quitar'}, secundarios: [{texto: 'Ver de dónde sale', hoja: 'h01'}],
       fila: 'Sergi Mas', filaSub: 'Y 1 más, sin prisa',
       lineas: {quitada: 'Quitada · Sergi ya tenía respuesta'}}

@@ -68,7 +68,7 @@
     {id: 'c-sergi', quien: 'laura', tipo: 'bloqueada', cliente: 'sergi', titulo: 'Sergi Mas', corto: 'Sergi', nota: false, chat: 'sergi', sinPrisa: true,
       quienEs: 'New contact · rental in Les Corts', etiqueta: 'no-se-puede',
       cita: {texto: 'Hi, does the Les Corts rental allow pets?', origen: 'Sergi · 9 Nov, 21:48'},
-      bloqueo: 'Can\'t be sent: Anna Costa already replied to him on Friday 20 at 12:15.',
+      bloqueo: 'Can\'t be sent: someone at the office already replied to him on Friday 20 at 12:15.',
       boton: {texto: 'Take it off the list', accion: 'quitar'}, secundarios: [{texto: 'See where this comes from', hoja: 'h01'}],
       fila: 'Sergi Mas', filaSub: 'And 1 more, no rush',
       lineas: {quitada: 'Removed · Sergi already had a reply'}}

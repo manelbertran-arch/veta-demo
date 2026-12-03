@@ -45,7 +45,7 @@
       historia: [{cuando: f('2026-06-18'), tipo: 'Notaría', texto: 'Venta firmada en Horta'}]}),
     // ---- contacto nuevo, fuera de su cartera ----
     sergi: deLaura('sergi', {nombre: 'Sergi Mas', corto: 'Sergi', foto: 'sergi', quienEs: 'Contacto nuevo; preguntó por un alquiler en Les Corts', estado: null, cartera: false,
-      siguiente: {texto: 'Anna Costa ya le contestó', boton: {texto: 'Quitarla de Hoy'}, cosa: 'c-sergi'}, chat: 'sergi'}),
+      siguiente: {texto: 'Ya le contestaron desde la oficina', boton: {texto: 'Quitarla de Hoy'}, cosa: 'c-sergi'}, chat: 'sergi'}),
     // ---- Laura · ficha corta (Al día, iniciales) ----
     toni: deLaura('toni', {nombre: 'Toni Ribas', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-19')}; volverá con su arquitecto`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Visitó Verdi 42; volverá con su arquitecto'}]}),
     casals: deLaura('casals', {nombre: 'Família Casals', estado: 'al-dia', quienEs: `Visitaron Verdi 42 el ${ff('2026-11-21')}; les gusta, lo ven caro`, historia: [{cuando: f('2026-11-21'), tipo: 'Visita', texto: 'Les gusta; lo ven caro'}]}),

@@ -43,7 +43,7 @@
     const t = Object.assign({av: c.cliente, nombre: c.titulo, quienEs: c.quienEs, origen: c.cita && c.cita.origen, hecho: 'Your reply is ready. You decide if it goes out.'}, o.tarjeta || {});
     const n = ms.length;
     return `<div class="v-escena" data-vivo="escena" data-n="${n}"${o.clave ? ` data-clave="${esc(o.clave)}"` : ''}>` +
-      `<div class="v-es-cab">${V.pulso({texto: o.fin || `${n} chats read · 1 thing ready`, ahora: o.leyendo || 'Reading your chats…', ms: 0})}` +
+      `<div class="v-es-cab">${V.pulso({texto: o.fin || `${n === 1 ? '1 chat read' : n + ' chats read'} · 1 thing ready`, ahora: o.leyendo || 'Reading your chats…', ms: 0})}` +
       `<button type="button" class="btn btn-texto v-es-salta" data-propio data-fin="Watch again">Watch again</button></div>` +
       `<div class="v-es-marco"><div class="v-es-chat" aria-hidden="true">${ms.map(m => `<div class="v-es-b${m.clave ? ' v-es-clave' : ''}"><b>${esc(m.quien)}</b><p>${m.clave && frase && m.texto.indexOf(frase) >= 0 ? esc(m.texto.slice(0, m.texto.indexOf(frase))) + `<span class="v-oro">${esc(frase)}</span>` + esc(m.texto.slice(m.texto.indexOf(frase) + frase.length)) : esc(m.texto)}</p></div>`).join('')}</div>` +
       `<div class="v-es-fin tarjeta"><div class="v-es-quien">${t.av ? VETA.av(t.av, 40) : ''}<span><b>${esc(t.nombre)}</b><span>${esc(t.quienEs || '')}</span></span></div>` +

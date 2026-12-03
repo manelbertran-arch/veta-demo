@@ -22,7 +22,7 @@
     pere: {inicial: 'Expecting his report', tras: 'Ask him for the energy certificate', pedido: 'You asked him for the certificate'},
     jordi: {inicial: 'Flat report, before Thursday', esperando: 'You sent him the flat report'},
     nuria: {inicial: 'A flat in Sant Antoni suits her', esperando: 'You told her about the Sant Antoni flat'},
-    sergi: {inicial: 'Anna Costa already replied'},
+    sergi: {inicial: 'Someone at the office already replied'},
     laia: {inicial: `Signing at the notary on ${ff('2026-12-01')}`},
     // los que solo han pasado por una visita: lo último, en un renglón (lo entero está en su ficha)
     toni: {inicial: `Viewed on ${ff('2026-11-19')}; wants to come back`},

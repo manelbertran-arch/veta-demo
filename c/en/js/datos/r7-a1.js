@@ -12,7 +12,7 @@
       'c-pere': {titulo: 'Pere is waiting for the report', pasa: 'Expecting the weekly report', boton: 'Open the report', hecho: 'I did it for you'},
       'c-nuria': {titulo: 'A flat for Núria', pasa: 'A flat for her'},
       'c-jordi': {titulo: 'Reply to Jordi', pasa: 'You promised him the report'},
-      'c-sergi': {titulo: 'Remove Sergi', pasa: 'Anna already replied: take him off', boton: 'Take it off the list'}
+      'c-sergi': {titulo: 'Remove Sergi', pasa: 'Already replied: take him off', boton: 'Take it off the list'}
     }
   };
   // “Ver su ficha” al final de “Más” (cada cosa con su lista: la de r6-dia.js es compartida y no se toca)
