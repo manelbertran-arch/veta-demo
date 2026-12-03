@@ -206,7 +206,8 @@
     if (!c) { const pid = e.p && e.p.id, cs = VETA.modelo.cosa && pid ? VETA.modelo.cosa(pid) : null; if (cs && ['A2', 'A23'].includes(e.def.cod)) return !!(cs.quien && cs.quien !== VETA.yo().id);   // (tanda G, G6-4) la tarjeta de otra (la de dirección, quien: 'equipo'), cerrada
       return !!(pid && pid !== '-' && !VETA.conectado() && !cs && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // an identifier that belongs to no client, card or visit: for an agent, the same as somebody else's
     const lleva = c ? llevaAhora(id) : null;
-    if (!c || lleva === VETA.yo().id) return false;
+    if (!c) return false;
+    if (lleva === VETA.yo().id) return e.def.cod === 'A6' && !VETA.enMiLista(id);   // (tanda I, I6-a) su ficha, abierta solo si el cliente sale en su lista de Clientes (calculado del dato)
     const pid = e.p && e.p.id, suya = ['A2', 'A23'].includes(e.def.cod) && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid && ['por-hacer', 'pregunta-envio'].includes(x.estado));   // (row 13, 1e) if the client is not hers, she only opens the route of a pending item in HER queue (the card or the message), never the file
     return !suya;
   };

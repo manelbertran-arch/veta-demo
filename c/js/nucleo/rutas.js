@@ -206,7 +206,8 @@
     if (!c) { const pid = e.p && e.p.id, cs = VETA.modelo.cosa && pid ? VETA.modelo.cosa(pid) : null; if (cs && ['A2', 'A23'].includes(e.def.cod)) return !!(cs.quien && cs.quien !== VETA.yo().id);   // (tanda G, G6-4) la tarjeta de otra (la de dirección, quien: 'equipo'), cerrada
       return !!(pid && pid !== '-' && !VETA.conectado() && !cs && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // un identificador que no es de ningún cliente, ni de ninguna cosa ni visita: para la agente, igual que uno ajeno
     const lleva = c ? llevaAhora(id) : null;
-    if (!c || lleva === VETA.yo().id) return false;
+    if (!c) return false;
+    if (lleva === VETA.yo().id) return e.def.cod === 'A6' && !VETA.enMiLista(id);   // (tanda I, I6-a) su ficha, abierta solo si el cliente sale en su lista de Clientes (calculado del dato)
     const pid = e.p && e.p.id, suya = ['A2', 'A23'].includes(e.def.cod) && VETA.modelo.cola && VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid && ['por-hacer', 'pregunta-envio'].includes(x.estado));   // (fila 13, 1e) si el cliente no es suyo, solo abre la ruta de un elemento pendiente que esté en SU cola (la tarjeta o el mensaje), nunca la ficha
     return !suya;
   };

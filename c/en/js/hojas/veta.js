@@ -109,7 +109,7 @@
     titulo: 'Go up one step',
     bloques: d => {
       if (deOficina(d.de)) {   // un trabajo de la oficina (G2b): sus pasos son los de la pantalla, no los de una agente
-        const s = VETA.d1.sigPaso(d.de), r = VETA.datos.reglasOficina[d.de];
+        const s = VETA.d1.sigPaso(d.de), r = VETA.de(VETA.datos.reglasOficina, d.de);   // (tanda I, I6-b) un id que no es suyo (p. ej. «__proto__») no lee nada
         return [{titulo: 'Who it\'s for', texto: 'For the whole team.'},
           s ? {titulo: 'What changes', texto: `“${r.corto || r.titulo}” goes from “${s.de.nombre}” to “${s.a.nombre}”. ${s.a.texto}`} : null];
       }
@@ -327,7 +327,7 @@
     pasara: d => ({titulo: 'What will happen', bloques: [{texto: d.regla === 'r-visitas' ? C.visitas().manana
       : 'When someone asks for a valuation, I get the flat report ready for you the next day. You check it and send it.'}]}),
     veces: () => { const v = C.r6().visitas; return {titulo: `The ${v.hechas} times`, bloques: [{lista: v.casos.map(c => `${c.nombre} · ${c.distinto || c.cuando}`)}]}; },
-    'quien-ve': d => { const ofi = C.lee('aOficina', {})[d.regla]; return {titulo: 'Who sees it', bloques: [{texto: ofi ? `You suggested it to the office at ${ofi}: Montse sees it with your name.`
+    'quien-ve': d => { const ofi = VETA.de(C.lee('aOficina', {}), d.regla); return {titulo: 'Who sees it', bloques: [{texto: ofi ? `You suggested it to the office at ${ofi}: Montse sees it with your name.`
       : 'This trial is only yours: Montse does not see it. If you suggest it to the office, from “Change something”, Montse will see it with your name.'}]}; },
     ultimo: d => ({titulo: 'The last thing I did', bloques: [{lista: C.ultimo(M.regla(d.regla) || {})}]}),
     cambio: () => { const a = C.r6().antesAhora; return {titulo: 'What changed', bloques: [{titulo: 'Before', lista: a.antes.filas}, {titulo: 'Now', lista: a.ahora.filas}]}; },
