@@ -297,7 +297,8 @@
 
   // ============ paso 3 · “Pruébalo” ============
   // (row 13, 1b) a lesson's cases belong to the agent who handles the client: to another agent, none (its empty state)
-  const casosDe = l => (dir() ? l.casos : l.casos.filter(k => !k.cara || (VETA.llevaAhora ? VETA.llevaAhora(k.cara) : null) === VETA.yo().id));
+  // (batch L, L1) and they belong to whoever lived them (k.de, or the owner of the data): whoever receives a transferred client is not told another agent's stage as their own
+  const casosDe = l => (dir() ? l.casos : l.casos.filter(k => (k.de || VETA.datos.datosDe || VETA.yo().id) === VETA.yo().id && (!k.cara || (VETA.llevaAhora ? VETA.llevaAhora(k.cara) : null) === VETA.yo().id)));
   paso('A3c', 'prueba', 'Try it', 'A3b', {
     sub: p => { const l = leccion(curso(p)), cs = casosDe(l); return cs.length ? `It has happened ${VETA.num ? VETA.num(l.veces) : l.veces} times in ${P().chats}.` : `It has not happened in ${P().chats} yet.`; },
     cabDerecha: () => puntos(3),

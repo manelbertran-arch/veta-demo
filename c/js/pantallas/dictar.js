@@ -297,7 +297,8 @@
 
   // ============ paso 3 · «Pruébalo» ============
   // (fila 13, 1b) los casos de una lección son de la agente que lleva a su cliente: a otra agente, ninguno (su estado vacío)
-  const casosDe = l => (dir() ? l.casos : l.casos.filter(k => !k.cara || (VETA.llevaAhora ? VETA.llevaAhora(k.cara) : null) === VETA.yo().id));
+  // (tanda L, L1) y además son de quien los vivió (k.de, o la dueña del dato): a quien recibe un cliente traspasado no se le cuenta como suya la etapa de otra
+  const casosDe = l => (dir() ? l.casos : l.casos.filter(k => (k.de || VETA.datos.datosDe || VETA.yo().id) === VETA.yo().id && (!k.cara || (VETA.llevaAhora ? VETA.llevaAhora(k.cara) : null) === VETA.yo().id)));
   paso('A3c', 'prueba', 'Pruébalo', 'A3b', {
     sub: p => { const l = leccion(curso(p)), cs = casosDe(l); return cs.length ? `Ha pasado ${VETA.num ? VETA.num(l.veces) : l.veces} veces en ${P().chats}.` : `Todavía no ha pasado en ${P().chats}.`; },
     cabDerecha: () => puntos(3),
