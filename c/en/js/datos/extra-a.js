@@ -61,7 +61,7 @@
 
     // H04 · lo que he leído (Detectado hoy y Ya no está aquí)
     detectado: ['Marta Puig wants to see the flat', 'The Sant Antoni flat fits Núria Camps'],
-    yaNo: {cosa: 'c-sergi', texto: 'Sergi Mas: Anna replied to him on Friday'},
+    yaNo: {cosa: 'c-sergi', texto: 'Sergi Mas: already replied on Friday'},
 
     // A1 vacía · “¿Me enseñas esto?”
     ensenas: {regla: 'r-valoraciones', titulo: 'Will you show me this?', texto: 'I saw that when someone asks for a valuation, you send the flat report the next day. Shall I prepare it?', ir: 'regla/r-valoraciones'}

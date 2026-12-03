@@ -61,7 +61,7 @@
 
     // H04 · lo que he leído (Detectado hoy y Ya no está aquí)
     detectado: ['Marta Puig pide ver el piso', 'El piso de Sant Antoni encaja con Núria Camps'],
-    yaNo: {cosa: 'c-sergi', texto: 'Sergi Mas: Anna le contestó el viernes'},
+    yaNo: {cosa: 'c-sergi', texto: 'Sergi Mas: ya le contestaron el viernes'},
 
     // A1 vacía · «¿Me enseñas esto?»
     ensenas: {regla: 'r-valoraciones', titulo: '¿Me enseñas esto?', texto: 'He visto que cuando alguien pide una valoración envías el informe del piso al día siguiente. ¿Lo preparo yo?', ir: 'regla/r-valoraciones'}
