@@ -236,7 +236,10 @@
   };
   // (row 14, B) for an agent, the route of somebody else's client and one that does not exist get the SAME answer: the empty file card, at the same address
   const NO_HAY = 'cliente/-';
-  const destinoVedada = ruta => { const e = VETA.yo().papel !== 'direccion' && !VETA.conectado() ? resuelve(redirige(ruta, true)) : null; return e && DE_UN_CLIENTE.includes(e.def.cod) && !deDireccion(e) ? NO_HAY : INICIO; };
+  // (fl8, C-1) un clic a un flujo de la agenda (visita, salida, acta, informe) que quien mira no puede abrir lleva a la ficha del cliente que sí lleva
+  // (la tarjeta de Inicio, la de Hoy y la fila de Visitas): el único sitio que lo decide. La dirección escrita a mano sigue como un id que no existe
+  const fichaDe = ruta => { const e = resuelve(redirige(ruta, true)), iv = e && intervienen(e), yo = VETA.yo().id; const c = iv && iv.find(x => VETA.de(VETA.datos.clientes, x) && llevaAhora(x) === yo); return c ? 'cliente/' + c : null; };
+  const destinoVedada = (ruta, clic) => { const e = VETA.yo().papel !== 'direccion' && !VETA.conectado() ? resuelve(redirige(ruta, true)) : null; const f = e && clic ? fichaDe(ruta) : null; return f || (e && DE_UN_CLIENTE.includes(e.def.cod) && !deDireccion(e) ? NO_HAY : INICIO); };
   // (tanda I, I5) una tarjeta de dirección (su «quien» no es una agente) no es un cliente que no se encuentra: a Inicio, como las demás vedadas
   const deDireccion = e => { if (e.def.cod !== 'A23') return false; const q = ((VETA.modelo.cosa && VETA.modelo.cosa(e.p && e.p.id)) || {}).quien, P = VETA.datos.personas || {}; return !!q && !(P[q] && P[q].papel === 'agente'); };
   VETA.vedada = vedada;   // “Cómo funciona Veta” (A19) filtra con esto las filas que cada papel no puede abrir
@@ -555,7 +558,7 @@
     if (!e) { VETA.aviso('That screen doesn\'t exist yet.'); return; }
     sueltaTodo();
     // sin permiso, o al acabar de entrar (portada, entrar, primer día): se aterriza en Inicio
-    if (vedada(ruta) || (actual && esPre(actual) && esRaiz(e))) { ruta = vedada(ruta) ? destinoVedada(ruta) : INICIO; e = resuelve(ruta); }
+    if (vedada(ruta) || (actual && esPre(actual) && esRaiz(e))) { ruta = vedada(ruta) ? destinoVedada(ruta, true) : INICIO; e = resuelve(ruta); }
     guardaScroll();
     const k = pila.findIndex(x => x.ruta === ruta), L = pila.length;
     if (L && k === L - 1) { if (!actual) pinta(null); return; }
