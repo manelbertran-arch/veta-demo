@@ -155,6 +155,7 @@
 
   // ---- h24 · Tus tiempos ----
   let borrador = null;
+  VETA.est.alCambiarCuenta(() => { borrador = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   VETA.hojaDef('h24', {
     titulo: 'Your times',
     pinta: () => {

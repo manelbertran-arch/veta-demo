@@ -6,6 +6,7 @@
   'use strict';
   const UI = VETA.UI, X = VETA.dir, D = VETA.datos, r7 = VETA.r7;
   let texto = '', ejemplo = null;                                // lo que se está escribiendo
+  VETA.est.alCambiarCuenta(() => { texto = ''; ejemplo = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
 
   const puestos = () => {
     const off = X.lee('avisosOff', {});

@@ -262,6 +262,7 @@
     ruta = String(ruta || '');
     // con servidor solo existen Entrar (sin sesión) y, con sesión, Inicio, Cuenta y una tarjeta de Hoy con su mensaje (tarjeta/<localizador de 26>[/mensaje]): lo demás es de la maqueta
     if (VETA.conectado()) return !VETA.dentro() ? 'entrar' : ruta === 'cuenta' ? 'cuenta' : /^tarjeta\/[a-z2-7]{26}(\/mensaje)?$/.test(ruta) ? ruta : INICIO;
+    if (!VETA.dentro() && !esPre(resuelve(ruta))) return 'entrar';   // (tanda L, L4) sin sesión no se pinta nada de nadie (VETA.yo() caería en laura): a la entrada
     const dir = VETA.yo().papel === 'direccion';
     if (ruta === 'clientes/al-dia') { if (!mira) VETA.est.pon('r8.filtroClientes', 'todos'); return 'clientes'; }
     if (ruta === 'decidir' || (ruta === 'hoy' && !dir)) return INICIO;
@@ -703,9 +704,11 @@
   // ---- entrar con una cuenta (E2): la barra gana o pierde “Equipo”, se abre el primer destino. No hay cambio de perfil dentro de la app ----
   VETA.cambiaPerfil = id => {
     if (!VETA.modelo.persona(id)) return;
+    const ya = !!actual && actual.ruta === INICIO;
     VETA.est.pon('perfil', id);
     VETA.pintaBarra();
     VETA.ir(INICIO);
+    if (ya) VETA.repinta();   // (tanda L, L4) ya en Inicio, ir() no hace nada: se repinta con la cuenta nueva
   };
 
   // ---- acciones: hoja → pantalla → globales ----

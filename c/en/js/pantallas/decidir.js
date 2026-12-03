@@ -49,6 +49,7 @@
   // la fila resuelta se va (6.6): Inicio recuerda lo que enseñó la última vez; si al volver falta algo, lo pinta una vez más
   // en su sitio y lo deja irse (VETA.mov.seVa). Con “Reducir movimiento” se pinta ya sin ello.
   let ultima = null, yendo = false;
+  VETA.est.alCambiarCuenta(() => { ultima = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const clave = f => f.ir;
   const pintaLista = l => {
     let h = '';

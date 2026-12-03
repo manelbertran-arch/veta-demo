@@ -117,6 +117,7 @@
   const SIN_RED = 'No signal: saved on your phone.';
   let v = null;       // {g, fase: 'quieto' | 'oye' | 'dicho' | 'escribe', texto, leccion, n (palabras dichas), pausa, t}
   let reloj = null;
+  VETA.est.alCambiarCuenta(() => { clearInterval(reloj); v = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const ritmo = s => Math.max(120, Math.min(350, 4500 / Math.max(1, palabras(s.texto).length)));   // ms por palabra
   const seg = s => Math.floor((s.n || 0) * ritmo(s) / 1000);

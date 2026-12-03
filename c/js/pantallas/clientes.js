@@ -16,6 +16,7 @@
   const ord = id => { const k = D.b.orden.indexOf(id); return k < 0 ? 99 : k; };
   // lo que se escribe y el filtro elegido (viven mientras la pestaña esté abierta); foco: el buscador está tocado
   const st = {q: '', vista: 'todos', foco: false};
+  VETA.est.alCambiarCuenta(() => { st.q = ''; st.vista = 'todos'; st.foco = false; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
 
   const mios = () => Object.keys(D.clientes).map(id => B.cli(id)).filter(c => c && !c.fuera && (VETA.llevaAhora ? VETA.llevaAhora(c.id) : c.lleva) === VETA.yo().id && c.cartera !== false);
   // te necesita = está en lo que te toca hoy: las mismas personas que el Inicio

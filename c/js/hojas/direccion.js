@@ -13,6 +13,7 @@
 
   // ---------------- H34 · Los 3 temas de hoy (elige hasta 3) ----------------
   let eleccion = [];
+  VETA.est.alCambiarCuenta(() => { eleccion = []; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const pintaTemas = () => `<p class="hoja-x">Elige hasta 3. Son los que verás arriba y en la reunión.</p>` +
     `<div class="ops d-temas-h">${D.temas.map(t => {
       const on = eleccion.includes(t.id);

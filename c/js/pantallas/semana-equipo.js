@@ -7,6 +7,7 @@
   'use strict';
   const UI = VETA.UI, esc = VETA.esc, M = VETA.modelo, X = VETA.dir, D = VETA.datos, r7 = VETA.r7;
   let editando = false;
+  VETA.est.alCambiarCuenta(() => { editando = false; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
 
   const N = () => D.numeros;
   const RESUMEN = 'Semana del 16 al 22 de noviembre. Veta dejó listos 156 mensajes y tareas y completamos 132 (la de antes, 141 y 118). Hay 4 operaciones que llevan más de 7 días sin moverse: el lunes las repasamos. Esa semana Veta aprendió que en Gràcia casi todos piden ver el piso en sábado.';

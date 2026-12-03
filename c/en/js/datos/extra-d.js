@@ -207,7 +207,7 @@
     },
     // filas de la oficina con su número
     // la regla del dossier lleva el nombre de Laura solo si ella la propuso a la oficina (H20, donde se le dice que Montse la verá con su nombre)
-    laPropuso: () => !!(VETA.est.lee('c.aOficina', {}) || {})['r-valoraciones'],
+    laPropuso: () => !!(VETA.est.deCuenta(D.datosDe || 'laura', 'c.aOficina') || {})['r-valoraciones'],   // (tanda L, L4) lo que la agente manda a la oficina es suyo: dirección lo lee de su cuenta
     proponeRegla: () => VETA.dir.laPropuso() ? 'Laura Martí suggests it' : 'I suggest it: I saw it in the office',
     paradas: () => M().operaciones().filter(o => o.estado === 'parado'),
     sinResponder: () => (D.contactos || []).filter(c => !VETA.dir.asignado(c.id) && (VETA.dir.aparcado(c.id) || {}).que !== 'descartado'),

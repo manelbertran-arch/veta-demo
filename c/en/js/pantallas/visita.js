@@ -46,6 +46,7 @@
   let voz = null;    // {id, i, palabras, reloj, seg}
   let solo = null;   // id de la visita cuyo micro arranca solo al llegar (se viene del botón “He salido de la visita”)
   let sigue = null;  // id de la visita a la que se le añade algo (“Seguir dictando”): lo ya contado va delante
+  VETA.est.alCambiarCuenta(() => { para(); voz = null; solo = null; sigue = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const para = () => { if (voz) { clearInterval(voz.reloj); voz.reloj = null; } };
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const segundos = t => { const m = /^(\d+):(\d+)$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };

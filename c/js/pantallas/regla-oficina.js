@@ -9,6 +9,7 @@
   const R = id => VETA.de(VETA.datos.reglasOficina, id) || VETA.datos.reglasOficina.dossier;
   let confirmando = null;                                        // id de la regla que enseña su confirmación
   let recien = null;                                             // id de la regla recién decidida: mientras siga abierta, el pie dice lo siguiente
+  VETA.est.alCambiarCuenta(() => { confirmando = null; recien = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   window.addEventListener('hashchange', () => { recien = null; });
   const FIN = '2026-12-07', MANANA = '2026-11-24';               // fin de las dos semanas de prueba · desde cuándo se extiende
   const hasta = () => 'A prueba hasta el ' + VETA.fecha.corta(FIN, {frase: true});

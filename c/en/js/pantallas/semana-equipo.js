@@ -7,6 +7,7 @@
   'use strict';
   const UI = VETA.UI, esc = VETA.esc, M = VETA.modelo, X = VETA.dir, D = VETA.datos, r7 = VETA.r7;
   let editando = false;
+  VETA.est.alCambiarCuenta(() => { editando = false; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
 
   const N = () => D.numeros;
   const RESUMEN = 'Week of 16 to 22 November. Veta got 156 messages and tasks ready and we completed 132 (the week before, 141 and 118). There are 4 deals that have not moved for more than 7 days: on Monday we go over them. That week Veta learned that in Gràcia almost everyone asks to see the flat on a Saturday.';

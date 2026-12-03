@@ -68,6 +68,7 @@
 
   // ---- A13b · Proponer una mejora ----
   let texto = '', busca = null;
+  VETA.est.alCambiarCuenta(() => { texto = ''; busca = null; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const conCasos = t => D().mejoras.some(m => m.toLowerCase() === String(t).trim().toLowerCase());
   const escrito = () => { const t = document.getElementById('c-mejora'); if (t) texto = t.value; return t; };
   VETA.pantalla('A13b', {

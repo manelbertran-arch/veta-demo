@@ -9,6 +9,7 @@
   const noEntendida = p => p.id !== 'recordatorios';
   const hecha = p => { const r = M.regla(ID); return !noEntendida(p) && !!r && r.estado !== 'nueva'; };
   let escribe = false, texto = '';
+  VETA.est.alCambiarCuenta(() => { escribe = false; texto = ''; });   // (tanda L, L4) lo que tenía a medias otra cuenta no se queda en memoria
   const campo = () => `<div data-i="3">${UI.campo({id: 'c-escribe', etiqueta: 'Type it yourself', area: true, filas: 3, valor: texto, placeholder: 'When this happens, I want you to do this'})}</div>`;
 
   VETA.pantalla('A11', {

@@ -12,7 +12,10 @@
   const HECHAS = ['enviada', 'hecha', 'quitada'];
   const PENDIENTES = ['por-hacer', 'pregunta-envio'];
   const oyentes = [];
-  const lee = () => VETA.est.lee('cosas', {});
+  // (tanda L, L4) las reglas son de quien las dictó: su estado va en «reglas» (personal); el de tarjetas y decisiones, en «cosas» (común, ver estado.js)
+  const esRegla = id => (D().reglas || []).some(r => r.id === id) || (D().reglaNueva || {}).id === id;
+  const lee = () => Object.assign(VETA.est.lee('cosas', {}), VETA.est.lee('reglas', {}));
+  const guardaTodo = todo => { const c = {}, r = {}; Object.keys(todo).forEach(k => { (esRegla(k) ? r : c)[k] = todo[k]; }); VETA.est.pon('cosas', c); VETA.est.pon('reglas', r); };
   const flags = () => VETA.est.lee('flags', {});
   const avisa = q => oyentes.forEach(f => { try { f(q); } catch (e) { setTimeout(() => { throw e; }); } });
 
@@ -89,7 +92,7 @@
     const seq = VETA.est.lee('seq', 0) + 1; VETA.est.pon('seq', seq);
     todo[id] = {estado, hora: VETA.ahora(), extra: Object.assign({}, ant.extra || {}, extra || {}), orden: seq,
       prev: (ant.prev || []).concat([{estado: ant.estado, hora: ant.hora, extra: ant.extra || {}, orden: ant.orden}])};
-    VETA.est.pon('cosas', todo);
+    guardaTodo(todo);
     if (RESUELTOS.includes(estado) && b) VETA.est.pon('ultima.' + b.quien, id);
     avisa({que: 'cosa', id, estado});
     return M.cosa(id);
@@ -101,7 +104,7 @@
     while (p && p.estado === 'pregunta-envio' && prev.length) p = prev.pop();
     if (!p || !prev.length && p.estado === ((base(id) || {}).estadoInicial || 'por-hacer') && !Object.keys(p.extra || {}).length) delete todo[id];
     else todo[id] = {estado: p.estado === 'pregunta-envio' ? 'por-hacer' : p.estado, hora: p.hora, extra: p.extra || {}, orden: p.orden || 0, prev};
-    VETA.est.pon('cosas', todo);
+    guardaTodo(todo);
     avisa({que: 'deshaz', id});
     return M.cosa(id);
   };
