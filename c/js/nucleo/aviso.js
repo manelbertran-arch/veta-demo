@@ -62,6 +62,9 @@
     el.classList.remove('on'); deshacer = null; ensena = null; suelta();
     setTimeout(() => { if (!el.classList.contains('on')) el.hidden = true; }, 220);
   };
+  // (tanda N, O3) el aviso emergente y su «Deshacer» son de la cuenta que lo provocó: al cambiar de cuenta se vacían («Pere Soler: ahora la lleva Marc»)
+  VETA.est.alCambiarCuenta(() => { clearTimeout(t); deshacer = null; ensena = null; mudo = false; suelta();
+    const el = document.getElementById('aviso'); if (el) { el.classList.remove('on'); el.hidden = true; el.innerHTML = ''; } });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#aviso .aviso-d'); if (!b) return;
     const fn = deshacer, dice = ensena; VETA.quitaAviso(); if (fn) fn();
