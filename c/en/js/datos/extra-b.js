@@ -53,7 +53,7 @@
         {k: 'encargo', texto: 'Sales mandate', falta: 'Sale mandate missing', estado: 'recibido', cuando: `Received on ${ff('2026-09-02')}`}],
       fechas: [{cuando: f('2026-11-27'), texto: 'Deadline he gave for the certificate'}, {cuando: f('2026-12-02'), texto: 'Sale mandate expires'}]},
     elena: {
-      docs: [{k: 'nomina', texto: 'Payslip, for the bank', falta: 'Missing: the payslip', estado: 'falta', fecha: ff('2026-11-25'), get plazo() { return VETA.deAntes('elena') ? `Said they'd pass it on on ${ff('2026-11-25')}` : `Said they'd pass it on to you on ${ff('2026-11-25')}`; }, pedir: true,
+      docs: [{k: 'nomina', texto: 'Payslip, for the bank', falta: 'Missing: the payslip', estado: 'falta', fecha: ff('2026-11-25'), get plazo() { return VETA.deAntes('elena') ? `Was due to pass it on on ${ff('2026-11-25')}` : `Said they'd pass it on to you on ${ff('2026-11-25')}`; }, pedir: true,
         borrador: 'Hi Elena, it\'s Laura. Can you send me the payslip when you can? The bank needs it to carry on.'}],
       fechas: [{cuando: f('2026-11-25'), get texto() { return VETA.deAntes('elena') ? 'She said she would send the payslip' : 'She said she would send you the payslip'; }}]},
     jordi: {
