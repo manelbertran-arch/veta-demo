@@ -108,6 +108,17 @@
   VETA.UN_PISO = 'An office listing';
   VETA.pisoDe = p => { if (!p || !p.de || !VETA.recibido() || !VETA.llevaAhora || VETA.llevaAhora(p.de) === VETA.yo().id) return p;
     return {id: p.id, oculto: true, nombre: VETA.UN_PISO, corto: VETA.UN_PISO, zona: '', datos: String(p.datos || '').split(' · ').slice(0, 2).join(' · '), fotos: []}; };
+  // (tanda N, clase) lo mismo en un texto libre («Viewing today at 9:00 at Verdi 42»): la calle del piso de un dueño que no lleva pasa a «an office listing»
+  const PISO_EN = [[v => '(?:the )?' + v + ' flat', 'the office listing'], [v => 'on ' + v + ' street', 'in the office listings'], [v => '(?:c/ )?' + v + '(?: \\d+(?:, \\d\\.º \\d\\.ª)?)?(?:, [\\p{L}]+)?', 'an office listing']];
+  VETA.sinPisos = t => { if (typeof t !== 'string' || !VETA.recibido || !VETA.recibido() || !VETA.pisoDe) return t;
+    Object.values(VETA.datos.pisos || {}).forEach(p => { if (!p || VETA.pisoDe(p) === p) return; const via = String(p.nombre).split(/[ ,]/)[0];
+      PISO_EN.forEach(([re, por]) => { t = t.replace(new RegExp('(?<![\\p{L}])' + re(via) + '(?![\\p{L}])', 'gu'), por); }); if (p.precio) t = t.split(VETA.euros(p.precio)).join(''); }); return t; };
+  // la última pasada de lo pintado (pantalla, hoja, título) para una agente que recibió clientes: nombres (terceros) y pisos (sinPisos), fuera de las citas literales
+  const CITAS = '.cita,.burbuja,.cn-cita,.v-es-cita,.v-es-chat,.cita-t,blockquote,q';
+  VETA.limpiaTexto = t => (typeof t === 'string' ? t.split(/(«[^»]*»)/).map(x => (x[0] === '«' ? x : VETA.sinPisos(VETA.terceros(x)))).join('') : t);
+  VETA.limpiaRecibido = el => { if (!el || !VETA.recibido || !VETA.recibido()) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest(CITAS)) continue; const t = VETA.limpiaTexto(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+    el.querySelectorAll('[title],[aria-label],[alt],[placeholder]').forEach(x => ['title', 'aria-label', 'alt', 'placeholder'].forEach(a => { const v = x.getAttribute(a); if (v && VETA.limpiaTexto(v) !== v) x.setAttribute(a, VETA.limpiaTexto(v)); })); };
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat (“pere-voz” → pere) o de una cosa de la cola (“c-marta” → marta)

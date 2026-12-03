@@ -32,6 +32,7 @@
     h.dataset.id = id;   // no “data-hoja”: rutas.js abre hojas con [data-hoja] y el clic dentro la volvería a abrir
     h.innerHTML = `<div class="asa" aria-hidden="true"><i></i></div><div class="hoja-cab"><h2 class="hoja-t" id="hoja-titulo">${VETA.esc(titulo)}</h2><button type="button" class="hoja-cerrar" data-cierra="1">Close</button></div><div class="hoja-c">${def.pinta ? def.pinta(d) : ''}</div>`;
     h.setAttribute('aria-labelledby', 'hoja-titulo');
+    VETA.limpiaRecibido(h);   // (tanda N, clase) y lo que pinta una hoja
     if (!yaAbierta) {
       h.hidden = false; $v().hidden = false;
       void h.offsetWidth;

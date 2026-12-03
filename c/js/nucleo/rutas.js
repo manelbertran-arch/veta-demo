@@ -429,6 +429,7 @@
     col.innerHTML = cabecera(e, modo) + (navigator.onLine === false ? UI.sinRed() : '') +
       `<div class="desplaza" tabindex="-1"><section class="pant pant-${esc(e.def.cod)}" data-pant="${esc(e.def.cod)}" aria-label="${esc(titulo(e))}"><div class="pant-cuerpo">${modo === 'lista' ? '' : subDe(e)}${cuerpo}</div></section></div>` +
       (fijo ? `<div class="fijo">${notaDe(e)}${fijo}</div>` : '');
+    VETA.limpiaRecibido(col);   // (tanda N, clase) lo que pinta una pantalla, sin nombres ni pisos que quien recibió no lleva
     const d = col.querySelector('.desplaza');
     if (o.scroll) d.scrollTop = o.scroll;
     VETA.mov.vigilaDesplazamiento(d, col);
@@ -491,7 +492,7 @@
       }
       pintaBarra(); pintaLateral();
       if (VETA.avisoRecoloca) VETA.avisoRecoloca();
-      document.title = (e.def.cod === 'E1' ? 'Veta' : titulo(e) + ' · Veta');
+      document.title = (e.def.cod === 'E1' ? 'Veta' : VETA.limpiaTexto(titulo(e)) + ' · Veta');
       // la cascada arranca ya dentro del cambio, para que se vea durante la transición (solo al ir adelante o cambiar de pestaña)
       // en una raíz (y en Inicio) no suben los bloques: entran escalonadas sus seis primeras filas. En el resto, la cascada de siempre
       if (!soloRepinta && !q && (dir === 'adelante' || dir === 'pestana')) {
