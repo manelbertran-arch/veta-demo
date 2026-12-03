@@ -16,7 +16,9 @@
     lee(k, porDefecto) { return Object.prototype.hasOwnProperty.call(datos, k) ? copia(datos[k]) : porDefecto; },
     pon(k, v) { datos[k] = copia(v); guarda(); },
     quita(k) { delete datos[k]; guarda(); },
-    borraTodo() { datos = {}; guarda(); }
+    borraTodo() { datos = {}; guarda(); },
+    // (tanda K, K1) lo dictado en esta pestaña es de quien lo dictó (campo quien): otra cuenta en la misma pestaña no lo ve
+    mio(k) { const u = this.lee(k, null); return u && VETA.yo && u.quien === VETA.yo().id ? u : null; }
   };
 
   let pref = {};

@@ -272,7 +272,7 @@
     // (K2: van a “Veta” de dirección, la Oficina, y no a “Lo que Veta hace por ti”: su “volver” caía en Inicio; los trabajos de la oficina se abren desde ahí, en G2b)
     if (dir && /^(regla|entendido)\//.test(ruta)) return 'oficina';
     // lo que dicta la propia dirección (una tarea suya, o una nota de un cliente SUYO) llega a su “Lo que he entendido”; sin dictado propio, o de un contacto que no es suyo, no hay nada que enseñar
-    if (dir && /^entendido-dictado\//.test(ruta)) { const u = VETA.est.lee('a.ultimoDictado', null); return u && u.texto && (!u.cliente || VETA.esSuyo(u.cliente)) ? ruta : 'veta/mia'; }
+    if (dir && /^entendido-dictado\//.test(ruta)) { const u = VETA.est.mio('a.ultimoDictado'); return u && u.texto && (!u.cliente || VETA.esSuyo(u.cliente)) ? ruta : 'veta/mia'; }
     return ruta;
   }
   VETA.redirige = ruta => redirige(ruta, true);

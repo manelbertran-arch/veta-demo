@@ -103,7 +103,7 @@
 
   // 6.5 · lo que se «dicta» (guiones de #/dictar/<guion>)
   D.dictados = {
-    acta: {frase: 'Acabo de salir del piso de Verdi con Elena. Le ha encantado la luz del salón y la terraza, y la cocina reformada. Le preocupa el ruido de la calle por la noche y que no haya ascensor. Quiere volver el sábado por la tarde con su pareja para oír la calle. Llámala el jueves para confirmarlo.', va: 'acta/elena'},
+    acta: {frase: 'Acabo de salir del piso de Verdi con Elena. Le ha encantado la luz del salón y la terraza, y la cocina reformada. Le preocupa el ruido de la calle por la noche y que no haya ascensor. Quiere volver el sábado por la tarde con su pareja para oír la calle. Llámala el jueves para confirmarlo.', va: 'acta/elena', cliente: 'elena', aOtra: {sinNombre: 'Acabo de salir de una visita con el comprador.', va: 'inicio'}},
     tarea: {frase: 'Recuérdame llamar a Jordi el jueves a las diez.', va: 'entendido-dictado/tarea', cliente: 'jordi', aOtra: {sinNombre: 'Recuérdame llamar al comprador el jueves a las diez.'}},
     nota: {frase: 'Pere prefiere que le llame por la tarde, después de las cuatro.', va: 'entendido-dictado/nota', cliente: 'pere', aOtra: {sinNombre: 'El vendedor del piso prefiere que le llame por la tarde, después de las cuatro.'}},
     orden: {frase: 'Cuando un comprador no me conteste en tres días, prepárame un recordatorio.', va: 'entendido/recordatorios'},

@@ -103,7 +103,7 @@
 
   // 6.5 · lo que se “dicta” (guiones de #/dictar/<guion>)
   D.dictados = {
-    acta: {frase: 'I\'ve just left the Verdi flat with Elena. She loved the light in the living room, the terrace and the renovated kitchen. She\'s worried about street noise at night and that there\'s no lift. She wants to come back on Saturday afternoon with her partner to hear the street. Call her on Thursday to confirm.', va: 'acta/elena'},
+    acta: {frase: 'I\'ve just left the Verdi flat with Elena. She loved the light in the living room, the terrace and the renovated kitchen. She\'s worried about street noise at night and that there\'s no lift. She wants to come back on Saturday afternoon with her partner to hear the street. Call her on Thursday to confirm.', va: 'acta/elena', cliente: 'elena', aOtra: {sinNombre: 'I\'ve just left a viewing with the buyer.', va: 'inicio'}},
     tarea: {frase: 'Remind me to call Jordi on Thursday at ten.', va: 'entendido-dictado/tarea', cliente: 'jordi', aOtra: {sinNombre: 'Remind me to call the buyer on Thursday at ten.'}},
     nota: {frase: 'Pere prefers me to call him in the afternoon, after four.', va: 'entendido-dictado/nota', cliente: 'pere', aOtra: {sinNombre: 'The seller prefers me to call in the afternoon, after four.'}},
     orden: {frase: 'When a buyer doesn\'t reply in three days, prepare me a reminder.', va: 'entendido/recordatorios'},

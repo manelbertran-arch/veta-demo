@@ -60,7 +60,7 @@
   };
 
   // dictado a medias
-  A.dictado = () => VETA.est.lee('a.dictado', null);
+  A.dictado = () => VETA.est.mio('a.dictado');
   A.mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
   // ---- ronda 6 · lo que Veta aprende y hace sola (datos en VETA.datos.r6.dia; claves propias “a.r6.”) ----

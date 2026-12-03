@@ -120,11 +120,11 @@
   const ritmo = s => Math.max(120, Math.min(350, 4500 / Math.max(1, palabras(s.texto).length)));   // ms por palabra
   const seg = s => Math.floor((s.n || 0) * ritmo(s) / 1000);
   // el dictado a medias: se guarda al empezar y a cada palabra; se quita al terminar o al borrarlo
-  const guardaMedias = s => VETA.est.pon('a.dictado', {guion: s.g, seg: seg(s), n: s.n || 0, texto: s.texto, leccion: s.leccion || null, escrito: s.fase === 'escribe'});
+  const guardaMedias = s => VETA.est.pon('a.dictado', {quien: VETA.yo().id, guion: s.g, seg: seg(s), n: s.n || 0, texto: s.texto, leccion: s.leccion || null, escrito: s.fase === 'escribe'});
   const sinMedias = () => VETA.est.pon('a.dictado', null);
   const vivo = p => {
     if (!v || v.g !== p.guion || Date.now() - v.t > 90000) {
-      const m = VETA.est.lee('a.dictado', null), mio = m && m.guion === p.guion && m.texto ? m : null;
+      const m = VETA.est.mio('a.dictado'), mio = m && m.guion === p.guion && m.texto ? m : null;
       v = mio ? {g: p.guion, fase: mio.escrito ? 'escribe' : 'oye', pausa: true, texto: mio.texto, leccion: mio.leccion, n: mio.n || 0, t: Date.now()}
         : {g: p.guion, fase: 'quieto', texto: '', leccion: null, n: 0, pausa: false, t: Date.now()};
     }
@@ -235,7 +235,7 @@
         const dur = Math.max(2, Math.round(palabras(texto).length / 2.4));
         clearInterval(reloj); halo(false);
         const cs = caso(p);   // el cliente de quien se habla, si se viene de su ficha: lo necesita “Lo que he entendido” de dirección
-        VETA.est.pon('a.ultimoDictado', {guion: d ? d.guion : 'orden', seg: dur, texto, hora: VETA.ahora(), cliente: cs && cs.tipo === 'cliente' ? cs.cara : null});
+        VETA.est.pon('a.ultimoDictado', {quien: VETA.yo().id, guion: d ? d.guion : 'orden', seg: dur, texto, hora: VETA.ahora(), cliente: cs && cs.tipo === 'cliente' ? cs.cara : null});
         sinMedias();
         v = null;
         if (d) {   // un solo paso: se abre lo que sale, sobre la pantalla desde la que se empezó (Dictar sale del camino)

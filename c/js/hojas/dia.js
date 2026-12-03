@@ -102,7 +102,7 @@
         return `<p class="hoja-x">${esc(vis.cuando)} · ${esc(e.escrito ? 'Lo escribiste tú' : vis.dur)}</p><blockquote class="a-h-dijo">«${esc(e.dicho || vis.dicho)}»</blockquote>` +
           `<p class="a-h-gris">Transcribo la nota de voz y borro el audio.</p>`;
       }
-      const g = d.guion || 'acta', u = VETA.est.lee('a.ultimoDictado', null);
+      const g = d.guion || 'acta', u = VETA.est.mio('a.ultimoDictado');
       const mio = u && u.guion === g ? u : null;
       const texto = mio ? mio.texto : (VETA.guionPara(g) || {}).frase;
       const seg = mio ? mio.seg : VETA.de(DA().duracion, g) || 0;
@@ -117,7 +117,7 @@
     titulo: 'No es eso',
     texto: '¿Qué era?', cancelar: false,   // ronda 7: sin «Cancelar» abajo
     opciones: d => (DA().noEsEso || []).filter(o => o.guion !== d.guion).map(o => ({texto: o.texto, hace: () => {
-      const u = VETA.est.lee('a.ultimoDictado', null);
+      const u = VETA.est.mio('a.ultimoDictado');
       if (u) VETA.est.pon('a.ultimoDictado', Object.assign({}, u, {guion: o.guion}));
       const va = (VETA.guionPara(o.guion) || {}).va || 'entendido-dictado/tarea';
       setTimeout(() => VETA.ir(va, {reemplaza: true}), 0);
