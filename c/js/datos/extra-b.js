@@ -119,7 +119,7 @@
     'sant-antoni': {pregunta: '¿Quién busca en Sant Antoni?', claves: [['sant antoni']], cliente: 'nuria',
       respuesta: 'Núria Camps busca en Sant Antoni, con balcón.',
       cita: {texto: 'Si sale algo en Sant Antoni con balcón, avísame, porfa.', origen: `Núria · ${ff('2026-11-03T20:15')}`, chat: 'nuria'}},
-    verdi: {pregunta: '¿Qué visitas tuvo Verdi 42?', claves: [['verdi', 'visit']],
+    verdi: {pregunta: '¿Qué visitas tuvo Verdi 42?', claves: [['verdi', 'visit']], piso: 'verdi',
       respuesta: 'La semana pasada, 3 visitas. A los 3 les parece alto el precio.',
       filas: [{cliente: 'sergi-font', cuando: f('2026-11-17'), texto: 'Lo ve caro y sin ascensor'}, {cliente: 'toni', cuando: f('2026-11-19'), texto: 'Volverá con su arquitecto'},
         {cliente: 'casals', cuando: f('2026-11-21'), texto: 'Les gusta; lo ven caro'}],
