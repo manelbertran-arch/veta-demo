@@ -48,7 +48,7 @@
       siguiente: {texto: 'Someone at the office already replied', boton: {texto: 'Remove from Today'}, cosa: 'c-sergi'}, chat: 'sergi'}),
     // ---- Laura · ficha corta (Al día, iniciales) ----
     toni: deLaura('toni', {nombre: 'Toni Ribas', estado: 'al-dia', quienEs: `Viewed Verdi 42 on ${ff('2026-11-19')}; will come back with their architect`, historia: [{cuando: f('2026-11-19'), tipo: 'Viewing', texto: 'Viewed Verdi 42; will come back with his architect'}]}),
-    casals: deLaura('casals', {nombre: 'Casals family', estado: 'al-dia', quienEs: `Viewed Verdi 42 on ${ff('2026-11-21')}; they like it, find it expensive`, historia: [{cuando: f('2026-11-21'), tipo: 'Viewing', texto: 'They like it; find it expensive'}]}),
+    casals: deLaura('casals', {varios: true, alias: ['Família Casals'], nombre: 'Casals family', estado: 'al-dia', quienEs: `Viewed Verdi 42 on ${ff('2026-11-21')}; they like it, find it expensive`, historia: [{cuando: f('2026-11-21'), tipo: 'Viewing', texto: 'They like it; find it expensive'}]}),
     'sergi-font': deLaura('sergi-font', {nombre: 'Sergi Font', estado: 'al-dia', quienEs: `Viewed Verdi 42 on ${ff('2026-11-17')}; finds it expensive and with no lift`, historia: [{cuando: f('2026-11-17'), tipo: 'Viewing', texto: 'Finds it expensive and without a lift'}]}),
     'anna-bosch': deLaura('anna-bosch', {nombre: 'Anna Bosch', estado: 'al-dia', quienEs: `Cancelled a viewing on ${ff('2026-11-19')}`, historia: [{cuando: f('2026-11-19'), tipo: 'Viewing', texto: 'Cancelled the viewing'}]}),
     'rosa-vidal': deLaura('rosa-vidal', {nombre: 'Rosa Vidal', estado: 'al-dia', quienEs: `Asked for a valuation on ${ff('2026-11-13')}`, historia: [{cuando: f('2026-11-13'), tipo: 'Message', texto: 'Asks for a valuation'}]}),

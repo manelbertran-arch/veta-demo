@@ -87,6 +87,7 @@
   // (tanda M, M1) un mensaje preparado se firma con el nombre de quien lo va a enviar: «soy Laura» → «soy Marc» para quien recibe un cliente de laura; laura y dirección, igual
   VETA.firma = t => {
     if (typeof t !== 'string' || !VETA.recibido()) return t;
+    t = VETA.terceros(t);   // (tanda N, F2) y sin nombrar a un cliente de otra cartera («Toni Ribas volverá…» en el informe de Pere)
     const P = VETA.datos.personas || {}, de = (P[VETA.datos.datosDe] || {}).corto, yo = (VETA.yo() || {}).corto;
     return de && yo && de !== yo ? t.replace(new RegExp('(^|[^\\p{L}])(soy|Soy|it\'s|It\'s) ' + de + '(?![\\p{L}])', 'gu'), '$1$2 ' + yo) : t;
   };
@@ -95,6 +96,13 @@
   VETA.ANTERIOR = 'La agente anterior';
   VETA.deAntes = cliente => { const y = VETA.yo && VETA.yo(), c = cliente ? VETA.de(VETA.datos.clientes, cliente) : null; return !!y && y.papel !== 'direccion' && !!c && !!c.lleva && c.lleva !== y.id; };
   VETA.autorTu = (cliente, por) => { const y = VETA.yo && VETA.yo(); if (por) return y && y.papel !== 'direccion' && por !== y.id ? VETA.ANTERIOR : 'Tú'; return VETA.deAntes(cliente) ? VETA.ANTERIOR : 'Tú'; };   // (tanda M, M4) «por»: quién lo envió, si se guardó
+  // (tanda N, F2) el nombre entero de un cliente que quien mira no lleva (la agente que recibe por traspaso a Pere lee las notas de visita de su piso,
+  // no quién las dejó): «Un comprador» («Unos compradores» si el dato marca `varios`). Dirección y quien lo lleva, el nombre. Nunca dentro de una cita
+  VETA.UN_COMPRADOR = ['Un comprador', 'Unos compradores'];
+  let enTerceros = false;   // llevaAhora lee el modelo, que firma sus borradores: sin volver a entrar
+  VETA.terceros = t => { const y = VETA.yo && VETA.yo(); if (enTerceros || typeof t !== 'string' || !y || y.papel === 'direccion' || !VETA.llevaAhora) return t;
+    enTerceros = true; try { Object.values(VETA.datos.clientes || {}).forEach(c => { const ns = c && c.nombre ? [c.nombre].concat(c.alias || []).filter(n => t.includes(n)) : [];
+      if (ns.length && VETA.llevaAhora(c.id) !== y.id) ns.forEach(n => { t = t.split(n).join(VETA.UN_COMPRADOR[c.varios ? 1 : 0]); }); }); } finally { enTerceros = false; } return t; };   // `alias`: otra grafía del nombre en el dato
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat («pere-voz» → pere) o de una cosa de la cola («c-marta» → marta)

@@ -208,7 +208,8 @@
         `<p class="b-paso-t">${esc(pi.nombre || '')}</p><p class="hoja-x tenue">${esc([pi.datos, pi.precio && VETA.verLiteral(c.id) ? VETA.euros(pi.precio) : ''].filter(Boolean).join(' · '))}</p>` +
         (c.chat && M.chat(c.chat) && VETA.verLiteral(c.id) ? UI.cita({texto: M.chat(c.chat).mensajes.find(m => !m.tu).texto, origen: `${B.corto(c)} · ${M.chat(c.chat).mensajes.find(m => !m.tu).cuando}`, chat: c.chat}) : '') +
         (pi.nota ? UI.nota({texto: pi.nota, icono: 'info'}) : ''), {clase: 'b-cruce-c'}); }).join('');
-      if (e.clientes) h += VETA.r7.lista(e.clientes.map(id => { const x = M.cliente(id) || {}; return {cara: id, nombre: x.nombre, pasa: x.quienEs, ir: 'cliente/' + id}; }));
+      if (e.clientes) h += VETA.r7.lista(e.clientes.map(id => { const x = M.cliente(id) || {}, n = VETA.terceros(x.nombre);   // (tanda N, F2) el de otra cartera, sin nombre, sin cara y sin ficha
+        return n !== x.nombre ? {nombre: n, pasa: x.quienEs} : {cara: id, nombre: x.nombre, pasa: x.quienEs, ir: 'cliente/' + id}; }));
       return `<p class="hoja-x tenue">I look for it in what your clients ask for in their chats.</p>${h}`;
     }
   });

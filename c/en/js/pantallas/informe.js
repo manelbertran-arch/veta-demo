@@ -18,7 +18,7 @@
     if (v) return {id: v.id, clave: v.id, v, piso: v.piso, propietario: v.propietario, dia: v.dia.replace(/, \d+:\d+$/, ''), calle: v.calle, titulo: v.informe.titulo, cifras: v.informe.cifras,
       base: {resumen: v.informe.resumen, dijo: v.informe.dijo, paso: v.informe.paso}, hDijo: 'What ' + (v.corto === 'the Casals' ? 'the family' : v.corto) + ' said', cosa: null};
     if (s) return {id, clave: 'semana-' + id, piso: s.piso, propietario: s.propietario, dia: s.dia, calle: (M.piso(s.piso) || {}).nombre || '', titulo: s.titulo, cifras: s.cifras,
-      base: {resumen: s.resumen, dijo: s.dijeron.map(x => `${x.quien}: ${x.texto}`).join('\n'), paso: s.paso}, hDijo: 'What they said', cosa: s.cosa, semana: true};
+      base: {resumen: s.resumen, dijo: s.dijeron.map(x => `${VETA.terceros(x.quien)}: ${x.texto}`).join('\n'), paso: s.paso}, hDijo: 'What they said', cosa: s.cosa, semana: true};
     return null;
   }
   const campo = (x, k) => A2().campo(x.clave, 'informe', k, x.base[k]);

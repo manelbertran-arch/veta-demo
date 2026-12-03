@@ -219,7 +219,7 @@
     const pedidos = ((b.docs[id] || {docs: []}).docs).map(d => ({d, p: B.pedido(id, d.k)})).filter(x => x.p)
       .map(x => ({cuando: B.hoy(x.p.hora), tipo: 'Tú', texto: 'Le pides ' + B.sinFalta(x.d), doc: x.d.k, hoja: 'h16'}));
     return pedidos.concat(nuevas, propia).map((h, k) => Object.assign({k}, h, {
-      titulo: h.titulo || (h.tipo === 'Tú' ? (h.antes ? VETA.ANTERIOR : 'Tú') : h.tipo),
+      titulo: VETA.terceros(h.titulo || (h.tipo === 'Tú' ? (h.antes ? VETA.ANTERIOR : 'Tú') : h.tipo)),   // (tanda N, F2)
       hoja: h.quieta ? null : h.hoja || (h.det ? 'h16' : (h.tipo === 'Mensaje' || h.tipo === 'Tú') && c.chat ? 'h16' : null)
     }));
   };

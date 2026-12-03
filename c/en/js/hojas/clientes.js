@@ -162,7 +162,7 @@
       }
       if (x && x.tipo === 'informe') {
         const k = x === D.b.detalles['informe-hoy'] ? M.cosa('c-pere') : null;
-        return `<p class="hoja-x tenue">${esc(k && k.hora ? 'Today, ' + k.hora + ' · WhatsApp' : x.cuando)}</p>` + UI.borrador({rotulo: 'What Pere received', texto: x.texto}) +
+        return `<p class="hoja-x tenue">${esc(k && k.hora ? 'Today, ' + k.hora + ' · WhatsApp' : x.cuando)}</p>` + UI.borrador({rotulo: 'What Pere received', texto: VETA.terceros(x.texto)}) +
           UI.nota({texto: 'It goes as text. The version with a photo is saved as PDF.', clase: 'nota-gris'});
       }
       // un mensaje: lo que enviaste hoy, o su chat

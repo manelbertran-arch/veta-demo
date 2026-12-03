@@ -48,7 +48,7 @@
       siguiente: {texto: 'Ya le contestaron desde la oficina', boton: {texto: 'Quitarla de Hoy'}, cosa: 'c-sergi'}, chat: 'sergi'}),
     // ---- Laura · ficha corta (Al día, iniciales) ----
     toni: deLaura('toni', {nombre: 'Toni Ribas', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-19')}; volverá con su arquitecto`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Visitó Verdi 42; volverá con su arquitecto'}]}),
-    casals: deLaura('casals', {nombre: 'Família Casals', estado: 'al-dia', quienEs: `Visitaron Verdi 42 el ${ff('2026-11-21')}; les gusta, lo ven caro`, historia: [{cuando: f('2026-11-21'), tipo: 'Visita', texto: 'Les gusta; lo ven caro'}]}),
+    casals: deLaura('casals', {varios: true, alias: ['Família Casals'], nombre: 'Família Casals', estado: 'al-dia', quienEs: `Visitaron Verdi 42 el ${ff('2026-11-21')}; les gusta, lo ven caro`, historia: [{cuando: f('2026-11-21'), tipo: 'Visita', texto: 'Les gusta; lo ven caro'}]}),
     'sergi-font': deLaura('sergi-font', {nombre: 'Sergi Font', estado: 'al-dia', quienEs: `Visitó Verdi 42 el ${ff('2026-11-17')}; lo ve caro y sin ascensor`, historia: [{cuando: f('2026-11-17'), tipo: 'Visita', texto: 'Lo ve caro y sin ascensor'}]}),
     'anna-bosch': deLaura('anna-bosch', {nombre: 'Anna Bosch', estado: 'al-dia', quienEs: `Canceló una visita el ${ff('2026-11-19')}`, historia: [{cuando: f('2026-11-19'), tipo: 'Visita', texto: 'Canceló la visita'}]}),
     'rosa-vidal': deLaura('rosa-vidal', {nombre: 'Rosa Vidal', estado: 'al-dia', quienEs: `Pidió una valoración el ${ff('2026-11-13')}`, historia: [{cuando: f('2026-11-13'), tipo: 'Mensaje', texto: 'Pide una valoración'}]}),
