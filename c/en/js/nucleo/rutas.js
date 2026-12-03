@@ -201,6 +201,7 @@
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b and G7c: management screens with no destination (alerts, connections, trust, pilot)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
+    { const pid0 = e.p && e.p.id, cs0 = ['A2', 'A23'].includes(e.def.cod) && pid0 && VETA.modelo.cosa ? VETA.modelo.cosa(pid0) : null; if (cs0 && cs0.quien && cs0.quien !== VETA.yo().id) return true; }   // (tanda G, G6-4) la tarjeta es de quien la tiene en su cola (la de dirección, quien: 'equipo'), aunque hable de un cliente de quien mira
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? VETA.de(VETA.datos.clientes, id) : null;
     if (!c) { const pid = e.p && e.p.id, cs = VETA.modelo.cosa && pid ? VETA.modelo.cosa(pid) : null; if (cs && ['A2', 'A23'].includes(e.def.cod)) return !!(cs.quien && cs.quien !== VETA.yo().id);   // (tanda G, G6-4) la tarjeta de otra (la de dirección, quien: 'equipo'), cerrada
       return !!(pid && pid !== '-' && !VETA.conectado() && !cs && !(VETA.a2 && VETA.a2.de && VETA.a2.de(pid))); }   // an identifier that belongs to no client, card or visit: for an agent, the same as somebody else's
