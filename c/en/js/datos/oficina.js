@@ -36,7 +36,7 @@
       cita: {texto: 'Looking for a 3-bedroom flat in Gràcia, up to €450,000', origen: 'Carmen · Office WhatsApp ·  ' + ff('2026-11-22T19:10')},
       propone: 'I would give this one to Laura: she looks after Gràcia. It matches a flat you already have: Verdi 42.',
       boton: {texto: 'Give her to Laura', accion: 'asignar'}, secundarios: [{texto: 'See what happened', ir: 'asunto/carmen'}, otra],
-      otraCosa: [{texto: 'Give her to someone else', hoja: 'h35'}, {texto: 'I\'ll handle it', llevoYo: true},
+      otraCosa: [{texto: 'Give her to someone else', hoja: 'h35'},
         {texto: 'For later', estado: 'para-manana', linea: 'For later · Carmen López'}, {texto: 'Dismiss it', estado: 'quitada', linea: 'Dismissed · Carmen López'}],
       fila: 'Carmen López', filaSub: 'No one has had her since yesterday', lineas: {hecha: 'Carmen López, assigned to Laura'},
       alResolver: {flag: 'carmen-asignada'}},

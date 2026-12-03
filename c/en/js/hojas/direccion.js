@@ -45,7 +45,7 @@
   const opTexto = d => { const o = X.op(d.op); return o ? o.nombre + ' · ' + o.texto + '. Whoever handles it carries on as planned.' : ''; };
   const opOpciones = d => {
     const o = X.op(d.op) || {}, prop = ((D.contactos || []).find(c => c.id === d.op) || {}).propone;
-    return ['anna', 'david', 'laura', 'marc', 'montse'].map(id => ({id, texto: X.persona(id).nombre + (id === VETA.yo().id ? ' (you)' : ''),
+    return ['anna', 'david', 'laura', 'marc'].map(id => ({id, texto: X.persona(id).nombre + (id === VETA.yo().id ? ' (you)' : ''),
       sub: X.zona(id) + (id === o.lleva ? ' · has it now' : id === prop ? ' · I would give it to them' : ''), av: id}));
   };
   const opElige = (op, d) => {
@@ -90,7 +90,7 @@
       if (d.para === 'cartera') return [{id: 'laura', texto: 'Laura Martí', sub: 'Gràcia · I would give it to her', av: 'laura'}, {id: 'anna', texto: 'Anna Costa', sub: 'Gràcia', av: 'anna'},
         {id: 'dos', texto: 'Split it between the two', sub: '17 and 17'}];
       const a = (D.asuntos || {})[d.para] || {};
-      return ['laura', 'anna', 'marc', 'david', 'montse'].map(id => ({id, texto: id === VETA.yo().id ? 'You' : X.persona(id).nombre, sub: id === VETA.yo().id ? 'You handle it' : X.zona(id) + (id === a.propone ? ' · I would give it to them' : ''), av: id}));
+      return ['laura', 'anna', 'marc', 'david'].map(id => ({id, texto: id === VETA.yo().id ? 'You' : X.persona(id).nombre, sub: id === VETA.yo().id ? 'You handle it' : X.zona(id) + (id === a.propone ? ' · I would give it to them' : ''), av: id}));
     },
     valor: d => d.para === 'cartera' ? X.carteraA() : d.para === 'op' ? X.llevaOp(d.op) : (((D.asuntos || {})[d.para] || {}).propone || null),
     alElegir: (op, d) => {

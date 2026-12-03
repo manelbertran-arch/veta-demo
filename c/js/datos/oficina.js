@@ -36,7 +36,7 @@
       cita: {texto: 'Busco piso de 3 habitaciones en Gràcia, hasta 450.000 €', origen: 'Carmen · WhatsApp de la oficina · ' + ff('2026-11-22T19:10')},
       propone: 'Yo se lo daría a Laura: lleva Gràcia. Encaja con un piso que ya tenéis: Verdi 42.',
       boton: {texto: 'Dárselo a Laura', accion: 'asignar'}, secundarios: [{texto: 'Ver qué ha pasado', ir: 'asunto/carmen'}, otra],
-      otraCosa: [{texto: 'Dárselo a otra persona', hoja: 'h35'}, {texto: 'Lo llevo yo', llevoYo: true},
+      otraCosa: [{texto: 'Dárselo a otra persona', hoja: 'h35'},
         {texto: 'Para luego', estado: 'para-manana', linea: 'Para luego · Carmen López'}, {texto: 'Descartarlo', estado: 'quitada', linea: 'Descartado · Carmen López'}],
       fila: 'Carmen López', filaSub: 'No la lleva nadie desde ayer', lineas: {hecha: 'Carmen López, asignada a Laura'},
       alResolver: {flag: 'carmen-asignada'}},

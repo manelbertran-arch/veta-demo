@@ -164,6 +164,7 @@
       guarda('cosasPasadas', t);
     },
     asigna: (id, a) => {
+      if (((D.personas || {})[a] || {}).papel !== 'agente') return;   // (tanda F, C) un contacto solo se asigna a una agente
       const antes = (VETA.dir.asignado(id) || {}).a || null;   // la dueña vigente ANTES de reasignar (null: nadie)
       const p = VETA.dir.persona(a), nombre = ((D.contactos || []).find(x => x.id === id) || {}).nombre || id;
       const linea = a === 'montse' ? nombre + ' · lo llevas tú' : nombre + ', asignado a ' + p.corto;

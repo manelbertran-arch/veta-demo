@@ -249,6 +249,7 @@
   const ponLleva = (id, a) => {
     const o = base(id); if (!o) { if ((D.contactos || []).some(c => c.id === id)) X.asigna(id, a); return; }   // (tanda E, E6) sin-nombre: como Carmen
     if (o.contacto) { X.asigna(id, a); return; }
+    if (((D.personas || {})[a] || {}).papel !== 'agente' && a !== o.lleva) return;   // (tanda F, C) solo una agente recibe; volver a quien la llevaba en el dato (Deshacer) sí
     const t = X.lee('opLleva', {});
     const antes = llevaOp(id);
     if (a === o.lleva) delete t[id]; else t[id] = {a, hora: VETA.ahora(), desde: VETA.ahoraISO(), de: antes};
