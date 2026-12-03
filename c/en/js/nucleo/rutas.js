@@ -216,7 +216,8 @@
   const vedada = ruta => {
     const e = resuelve(redirige(ruta, true)); if (!e) return false;
     if (VETA.yo().papel !== 'direccion' && deOtraAgente(e)) return true;
-    if (e.def.cod === 'A4b' && !VETA.de((VETA.datos.diaA || {}).entendido, e.p && e.p.id)) return true;   // (row 13, 1b) an id that is not a dictation paints nothing: to Home
+    if (e.def.cod === 'A4b' && !VETA.de((VETA.datos.diaA || {}).entendido, e.p && e.p.id)) return true;
+    if (e.def.cod === 'A11' && (e.p && e.p.id) === 'recordatorios' && !VETA.est.lee('a.dijoOrden', false)) return true;   // (tanda I, I2) «Lo que dijiste · hoy» no se atribuye a quien no lo ha dicho: a Inicio   // (row 13, 1b) an id that is not a dictation paints nothing: to Home
     if (VETA.yo().papel !== 'direccion' && !VETA.modelo.mios() && deLosDatos(e)) return true;
     if (e.def.cod === 'muestrario' && VETA.yo().papel !== 'direccion' && !VETA.modelo.mios()) return true;   // (tanda G, G6-3) la página de trabajo pinta clientes de quien trae los datos
     if (e.def.cod === 'A18' && VETA.yo().papel !== 'direccion' && (!/^\d+$/.test(String((e.p || {}).paso || 0)) || Number((e.p || {}).paso || 0) === 0) &&   /* (tanda G, G6-2) un paso que no es un número es un id que no existe */ VETA.c && VETA.c.escenaCosa && !VETA.c.escenaCosa()) return true;   // (tanda E) sin un pendiente suyo que enseñar: a Inicio   // (tanda E) las reglas aprendidas de otra agente y su mapa: a Inicio
