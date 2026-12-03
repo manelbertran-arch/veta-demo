@@ -58,7 +58,7 @@
       fechas: [{cuando: f('2026-11-25'), texto: 'Quedó en pasarte la nómina'}]},
     jordi: {
       docs: [{k: 'nota', texto: 'Nota simple de Olzinelles', falta: 'Falta la nota simple', estado: 'falta', fecha: ff('2026-11-30'), plazo: `Pedida al Registro · llega el ${ff('2026-11-30')}`, pedir: false}],
-      fechas: [{cuando: f('2026-11-26'), texto: 'Le prometiste el informe del piso'}, {cuando: f('2026-11-30'), texto: 'Llega la nota simple del Registro'}]},
+      fechas: [{cuando: f('2026-11-26'), get texto() { return VETA.recibido() ? 'Se le prometió el informe del piso' : 'Le prometiste el informe del piso'; }}, {cuando: f('2026-11-30'), texto: 'Llega la nota simple del Registro'}]},
     laia: {
       docs: [{k: 'arras', texto: 'Contrato de arras', falta: 'Falta el contrato de arras', estado: 'recibido', cuando: `Firmado el ${ff('2026-11-09')}`}],
       fechas: [{cuando: f('2026-12-01T12:00'), texto: 'Firma en notaría'}]}
@@ -114,8 +114,8 @@
   // ---- A5p · las tres preguntas preparadas (el resto, «no lo encuentro») ----
   b.preguntas = {
     jordi: {pregunta: '¿Qué le prometí a Jordi?', claves: [['jordi', 'promet']], cliente: 'jordi',
-      respuesta: `Le prometiste el informe del piso antes del ${ff('2026-11-26')}.`,
-      cita: {texto: 'Claro, te lo paso antes del jueves.', origen: `Tú · ${ff('2026-11-20T12:20')} · chat con Jordi`, chat: 'jordi'}},
+      get respuesta() { return `${VETA.recibido() ? 'Se le prometió' : 'Le prometiste'} el informe del piso antes del ${ff('2026-11-26')}.`; },
+      cita: {texto: 'Claro, te lo paso antes del jueves.', get origen() { return `${VETA.recibido() ? (VETA.datos.personas[VETA.datos.datosDe] || {}).corto : 'Tú'} · ${ff('2026-11-20T12:20')} · chat con Jordi`; }, chat: 'jordi'}},
     'sant-antoni': {pregunta: '¿Quién busca en Sant Antoni?', claves: [['sant antoni']], cliente: 'nuria',
       respuesta: 'Núria Camps busca en Sant Antoni, con balcón.',
       cita: {texto: 'Si sale algo en Sant Antoni con balcón, avísame, porfa.', origen: `Núria · ${ff('2026-11-03T20:15')}`, chat: 'nuria'}},

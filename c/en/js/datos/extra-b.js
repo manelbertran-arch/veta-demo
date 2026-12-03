@@ -58,7 +58,7 @@
       fechas: [{cuando: f('2026-11-25'), texto: 'She said she would send you the payslip'}]},
     jordi: {
       docs: [{k: 'nota', texto: 'Land registry extract for Olzinelles', falta: 'Missing: the land registry extract', estado: 'falta', fecha: ff('2026-11-30'), plazo: `Requested from the Land Registry · arrives ${ff('2026-11-30')}`, pedir: false}],
-      fechas: [{cuando: f('2026-11-26'), texto: 'You promised him the flat report'}, {cuando: f('2026-11-30'), texto: 'The land registry extract arrives from the Registry'}]},
+      fechas: [{cuando: f('2026-11-26'), get texto() { return VETA.recibido() ? 'He was promised the flat report' : 'You promised him the flat report'; }}, {cuando: f('2026-11-30'), texto: 'The land registry extract arrives from the Registry'}]},
     laia: {
       docs: [{k: 'arras', texto: 'Deposit contract', falta: 'Deposit contract missing', estado: 'recibido', cuando: `Signed on ${ff('2026-11-09')}`}],
       fechas: [{cuando: f('2026-12-01T12:00'), texto: 'Notary signing'}]}
@@ -114,8 +114,8 @@
   // ---- A5p · las tres preguntas preparadas (el resto, “no lo encuentro”) ----
   b.preguntas = {
     jordi: {pregunta: 'What did I promise Jordi?', claves: [['jordi', 'promis'], ['jordi', 'promet']], cliente: 'jordi',
-      respuesta: `You promised him the flat report before ${ff('2026-11-26')}.`,
-      cita: {texto: 'Sure, I\'ll send it before Thursday.', origen: `You · ${ff('2026-11-20T12:20')} · chat with Jordi`, chat: 'jordi'}},
+      get respuesta() { return `${VETA.recibido() ? 'He was promised' : 'You promised him'} the flat report before ${ff('2026-11-26')}.`; },
+      cita: {texto: 'Sure, I\'ll send it before Thursday.', get origen() { return `${VETA.recibido() ? (VETA.datos.personas[VETA.datos.datosDe] || {}).corto : 'You'} · ${ff('2026-11-20T12:20')} · chat with Jordi`; }, chat: 'jordi'}},
     'sant-antoni': {pregunta: 'Who is looking in Sant Antoni?', claves: [['sant antoni']], cliente: 'nuria',
       respuesta: 'Núria Camps is looking in Sant Antoni, with a balcony.',
       cita: {texto: 'If anything comes up in Sant Antoni with a balcony, tell me, please.', origen: `Núria · ${ff('2026-11-03T20:15')}`, chat: 'nuria'}},

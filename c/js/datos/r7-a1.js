@@ -11,7 +11,7 @@
       'c-elena': {pasa: 'Visita hoy a las 9:00', ir: 'visita/elena'},
       'c-pere': {titulo: 'Pere espera el informe', pasa: 'Espera el informe de la semana', boton: 'Abrir el informe', hecho: 'Te lo dejo hecho'},
       'c-nuria': {titulo: 'Un piso para Núria', pasa: 'Hay un piso para ella'},
-      'c-jordi': {titulo: 'Contestar a Jordi', pasa: 'Le prometiste el informe'},
+      'c-jordi': {titulo: 'Contestar a Jordi', get pasa() { return VETA.recibido() ? 'Se le prometió el informe' : 'Le prometiste el informe'; }},
       'c-sergi': {titulo: 'Quitar a Sergi', pasa: 'Ya le contestaron: quítalo', boton: 'Quitarla de la lista'}
     }
   };

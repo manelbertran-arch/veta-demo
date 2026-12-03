@@ -83,6 +83,7 @@
     const lleva = llevaDe(id); return !!lleva && lleva === yo.id;
   };
   VETA.sinLiteral = id => !VETA.verLiteral(id);
+  VETA.recibido = () => { const y = VETA.yo && VETA.yo(); return !!y && y.papel !== 'direccion' && !!VETA.modelo && !VETA.modelo.mios(); };   // (batch L, L2) an agent who is not the owner of the data: what the owner lived before a transfer is not told to her in the second person
   // lo mismo para quien PUEDE no saber de quién es el chat (duenoDe da null): para dirección, sin dueño conocido se cierra por defecto; la agente lee siempre
   VETA.literalCerrado = dueno => (dueno ? VETA.sinLiteral(dueno) : !!(VETA.yo && VETA.yo() && VETA.yo().papel === 'direccion'));
   // el cliente dueño de un chat (“pere-voz” → pere) o de una cosa de la cola (“c-marta” → marta)
