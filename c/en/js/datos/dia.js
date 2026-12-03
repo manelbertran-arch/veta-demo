@@ -104,10 +104,10 @@
   // 6.5 · lo que se “dicta” (guiones de #/dictar/<guion>)
   D.dictados = {
     acta: {frase: 'I\'ve just left the Verdi flat with Elena. She loved the light in the living room, the terrace and the renovated kitchen. She\'s worried about street noise at night and that there\'s no lift. She wants to come back on Saturday afternoon with her partner to hear the street. Call her on Thursday to confirm.', va: 'acta/elena'},
-    tarea: {frase: 'Remind me to call Jordi on Thursday at ten.', va: 'entendido-dictado/tarea'},
-    nota: {frase: 'Pere prefers me to call him in the afternoon, after four.', va: 'entendido-dictado/nota'},
+    tarea: {frase: 'Remind me to call Jordi on Thursday at ten.', va: 'entendido-dictado/tarea', cliente: 'jordi', aOtra: {conCliente: 'Remind me to call {c} on Thursday at ten.', sinNombre: 'Remind me to call the buyer on Thursday at ten.'}},
+    nota: {frase: 'Pere prefers me to call him in the afternoon, after four.', va: 'entendido-dictado/nota', cliente: 'pere', aOtra: {conCliente: '{c} prefers me to call in the afternoon, after four.', sinNombre: 'The seller prefers me to call in the afternoon, after four.'}},
     orden: {frase: 'When a buyer doesn\'t reply in three days, prepare me a reminder.', va: 'entendido/recordatorios'},
-    pregunta: {frase: 'What did I promise Jordi?', va: 'pregunta/jordi'},
+    pregunta: {frase: 'What did I promise Jordi?', va: 'pregunta/jordi', cliente: 'jordi', aOtra: {conCliente: 'What did I promise {c}?', sinNombre: 'What did I promise the buyer?', va: 'pregunta'}},  // (tanda I, I4) to another agent, the script does not name one of Laura's clients: one from her own list ({c}) or, if she has none, no proper name
     aviso: {frase: 'Let me know when a new contact has gone two hours without a reply.', va: 'avisos', papel: 'direccion'},
     operacion: {frase: 'How is Rubén\'s deal going?', va: 'cliente/ruben', papel: 'direccion'},
     queja: {frase: 'Log a complaint from Joan Serra: ten days without news.', va: 'cliente/joan-serra', papel: 'direccion'},

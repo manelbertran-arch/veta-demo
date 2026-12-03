@@ -104,10 +104,10 @@
   // 6.5 · lo que se «dicta» (guiones de #/dictar/<guion>)
   D.dictados = {
     acta: {frase: 'Acabo de salir del piso de Verdi con Elena. Le ha encantado la luz del salón y la terraza, y la cocina reformada. Le preocupa el ruido de la calle por la noche y que no haya ascensor. Quiere volver el sábado por la tarde con su pareja para oír la calle. Llámala el jueves para confirmarlo.', va: 'acta/elena'},
-    tarea: {frase: 'Recuérdame llamar a Jordi el jueves a las diez.', va: 'entendido-dictado/tarea'},
-    nota: {frase: 'Pere prefiere que le llame por la tarde, después de las cuatro.', va: 'entendido-dictado/nota'},
+    tarea: {frase: 'Recuérdame llamar a Jordi el jueves a las diez.', va: 'entendido-dictado/tarea', cliente: 'jordi', aOtra: {conCliente: 'Recuérdame llamar a {c} el jueves a las diez.', sinNombre: 'Recuérdame llamar al comprador el jueves a las diez.'}},
+    nota: {frase: 'Pere prefiere que le llame por la tarde, después de las cuatro.', va: 'entendido-dictado/nota', cliente: 'pere', aOtra: {conCliente: '{c} prefiere que le llame por la tarde, después de las cuatro.', sinNombre: 'El vendedor del piso prefiere que le llame por la tarde, después de las cuatro.'}},
     orden: {frase: 'Cuando un comprador no me conteste en tres días, prepárame un recordatorio.', va: 'entendido/recordatorios'},
-    pregunta: {frase: '¿Qué le prometí a Jordi?', va: 'pregunta/jordi'},
+    pregunta: {frase: '¿Qué le prometí a Jordi?', va: 'pregunta/jordi', cliente: 'jordi', aOtra: {conCliente: '¿Qué le prometí a {c}?', sinNombre: '¿Qué le prometí al comprador?', va: 'pregunta'}},  // (tanda I, I4) a otra agente, el guion no nombra a un cliente de Laura: uno de su lista ({c}) o, si no lleva ninguno, sin nombre propio
     aviso: {frase: 'Avísame cuando un contacto nuevo lleve dos horas sin respuesta.', va: 'avisos', papel: 'direccion'},
     operacion: {frase: '¿Cómo va la operación de Rubén?', va: 'cliente/ruben', papel: 'direccion'},
     queja: {frase: 'Apunta una queja de Joan Serra: lleva diez días sin noticias.', va: 'cliente/joan-serra', papel: 'direccion'},

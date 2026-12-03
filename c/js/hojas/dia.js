@@ -104,7 +104,7 @@
       }
       const g = d.guion || 'acta', u = VETA.est.lee('a.ultimoDictado', null);
       const mio = u && u.guion === g ? u : null;
-      const texto = mio ? mio.texto : (VETA.de(VETA.datos.dictados, g) || {}).frase;
+      const texto = mio ? mio.texto : (VETA.guionPara(g) || {}).frase;
       const seg = mio ? mio.seg : VETA.de(DA().duracion, g) || 0;
       return `<p class="hoja-x">Hoy, ${esc(mio ? mio.hora : '9:47')} · ${esc(VETA.A.mmss(seg))}</p>` +
         `<blockquote class="a-h-dijo">«${esc(texto || '')}»</blockquote>` +
@@ -119,7 +119,7 @@
     opciones: d => (DA().noEsEso || []).filter(o => o.guion !== d.guion).map(o => ({texto: o.texto, hace: () => {
       const u = VETA.est.lee('a.ultimoDictado', null);
       if (u) VETA.est.pon('a.ultimoDictado', Object.assign({}, u, {guion: o.guion}));
-      const va = ((VETA.datos.dictados || {})[o.guion] || {}).va || 'entendido-dictado/tarea';
+      const va = (VETA.guionPara(o.guion) || {}).va || 'entendido-dictado/tarea';
       setTimeout(() => VETA.ir(va, {reemplaza: true}), 0);
     }}))
   });
