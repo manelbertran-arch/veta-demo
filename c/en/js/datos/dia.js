@@ -116,11 +116,12 @@
 
   // H06 / H41 · el parte de las 19:30 de Laura (texto fijo de la sección 3.6)
   // (fl9, F-1) cada línea declara de quién habla: `de` (ids de cliente; en «semana» por fila y en «lista» por `listaDe`) o `general` (de nadie). A otra agente, VETA.loSuyo solo le deja las suyas; sin declarar, no sale
+  // (fl10, P-1) `autora`: lo que hizo o prometió quien escribió el día, en segunda persona («Prometiste…», «Hoy hablaste…»): sin `de` a propósito, a otra agente no sale aunque lleve al cliente
   D.partes = D.partes || {};
   D.partes['1930'] = {titulo: 'The 19:30 wrap-up', bloques: [
     {texto: 'Done 6 · Watching 8 · Moving to tomorrow 0'},
-    {de: ['marta', 'elena', 'pere', 'nuria', 'jordi'], texto: 'Today you talked to Marta, Elena, Pere, Núria and Jordi.'},
-    {de: ['elena'], titulo: 'You promised', texto: 'Call Elena on Thursday 26.'},
+    {autora: true, texto: 'Today you talked to Marta, Elena, Pere, Núria and Jordi.'},
+    {autora: true, titulo: 'You promised', texto: 'Call Elena on Thursday 26.'},
     {titulo: 'Due tomorrow', texto: 'Nothing.'},
     // `semana`: lo mismo con su fecha, para la hoja “Día cerrado” (filas con la fecha a la derecha, por VETA.fecha)
     {titulo: 'This week', listaDe: [{de: ['elena']}, {de: ['elena', 'marta']}, {de: ['pere']}], lista: ['Wed 25 · Elena\'s payslip', 'Thu 26 · call Elena and Marta\'s reply', 'Fri 27 · Pere\'s certificate'],
