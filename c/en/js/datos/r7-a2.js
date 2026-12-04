@@ -103,7 +103,7 @@
   A2.visita = id => D().visitas.find(v => v.id === id) || null;
   // aguanta cualquier id: el de la visita, o el del propietario o el cliente (entrada en frío desde informe/pere)
   A2.de = id => A2.visita(id) || D().visitas.find(v => v.propietario === id && v.hoy) || D().visitas.find(v => v.cliente === id) || null;
-  A2.semana = id => D().semana[id] || null;
+  A2.semana = id => VETA.de(D().semana, id) || null;   // por la única guarda de ids de ruta: nunca lo heredado de Object.prototype
   A2.est = id => { const v = A2.visita(id); return Object.assign({}, (v && v.inicial) || {}, VETA.est.lee(K(id), {})); };
   A2.pon = (id, cambios) => VETA.est.pon(K(id), Object.assign(A2.est(id), cambios));
   A2.doc = (id, que) => A2.est(id)[que] || {};
