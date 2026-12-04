@@ -663,7 +663,7 @@
   // el botón negro de la cosa y, si la cosa trae otra cosa que hacer (copiar otra vez, ver de dónde sale), su enlace
   function botonDe(c) {
     const d = pal(c), x = c.extra || {};
-    if (d.ir) return {negro: {texto: 'Abrir la visita', ir: d.ir}, enlace: null};
+    if (d.ir) return {negro: VETA.vedada(d.ir) ? null : {texto: 'Abrir la visita', ir: d.ir}, enlace: null};   // (fl9, T-1) un botón que lleva a un flujo vedado no se ofrece: la tarjeta se resuelve por «Más»
     const b = Object.assign({}, c.boton || {}, x.boton || {}); if (!b.ir && !b.hoja && !b.accion) b.accion = 'principal';
     if (d.boton && !x.boton) b.texto = d.boton;
     const ed = editar(c);

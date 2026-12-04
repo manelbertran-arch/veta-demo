@@ -154,7 +154,11 @@
       j.a && j.o ? {nombre: j.o.texto, pasa: j.o.estadoTexto} : null
     ]);
   }
-  const de = p => { const c = B.cli(p.id); return c ? {c, a: VETA.ajeno(c.id) ? ajenaDe(c).ahora : ahora(c)} : null; };
+  // (fl9, T-1) un paso que lleva a un flujo que quien mira no puede abrir (la visita de un piso cuyo dueño no lleva) no se ofrece: si la cosa está pendiente en su cola, a su tarjeta, que se resuelve por «Más»
+  const sinVedado = (c, a) => { const ved = o => !!(o && o.ir && VETA.vedada(o.ir)); if (!a || (!ved(a.negro) && !ved(a.otro))) return a;
+    const k = c.cosa && VETA.modelo.cola(VETA.yo().id).find(x => x.id === c.cosa.id && PENDIENTE.includes(x.estado));
+    return Object.assign({}, a, {negro: ved(a.negro) ? (k ? {texto: 'Open', ir: rutaToca(k)} : null) : a.negro, otro: ved(a.otro) ? null : a.otro}); };
+  const de = p => { const c = B.cli(p.id); return c ? {c, a: VETA.ajeno(c.id) ? ajenaDe(c).ahora : sinVedado(c, ahora(c))} : null; };
 
   VETA.pantalla('A6', {
     titulo: p => (B.cli(p.id) || {nombre: 'Client profile'}).nombre,
@@ -168,7 +172,7 @@
       const c = B.cli(p.id);
       if (!c) return r7.vacio('I can\'t find this client.');
       if (VETA.ajeno(c.id)) return ajena(c);
-      const a = ahora(c);
+      const a = sinVedado(c, ahora(c));
       return (a.hecho ? r7.hecho(a.hecho) : '') + r7.tarjeta({veta: true, de: a.de || 'What is next', texto: a.toca, vt: 'b-paso-' + c.id}) + marcas(c) + filas(c) +
         (a.otro && !esPar(a) ? r7.enlace(a.otro) : '');
     },
