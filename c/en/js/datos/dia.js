@@ -115,14 +115,15 @@
   };
 
   // H06 / H41 · el parte de las 19:30 de Laura (texto fijo de la sección 3.6)
+  // (fl9, F-1) cada línea declara de quién habla: `de` (ids de cliente; en «semana» por fila y en «lista» por `listaDe`) o `general` (de nadie). A otra agente, VETA.loSuyo solo le deja las suyas; sin declarar, no sale
   D.partes = D.partes || {};
   D.partes['1930'] = {titulo: 'The 19:30 wrap-up', bloques: [
     {texto: 'Done 6 · Watching 8 · Moving to tomorrow 0'},
-    {texto: 'Today you talked to Marta, Elena, Pere, Núria and Jordi.'},
-    {titulo: 'You promised', texto: 'Call Elena on Thursday 26.'},
+    {de: ['marta', 'elena', 'pere', 'nuria', 'jordi'], texto: 'Today you talked to Marta, Elena, Pere, Núria and Jordi.'},
+    {de: ['elena'], titulo: 'You promised', texto: 'Call Elena on Thursday 26.'},
     {titulo: 'Due tomorrow', texto: 'Nothing.'},
     // `semana`: lo mismo con su fecha, para la hoja “Día cerrado” (filas con la fecha a la derecha, por VETA.fecha)
-    {titulo: 'This week', lista: ['Wed 25 · Elena\'s payslip', 'Thu 26 · call Elena and Marta\'s reply', 'Fri 27 · Pere\'s certificate'],
-      semana: [{iso: '2026-11-25', que: 'Elena\'s payslip'}, {iso: '2026-11-26', que: 'Call Elena'}, {iso: '2026-11-26', que: 'Marta\'s reply'}, {iso: '2026-11-27', que: 'Pere\'s certificate'}]},
-    {texto: 'I keep watching what\'s still open. Tomorrow you open the app and the urgent stuff is already prepared.'}]};
+    {titulo: 'This week', listaDe: [{de: ['elena']}, {de: ['elena', 'marta']}, {de: ['pere']}], lista: ['Wed 25 · Elena\'s payslip', 'Thu 26 · call Elena and Marta\'s reply', 'Fri 27 · Pere\'s certificate'],
+      semana: [{iso: '2026-11-25', que: 'Elena\'s payslip', de: ['elena']}, {iso: '2026-11-26', que: 'Call Elena', de: ['elena']}, {iso: '2026-11-26', que: 'Marta\'s reply', de: ['marta']}, {iso: '2026-11-27', que: 'Pere\'s certificate', de: ['pere']}]},
+    {general: true, texto: 'I keep watching what\'s still open. Tomorrow you open the app and the urgent stuff is already prepared.'}]};
 })();

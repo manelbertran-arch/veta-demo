@@ -115,14 +115,15 @@
   };
 
   // H06 / H41 · el parte de las 19:30 de Laura (texto fijo de la sección 3.6)
+  // (fl9, F-1) cada línea declara de quién habla: `de` (ids de cliente; en «semana» por fila y en «lista» por `listaDe`) o `general` (de nadie). A otra agente, VETA.loSuyo solo le deja las suyas; sin declarar, no sale
   D.partes = D.partes || {};
   D.partes['1930'] = {titulo: 'El parte de las 19:30', bloques: [
     {texto: 'Hecho 6 · Vigilo 8 · Pasan a mañana 0'},
-    {texto: 'Hoy hablaste con Marta, Elena, Pere, Núria y Jordi.'},
-    {titulo: 'Prometiste', texto: 'Llamar a Elena el jueves 26.'},
+    {de: ['marta', 'elena', 'pere', 'nuria', 'jordi'], texto: 'Hoy hablaste con Marta, Elena, Pere, Núria y Jordi.'},
+    {de: ['elena'], titulo: 'Prometiste', texto: 'Llamar a Elena el jueves 26.'},
     {titulo: 'Vence mañana', texto: 'Nada.'},
     // `semana`: lo mismo con su fecha, para la hoja «Día cerrado» (filas con la fecha a la derecha, por VETA.fecha)
-    {titulo: 'Esta semana', lista: ['Mié 25 · la nómina de Elena', 'Jue 26 · llamar a Elena y la respuesta de Marta', 'Vie 27 · el certificado de Pere'],
-      semana: [{iso: '2026-11-25', que: 'La nómina de Elena'}, {iso: '2026-11-26', que: 'Llamar a Elena'}, {iso: '2026-11-26', que: 'La respuesta de Marta'}, {iso: '2026-11-27', que: 'El certificado de Pere'}]},
-    {texto: 'Sigo vigilando lo que queda abierto. Mañana abres la app y lo urgente ya está preparado.'}]};
+    {titulo: 'Esta semana', listaDe: [{de: ['elena']}, {de: ['elena', 'marta']}, {de: ['pere']}], lista: ['Mié 25 · la nómina de Elena', 'Jue 26 · llamar a Elena y la respuesta de Marta', 'Vie 27 · el certificado de Pere'],
+      semana: [{iso: '2026-11-25', que: 'La nómina de Elena', de: ['elena']}, {iso: '2026-11-26', que: 'Llamar a Elena', de: ['elena']}, {iso: '2026-11-26', que: 'La respuesta de Marta', de: ['marta']}, {iso: '2026-11-27', que: 'El certificado de Pere', de: ['pere']}]},
+    {general: true, texto: 'Sigo vigilando lo que queda abierto. Mañana abres la app y lo urgente ya está preparado.'}]};
 })();

@@ -116,6 +116,14 @@
   // la última pasada de lo pintado (pantalla, hoja, título) para una agente que recibió clientes: nombres (terceros) y pisos (sinPisos), fuera de las citas literales
   const CITAS = '.cita,.burbuja,.cn-cita,.v-es-cita,.v-es-chat,.cita-t,blockquote,q';
   // (fl8, H-2) la cita literal del cliente se marca por elemento (CITAS), no por las comillas: un ejemplo que escribe la app entre «» no es una cita
+  // (fl9, F-1) lo fijo del día de quien trae los datos (su parte, su semana) a otra agente: solo las líneas de clientes que lleva AHORA.
+  // Cada línea declara de quién habla (`de`: ids; `general`: de nadie); sin declarar o con uno que no lleva, se quita; un bloque que se queda vacío, también
+  VETA.loSuyo = bloques => { if (!Array.isArray(bloques) || !VETA.recibido || !VETA.recibido()) return bloques;
+    const yo = VETA.yo().id, suya = x => !!x && (x.general === true || (Array.isArray(x.de) && x.de.length > 0 && x.de.every(id => VETA.llevaAhora(id) === yo)));
+    return bloques.map(b => { if (!b || (!b.semana && !b.lista)) return suya(b) ? b : null;
+      const semana = (b.semana || []).filter(suya), lista = (b.lista || []).filter((_, k) => suya((b.listaDe || [])[k]));
+      return semana.length || lista.length ? Object.assign({}, b, {semana, lista}) : null; }).filter(Boolean); };
+  VETA.parte = id => { const p = VETA.de(VETA.datos.partes, id); return p ? Object.assign({}, p, {bloques: VETA.loSuyo(p.bloques || [])}) : null; };   // el único lector de VETA.datos.partes
   VETA.limpiaTexto = t => (typeof t === 'string' ? VETA.sinPisos(VETA.terceros(t)) : t);
   VETA.limpiaRecibido = el => { if (!el || !VETA.recibido || !VETA.recibido()) return;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest(CITAS)) continue; const t = VETA.limpiaTexto(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }

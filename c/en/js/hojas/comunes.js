@@ -113,9 +113,9 @@
   // “oficina” es el parte de dirección: el de la oficina entera, sin nombres ni clientes de nadie (el parte del día de una agente, “1930”, es suyo: dirección no lo abre)
   const parteDe = d => d.parte === '1930' && VETA.yo().papel === 'direccion' ? 'oficina' : d.parte;
   VETA.hojaTexto('h41', {
-    titulo: d => parteDe(d) === 'oficina' ? 'The office wrap-up' : ((VETA.datos.partes || {})[d.parte] || {}).titulo || 'Wrap-up',
+    titulo: d => parteDe(d) === 'oficina' ? 'The office wrap-up' : (VETA.parte(d.parte) || {}).titulo || 'Wrap-up',
     bloques: d => parteDe(d) === 'oficina' ? (VETA.datos.partesPiloto || []).slice(0, 1).map(p => ({titulo: p.dia, texto: p.texto}))
-      : ((VETA.datos.partes || {})[d.parte] || {bloques: [{texto: 'This wrap-up doesn\'t exist yet.'}]}).bloques
+      : (VETA.parte(d.parte) || {bloques: [{texto: 'This wrap-up doesn\'t exist yet.'}]}).bloques
   });
 
   // ---- acciones de la tarjeta de la cola (data-de = id de la cosa) ----

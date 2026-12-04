@@ -84,7 +84,7 @@
       const q = VETA.A.q(), cola = M.cola(q);
       const hecho = cola.filter(c => ['enviada', 'hecha', 'quitada'].includes(c.estado)).length;
       const espera = VETA.A.esperaPend(q).length, man = M.manana(q).length;
-      const semana = (((VETA.datos.partes || {})['1930'] || {}).bloques || []).find(b => b.semana);
+      const semana = ((VETA.parte('1930') || {}).bloques || []).find(b => b.semana && b.semana.length);   // (fl9, F-1) por VETA.parte: a otra agente, solo lo suyo
       return r7.cifra({valor: hecho, frase: hecho === 1 ? 'thing done today.' : 'things done today.'}) +
         r7.lista([{nombre: 'I\'ll keep an eye on it', dato: espera}, {nombre: 'Moved to tomorrow', dato: man}]) +
         (semana ? r7.lista(semana.semana.map(x => ({nombre: x.que, dato: VETA.fecha.corta(x.iso)})), {rotulo: semana.titulo}) : '') +
