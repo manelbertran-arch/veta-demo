@@ -157,7 +157,9 @@
   // (tanda N, F1) a una agente, solo las de un cliente (o del dueño del piso) que lleva AHORA: las de Laura no salen a otra cuenta; quien recibe a Jordi por traspaso, la suya sí
   B.duenoPregunta = x => x.cliente || (x.piso && ((VETA.datos.pisos || {})[x.piso] || {}).de) || null;
   B.preguntas = () => { const y = VETA.yo(); if (y.papel === 'direccion') return b.preguntasDir;
-    return Object.fromEntries(Object.entries(b.preguntas).filter(([, x]) => { const d = B.duenoPregunta(x); return !d || VETA.llevaAhora(d) === y.id; })); };
+    return Object.fromEntries(Object.entries(b.preguntas).filter(([, x]) => B.intervienen(x).every(d => VETA.llevaAhora(d) === y.id))); };
+  // (fl9, R-1) y la respuesta tampoco nombra a quien no lleva: cuentan el dueño y los clientes de sus filas (las visitas de Verdi 42), «hoy» incluido
+  B.intervienen = x => [B.duenoPregunta(x)].concat((x.filas || []).map(f => f.cliente), x.hoy ? [x.hoy.cliente] : []).filter(Boolean);
   B.corto = c => (c && (c.corto || String(c.nombre || '').replace(/^Família\s+/, 'familia ').split(' ')[0])) || '';
   const CUENTAN = ['enviada', 'hecha'];
 
