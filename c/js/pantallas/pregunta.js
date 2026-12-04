@@ -12,13 +12,15 @@
 
   // la respuesta a una ruta: {pregunta, respuesta, cita | sabe, cliente, filas} o {pregunta, nada: true}
   function responde(id) {
+    id = String(id).replace(/^~/, '');   // (fl10, W-1) lo escrito en un buscador llega con «~» delante (B.rutaPregunta)
     const P = B.preguntas();
     if (VETA.de(P, id)) return Object.assign({id}, VETA.de(P, id));
     const n = B.norm(id);
     const k = Object.keys(P).find(x => P[x].claves.some(cl => cl.every(w => n.includes(w))));
     if (k) return Object.assign({id: k}, P[k]);
     // un cliente: lo último que tengo de él, con su frase
-    const c = M.cliente(id) || (VETA.de(D.b.preguntas, id) && M.cliente(VETA.de(D.b.preguntas, id).cliente));
+    const c0 = M.cliente(id) || (VETA.de(D.b.preguntas, id) && M.cliente(VETA.de(D.b.preguntas, id).cliente));
+    const c = c0 && (VETA.yo().papel === 'direccion' || VETA.llevaAhora(c0.id) === VETA.yo().id) ? c0 : null;   // (fl10, W-1) a una agente, el cliente que no lleva no existe: «No lo encuentro», escriba lo que escriba
     // dirección preguntando por el cliente de otra persona: no lee su chat
     if (c && VETA.sinLiteral(c.id)) return {pregunta: (VETA.de(P, id) || VETA.de(D.b.preguntas, id) || {}).pregunta || `¿Qué sé de ${c.nombre}?`, ajeno: true, cliente: c.id};
     if (c) {

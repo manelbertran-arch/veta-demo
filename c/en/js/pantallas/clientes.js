@@ -63,7 +63,7 @@
     const n = B.norm(q);
     const P = B.preguntas();
     const id = Object.keys(P).find(k => P[k].claves.some(cl => cl.every(x => n.includes(x))) || B.norm(P[k].pregunta) === n);
-    return 'pregunta/' + (id || encodeURIComponent(String(q).trim()));
+    return 'pregunta/' + (id || '~' + encodeURIComponent(String(q).trim()));   // (fl10, W-1) lo escrito viaja con «~» delante: el enrutador no lo toma por un id (rutas.js) y la pantalla lo quita al pintarlo
   };
   // ¿lo escrito es una pregunta? (empieza por “¿” o por qué/quién/cuándo, acaba en “?” o tiene más de dos palabras)
   const INTERROGA = ['what', 'who', 'when', 'where', 'which', 'how', 'is', 'are', 'do', 'does', 'did', 'has', 'have', 'que', 'quien', 'quienes', 'cuando', 'cuanto', 'cuanta', 'cuantos', 'cuantas', 'como', 'donde', 'cual', 'cuales', 'por', 'hay', 'tengo'];

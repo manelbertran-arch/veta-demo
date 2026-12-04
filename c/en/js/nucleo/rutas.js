@@ -209,6 +209,7 @@
   const deOtraAgente = e => {
     if (/^G/.test(e.def.cod) && !e.def.destino) return true;   // G6, G7, G7b and G7c: management screens with no destination (alerts, connections, trust, pilot)
     if (!DE_UN_CLIENTE.includes(e.def.cod)) return false;
+    if (e.def.cod === 'A5p' && /^~/.test((e.p && e.p.id) || '')) return false;   // (fl10, W-1) lo escrito en un buscador (B.rutaPregunta le pone «~»): una pregunta, no un id; la pantalla no contesta con un cliente que no lleva
     { const pid0 = e.p && e.p.id, cs0 = ['A2', 'A23'].includes(e.def.cod) && pid0 && VETA.modelo.cosa ? VETA.modelo.cosa(pid0) : null; if (cs0 && cs0.quien && cs0.quien !== VETA.yo().id && !VETA.modelo.cola(VETA.yo().id).some(x => x.id === pid0)) return true; }   // (tanda G, G6-4) la tarjeta es de quien la tiene en su cola (la de dirección, quien: 'equipo'), aunque hable de un cliente de quien mira; (tanda M, M2) y la que le pasó un traspaso (d.cosasPasadas) ya está en la de quien la recibe
     { const iv = intervienen(e); if (iv) return iv.some(x => VETA.de(VETA.datos.clientes, x) && llevaAhora(x) !== VETA.yo().id); }   // (tanda N, F2-F3)
     const id = VETA.duenoDe ? VETA.duenoDe({de: e.p.id}) : null, c = id ? VETA.de(VETA.datos.clientes, id) : null;
