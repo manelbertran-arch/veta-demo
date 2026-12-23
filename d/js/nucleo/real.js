@@ -1,7 +1,7 @@
 // El único sitio que conoce el servidor de verdad: sus rutas, sus códigos, sus frases cerradas y sus nulos.
 // Traduce entre su contrato y el de la app, así que las pantallas son las mismas en las dos versiones.
 // Cada puerta dice de qué capacidad es: si esa capacidad no está abierta, la petición no llega a salir.
-import { t, dia, elDia, hora, sinComillas, hay } from './texto.js';
+import { t, tn, enMasculino, dia, elDia, hora, sinComillas, hay } from './texto.js';
 import { puede } from './version.js';
 
 // ── Lo que dice, dicho como lo diría Veta. Lo que no conozco, no lo afirmo. ──────────────────
@@ -24,7 +24,7 @@ const fila = (c) => ({ ...c, motivo: null, quien_es: null, cita: cita(c.cita || 
 const enDias = (n) => (n == null ? null : new Date(Date.now() + n * 86400000).toISOString());
 const LINEAS = {
   promesa: (x) => (x.cuando ? t(x.vencida ? 'vigilo.promesa.vencida' : 'vigilo.promesa.para', { dia: elDia(x.cuando) }) : t('vigilo.promesa')),
-  espera: (x) => (x.dias == null ? t('vigilo.espera.sin') : t(`vigilo.espera_${x.dias < 2 ? x.dias : 'n'}`, { m: x.dias })),
+  espera: (x) => (x.dias == null ? t('vigilo.espera.sin') : tn('vigilo.espera', x.dias, { m: enMasculino(x.dias) })),
   plazo: (x) => (x.cuando ? t('vigilo.plazo', { dia: elDia(x.cuando) }) : t('vigilo.plazo.sin')),
 };
 const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
@@ -38,7 +38,7 @@ const aprendido = (x) => ({
   id: null, desde: x.desde,
   ...(x.clase === 'correccion' ? { texto: t('aprendido.correccion'), cita: x.texto && { texto: sinComillas(x.texto), fecha: x.desde, de: 'agente' } } : { texto: frase(x.tipo) && t(x.sube ? 'aprendido.sube' : 'aprendido.baja', { cuando: frase(x.tipo) }) }),
 });
-const pregunta = (p) => ({ ...p, texto: t(`ensename.pasa_${p.clientes === 1 ? '1' : 'n'}`, { m: p.clientes, tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
+const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
 const decision = (d) => ({ ...d, linea: [d.linea && t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ') });
 /** Antes de activar, el servidor pide decir qué se espera. Se propone algo a la vista y la persona lo cambia. */
 const vara = (total) => {

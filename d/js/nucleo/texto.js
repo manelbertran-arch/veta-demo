@@ -29,7 +29,7 @@ export const hay = (clave) => !!textos[clave];
 /** Con cantidad: busca `clave_0`, `clave_1` o `clave_n`. {n} cifra · {N} «Tres» · {m} «tres» · {M} en masculino. */
 export function tn(clave, n, datos) {
   const sufijo = n === 0 && textos[`${clave}_0`] ? '0' : n === 1 ? '1' : 'n';
-  return t(`${clave}_${sufijo}`, { n, N: enLetra(n), m: enLetra(n).toLowerCase(), M: n === 2 && estado.idioma === 'ca' ? 'Dos' : enLetra(n), ...datos });
+  return t(`${clave}_${sufijo}`, { n, N: enLetra(n), m: enLetra(n).toLowerCase(), M: mayus(enMasculino(n)), ...datos });
 }
 /** Por qué ha fallado, en el idioma de la persona. El mensaje del servidor es castellano: solo vale como último recurso. */
 export function porQue(e) {
@@ -57,6 +57,8 @@ export function enLetra(n) {
   const [d, u] = [DECENA[i][Math.floor(n / 10)], LETRA[i][n % 10]];
   return mayus(n % 10 ? d + { es: ' y ', ca: n < 30 ? '-i-' : '-', en: '-' }[i] + u : d);
 }
+/** «dos dies», «dos clients»: en catalán el dos cambia; el uno siempre va por su cuenta (`_1`). */
+export const enMasculino = (n) => (n === 2 && estado.idioma === 'ca' ? 'dos' : enLetra(n).toLowerCase());
 export const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── Fechas, siempre en hora de Madrid ───────────────────────────────────────────────────────

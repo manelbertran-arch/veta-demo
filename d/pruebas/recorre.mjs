@@ -1,5 +1,5 @@
 // La prueba de las dos versiones: `node d/pruebas/recorre.mjs`. Tarda menos de un minuto.
-// También por partes, para lanzarlas a la vez: `… recorre.mjs funcional`, `completa`, `idiomas` o `red`.
+// También por partes, para lanzarlas a la vez: `… recorre.mjs funcional`, `completa`, `idiomas`, `red` o `todo`.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -152,7 +152,7 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
   if (version === 'funcional') for (const x of r.pedidas) cierto(existe(x), `${donde}: ha pedido ${x}, que el servidor no tiene`);
   await ctx.close();
 }))))));
-bien(`${vistas.n} vistas recorridas en las dos versiones: consola, desborde, contraste, botones y textos`);
+if (toca('funcional') || toca('completa')) bien(`${vistas.n} vistas recorridas en las dos versiones: consola, desborde, contraste, botones y textos`);
 if (toca('funcional')) for (const x of FALTAN) cierto(senaladas.has(x.id), `«${x.id}» no tiene marca en su sitio`);
 if (toca('funcional')) bien(`${senaladas.size} marcas de puntos en su sitio`);
 
@@ -207,6 +207,33 @@ if (toca('red')) for (const papel of ['agente', 'direccion']) await sinCaer(`por
 });
 for (const x of porRed) cierto(existe(x), `por la red ha pedido ${x}, que el servidor no tiene`);
 if (toca('red')) bien(`${porRed.size} peticiones distintas por la red, todas de rutas que existen`);
+
+// ── 6. Con ?todo: las puertas que están a punto de abrirse, de punta a punta ────────────────
+const espera = (p) => p.waitForTimeout(120);
+if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
+  const donde = 'todo, agente';
+  const { p, ctx, ve, mira } = await abre({ base: 'funcional/?todo', papel: 'agente', tema: 'dark', tamano: TAMANOS[0], donde });
+  for (const x of ['hoy', 'clientes', 'cliente-jordi', 'veta', 'habla', 'cuenta', 'falta']) { await ve(x); await abreTodo(p); await mira(`#${x} abierta`); }
+  await ve('hoy'); await p.click('.vigila .fila-toca'); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
+  await ve('clientes'); await p.fill('#busca', '¿Quién habla de la hipoteca?'); await p.click('.pregunta-a-veta'); await p.waitForSelector('.respuesta .cita'); await mira('respuesta');
+  await ve('habla'); await p.click('.habla-tipos button'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await mira('visita');
+  await p.click('.habla-acciones .boton-oro'); await p.waitForSelector('.fase-hecho'); await mira('visita guardada');
+  await ve('habla-ensename-mudanzaZ5ftraslado'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await p.click('.habla-acciones .boton-oro');
+  await p.waitForSelector('.vara'); await mira('casos'); await p.click('.habla-acciones .boton-oro'); await p.waitForSelector('.fase-hecho'); await p.click('.habla-acciones .boton-oro');
+  await p.waitForSelector('.escalera'); await mira('regla nueva');
+  await p.click('.regla-activa .boton'); await p.waitForSelector('.casos .enlace'); await p.click('.casos .enlace');
+  await p.waitForFunction(() => /v2/.test(location.hash)); await espera(p); await mira('excepción');
+  for (let n = 0; n < 3; n++) { await p.click('.regla-activa .boton'); await espera(p); } // confirmar, probar y activar
+  await p.waitForSelector('.regla-para'); await mira('excepción en marcha');
+  await ctx.close();
+}), sinCaer('todo, dirección', async () => {
+  const { p, ctx, ve, mira } = await abre({ base: 'funcional/?todo', papel: 'direccion', tema: 'light', tamano: TAMANOS[0], donde: 'todo, dirección' });
+  for (const x of ['hoy', 'equipo', 'veta', 'regla-hipoteca', 'habla', 'cuenta']) await ve(x);
+  await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién');
+  await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
+  await ctx.close();
+})]);
+if (toca('todo')) bien('las puertas a punto de abrirse, de punta a punta');
 
 await nav.close();
 casa.cierra();
