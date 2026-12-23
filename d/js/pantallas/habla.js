@@ -49,7 +49,7 @@ function Pronto() {
   return html`<main class="habla habla-pronto" data-fase="pronto"><header><button type="button" class="redondo" onClick=${() => vuelve('hoy')} aria-label=${t('cerrar')}><${Icono} de="cierra" /></button></header>
     <div class="habla-cuerpo"><h1>${t('habla.pronto')}</h1><p class="habla-nota">${t('habla.pronto.nota')}</p><${VetaPorVenir} semilla="pronto" parte=${0} alto=${70} />
       ${DE_HABLA.map((c) => html`<${Vendra} key=${c} ids=${[c]} clase="suelta" />`)}</div>
-    <${Aviso} /><div class="habla-acciones">${OTRA ? html`<${Boton} tipo="piedra" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//><a class="boton boton-oro" href=${`${OTRA}#habla`}><span>${t('habla.pronto.completa')}</span></a>`
+    <${Aviso} /><div class="habla-acciones">${OTRA ? html`<${Boton} tipo="piedra" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//><a class="boton boton-oro" href=${`${OTRA}#habla`}><span>${t('version.a_completa')}</span></a>`
       : html`<${Boton} tipo="oro" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
 }
 

@@ -84,6 +84,7 @@
 .cita-mia{margin-left:auto;border-radius:21px 6px 21px 21px;background:var(--capa-2);box-shadow:none}
 .cita-piedra{background:var(--p-capa);box-shadow:none}
 .cita-piedra.cita-mia{background:rgba(255,247,232,.15)}
+.cita-piedra.cita-mia small{color:var(--p-tinta-2)}
 .cita-oculta{display:flex;align-items:center;gap:7px;color:var(--tinta-3);font-size:15px}
 
 /* ── Listas ──────────────────────────────────────────────────────────────────────────────── */
@@ -170,6 +171,8 @@
 @keyframes late{50%{box-shadow:0 0 0 9px rgba(29,127,75,.18)}}
 .wa-nota{text-align:center;font-size:13.5px;color:#5C5547;padding:2px 20px calc(12px + var(--inf))}
 @media (min-width:760px){.wa{place-items:center}.wa-caja{height:min(760px,92vh);border-radius:30px;overflow:hidden}.hoja-fondo{align-items:center}.hoja{border-radius:30px;animation-name:entra}}
+
+.piedra-dos .boton{padding-inline:12px;white-space:nowrap}
 
 /* ── Lo que vendrá: siempre en puntos ────────────────────────────────────────────────────── */
 .vendra{position:relative;margin-top:30px;padding:2px 0 2px 30px}

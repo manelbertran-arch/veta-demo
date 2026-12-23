@@ -41,11 +41,12 @@ export function Ficha({ id }) {
     ...(c.sin_contestar_cita ? [{ texto: t('ficha.espera'), cita: c.sin_contestar_cita }] : []),
     ...se,
   ].slice(0, 3);
+  const entera = puede('historia');
+  const yaDicho = (toca?.cita || c.sin_contestar_cita)?.mensaje; // la frase que ya está arriba no se repite
   const hechos = [
     ...(visitas.datos?.visitas || []).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
-    ...mensajes.filter((m) => m.texto).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m })),
+    ...mensajes.filter((m) => m.texto && (entera || m.id !== yaDicho)).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m })),
   ].sort((a, b) => iso(b.fecha).localeCompare(iso(a.fecha)));
-  const entera = puede('historia');
   const cuantos = toda ? hechos.length : entera ? 5 : 3;
 
   return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />

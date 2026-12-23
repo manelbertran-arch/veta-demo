@@ -48,6 +48,6 @@ export function Falta({ id }) {
   }, [id]);
   const toca = (z) => pon((a) => { const b = new Set(a); if (!b.delete(z)) b.add(z); return b; });
   return html`<div class="pagina falta"><${Barra} padre="veta" titulo="" /><header class="falta-cara"><h1>${t('falta.titulo')}</h1><p>${t('falta.nota')}</p></header>
-    <div class="falta-losa"><${LosaCuentas}>${OTRA && html`<a class="boton boton-oro ancho" href=${OTRA}><${Icono} de="fuera" tam="20" /><span>${t('falta.completa')}</span></a><p class="piedra-nota">${t('falta.completa.nota')}</p>`}<//></div>
-    <div class="falta-zonas">${ZONAS.map((z) => html`<${Zona} key=${z} zona=${z} abierta=${abiertas.has(z)} senalada=${senalada} alTocar=${() => toca(z)} />`)}</div></div>`;
+    <div class="falta-zonas">${ZONAS.map((z) => html`<${Zona} key=${z} zona=${z} abierta=${abiertas.has(z)} senalada=${senalada} alTocar=${() => toca(z)} />`)}</div>
+    <div class="falta-losa"><${LosaCuentas}>${OTRA && html`<a class="boton boton-oro ancho" href=${OTRA}><${Icono} de="fuera" tam="20" /><span>${t('falta.completa')}</span></a><p class="piedra-nota">${t('falta.completa.nota')}</p>`}<//></div></div>`;
 }

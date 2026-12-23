@@ -31,18 +31,22 @@ export function Clientes({ activo }) {
   const lista = enServidor ? busca : todos;
   const filas = lista.datos?.clientes || [];
   const deDireccion = usaEstado().sesion?.yo.papel === 'direccion';
+  // Para dirección, lo que no lleva nadie va aparte: no está «al día», es que nadie lo mira.
+  const sueltos = usaDatos(FUNCIONAL && deDireccion ? 'decisiones' : null).datos?.decisiones;
   const s = llano(q.trim());
   const grupos = useMemo(() => {
-    const g = { necesitan: [], dia: [], parados: [] };
+    const g = { sin_nadie: [], necesitan: [], dia: [], parados: [] };
+    const deNadie = new Set((sueltos || []).map((d) => d.asunto));
     for (const c of filas) {
       if (s && !llano(`${c.nombre} ${typeof c.quien_es === 'string' ? c.quien_es : ''}`).includes(s)) continue;
-      if (c.estado === 'te_toca' || c.sin_contestar === true) g.necesitan.push(c);
+      if (deNadie.has(c.cliente)) g.sin_nadie.push(c);
+      else if (c.estado === 'te_toca' || c.sin_contestar === true) g.necesitan.push(c);
       else if (c.ultimo && diasHasta(c.ultimo) < -DIAS_PARADO) g.parados.push(c);
       else g.dia.push(c);
     }
     return g;
-  }, [filas, s]);
-  const nada = s && !grupos.necesitan.length && !grupos.dia.length && !grupos.parados.length;
+  }, [filas, s, sueltos]);
+  const nada = s && !Object.values(grupos).some((g) => g.length);
 
   const pregunta = async (e) => {
     e?.preventDefault();
@@ -70,7 +74,7 @@ export function Clientes({ activo }) {
     ${respuesta ? (respuesta.error ? html`<${Tropiezo} error=${respuesta.error} recarga=${pregunta} />` : html`<${Respuesta} datos=${respuesta.datos} />`)
       : lista.cargando ? html`<${Cargando} filas="6" />`
       : lista.error && !filas.length ? html`<${Tropiezo} ...${lista} />`
-      : html`${grupo('necesitan', grupos.necesitan)}${grupo('dia', grupos.dia)}${grupo('parados', grupos.parados)}
+      : html`${grupo('sin_nadie', grupos.sin_nadie)}${grupo('necesitan', grupos.necesitan)}${grupo('dia', grupos.dia)}${grupo('parados', grupos.parados)}
           ${nada && html`<div class="vacio"><h2>${t('clientes.nadie')}</h2></div>`}
           ${!s && !filas.length && html`<div class="vacio"><h2>${t('clientes.vacio')}</h2><p>${t('clientes.vacio.nota')}</p></div>`}
           ${lista.datos?.siguiente && html`<p class="nota-pie">${t('clientes.mas')}</p>`}

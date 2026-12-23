@@ -467,6 +467,7 @@ export default {
   'decide.sin_nombre_n': ['Hay {n} personas que aún no han dicho cómo se llaman. Por eso no salen.', 'Hi ha {n} persones que encara no han dit com es diuen. Per això no surten.', '{n} people haven’t said their names yet, so they’re not listed.'],
 
   // ── Las dos versiones y lo que todavía no hace ───────────────────────────────────────────
+  'clientes.sin_nadie': ['No los lleva nadie', 'No els porta ningú', 'Nobody is looking after them'],
   'vendra.rotulo': ['Todavía no', 'Encara no', 'Not yet'],
   'vendra.mas_1': ['Y una más', 'I una més', 'And one more'],
   'vendra.mas_n': ['Y {m} más', 'I {m} més', 'And {m} more'],
@@ -511,7 +512,6 @@ export default {
   'version.a_funcional': ['Ver la funcional', 'Mira la funcional', 'See the working version'],
   'habla.pronto': ['Todavía no sé escucharte', 'Encara no sé escoltar-te', 'I can’t listen to you yet'],
   'habla.pronto.nota': ['Cuando sepa, me hablarás aquí. Esto es lo que haré.', 'Quan en sàpiga, em parlaràs aquí. Això és el que faré.', 'When I can, you’ll talk to me here. This is what I’ll do.'],
-  'habla.pronto.completa': ['Verlo en la completa', 'Mira-ho a la completa', 'See it in full'],
   'habla.ej.orden.ya': ['Cuando alguien hable de la hipoteca, déjame escrito un mensaje', 'Quan algú parli de la hipoteca, deixa’m escrit un missatge', 'When someone brings up the mortgage, leave me a message written'],
   'ensename.pasa_1': ['Esta semana una persona te ha hablado de {tema}. ¿Qué hago cuando pase?', 'Aquesta setmana una persona t’ha parlat de {tema}. Què faig quan passi?', 'This week one person told you about {tema}. What should I do when it happens?'],
   'ensename.pasa_n': ['Esta semana, {m} personas te han hablado de {tema}. ¿Qué hago cuando pase?', 'Aquesta setmana, {m} persones t’han parlat de {tema}. Què faig quan passi?', 'This week, {m} people told you about {tema}. What should I do when that happens?'],

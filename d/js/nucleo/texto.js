@@ -14,12 +14,15 @@ const pos = { es: 0, ca: 1, en: 2 };
 const local = { es: 'es-ES', ca: 'ca-ES', en: 'en-GB' };
 const ZONA = 'Europe/Madrid';
 
+/** Las claves que alguien ha pedido y no existen: lo miran las pruebas. */
+export const faltan = new Set();
 const rellena = (frase, datos) => frase.replace(/\{(\w+)\}/g, (_, k) => datos?.[k] ?? '');
 
 /** Una frase por su clave. Si falta, se ve la clave: mejor feo que callado (y un test lo caza). */
 export function t(clave, datos) {
   const [sin, ...antes] = mientras[clave] || [];
   const f = sin && !puede(sin) ? antes : textos[clave];
+  if (!f) faltan.add(clave);
   return f ? rellena(f[pos[estado.idioma]], datos) : clave;
 }
 export const hay = (clave) => !!textos[clave];
