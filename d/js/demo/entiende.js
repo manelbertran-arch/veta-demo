@@ -18,22 +18,23 @@ export function intencion(texto) {
 const DISPARA = [
   [/valor|tasaci|preu del|worth|valuation/, 'valora', L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'), L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already')],
   [/no (me |em )?(contest|respon|dig)|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
-  [/volver a ver|repetir (la )?visita|tornar a veure|segunda visita|see (it|a flat|the flat) again|second visit/, 'repite', L('Alguien quiere volver a ver un piso', 'Algú vol tornar a veure un pis', 'Someone wants to see a flat again'), L('Que el piso siga disponible', 'Que el pis segueixi disponible', 'That the flat is still available')],
+  [/volver a ver|verlo otra vez|repetir (la )?visita|tornar.{0,4}a veure|segunda visita|segona visita|see (it|a flat|the flat) again|second visit/, 'repite', L('Alguien quiere volver a ver un piso', 'Algú vol tornar a veure un pis', 'Someone wants to see a flat again'), L('Que el piso siga disponible', 'Que el pis segueixi disponible', 'That the flat is still available')],
   [/visita|visit|viewing/, 'visita', L('Cuentas cómo ha ido una visita', 'Expliques com ha anat una visita', 'You tell me how a visit went'), L('Que el piso tenga propietario', 'Que el pis tingui propietari', 'That the flat has an owner on file')],
 ];
 const HACE = [
   [/dossier/, L('Te deja escrito el mensaje con el dossier', 'Et deixa escrit el missatge amb el dossier', 'Leaves the message with the dossier written')],
-  [/dos horas|dues hores|two times/, L('Te prepara dos horas para proponer', 'Et prepara dues hores per proposar', 'Gets two times ready to offer')],
+  [/dos hora|dues hores|two times/, L('Te prepara dos horas para proponer', 'Et prepara dues hores per proposar', 'Gets two times ready to offer')],
   [/resum|informe|summary|report/, L('Te escribe el resumen para el propietario', 'T’escriu el resum per al propietari', 'Writes the summary for the owner')],
   [/recuerd|recorda|avis|remind|tell me/, L('Te lo pone en Hoy con un mensaje escrito', 'T’ho posa a Avui amb un missatge escrit', 'Puts it in Today with a message ready')],
   [/manda|envi|escrib|escri|prepar|send|write/, L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written')],
 ];
 const LIMITE = /(que nadie|que ningu|no|nunca|mai|nobody|never|don t|do not) (escrib|escrig|write|text|message)/;
-export function interpreta(texto) {
+/** `clase`: la pregunta que se está contestando ya dice qué la dispara. */
+export function interpreta(texto, clase) {
   const s = llano(texto);
   if (LIMITE.test(s))
     return { familia: 'limite', prohibe: true, cuando: L('Cuando toque escribir a un cliente', 'Quan toqui escriure a un client', 'When it’s time to write to a client'), comprueba: L('El día y la hora', 'El dia i l’hora', 'The day and the time'), hace: L('Nada sale en ese rato: espera al siguiente momento bueno', 'No surt res en aquesta estona: espera el següent moment bo', 'Nothing goes out then: it waits for the next good moment'), excepto: [] };
-  const d = DISPARA.find(([r]) => r.test(s));
+  const d = DISPARA.find(([r]) => r.test(s)) || DISPARA.find(([, familia]) => clase === 'visita_repetida' && familia === 'repite');
   const h = HACE.find(([r]) => r.test(s));
   if (!d || !h) return null;
   return { familia: d[1], cuando: d[2], comprueba: d[3], hace: h[1], excepto: [] };
@@ -41,12 +42,13 @@ export function interpreta(texto) {
 export const FAMILIAS = {
   valora: /valor|precio tendr|valer|val hoy|preu/,
   calla: /ya te digo|et dic alguna|t.?escric/,
-  repite: /again|visitar|disponible/,
+  repite: /again|volver a ver|verlo otra vez|tornar.{0,4}a veure|segunda visita|segona visita/,
   visita: /agradat|gusto mucho|loved/,
 };
 
 // ── Preguntas: se contestan enseñando lo que hay escrito ────────────────────────────────────
-const VACIAS = new Set('que quien quienes cual cuales cuando cuanto cuantos donde como para por con sin los las una uno unos unas del este esta estos estas mes semana hoy ayer dijo dije dice sobre tengo tiene hay algo alguien amb qui quan quant quants sense dels les una aquest aquesta avui ahir who what when which where how many has have did the for and with about this that from month week today anyone asked pedido demanat pide'.split(' '));
+const VACIAS = new Set('pregunta preguntado preguntat hablado parlat dicho quiere quieren alguno alguna que quien quienes cual cuales cuando cuanto cuantos donde como para por con sin los las una uno unos unas del este esta estos estas mes semana hoy ayer dijo dije dice sobre tengo tiene hay algo alguien amb qui quan quant quants sense dels les una aquest aquesta avui ahir who what when which where how many has have did the for and with about this that from month week today anyone asked pedido demanat pide'.split(' '));
+const GENERICAS = new Set(['piso', 'pisos', 'flat', 'flats']); // en una inmobiliaria no distinguen a nadie
 const SINONIMOS = { valoracion: 'valora', valoracio: 'valora', valuation: 'valora', precio: 'preci', terrace: 'terra', terraza: 'terra', terrassa: 'terra', papeles: 'cedula', documentos: 'cedula', bank: 'banc', banco: 'banc', hipoteca: 'hipotec', lift: 'ascensor', visitas: 'visit', visita: 'visit' };
 
 const LETRA = [['', '', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'], ['', '', 'Dues', 'Tres', 'Quatre', 'Cinc', 'Sis'], ['', '', 'Two', 'Three', 'Four', 'Five', 'Six']];
@@ -55,26 +57,31 @@ export function responde(texto, mundo) {
   const nombrado = Object.values(mundo.clientes).find((c) => s.includes(llano(c.nombre.split(' ')[0])));
   const palabras = s.split(/[^a-z0-9]+/).filter((p) => p.length > 3 && !VACIAS.has(p)).map((p) => SINONIMOS[p] || p.slice(0, 7));
   const nombrePropio = nombrado && llano(nombrado.nombre.split(' ')[0]).slice(0, 7);
-  const claves = palabras.filter((p) => p !== nombrePropio && !/^(promet|quede|dije|promis)/.test(p));
+  const todas = palabras.filter((p) => p !== nombrePropio && !/^(promet|quede|dije|promis)/.test(p));
+  const propias = todas.filter((p) => !GENERICAS.has(p));
+  const claves = propias.length ? propias : todas;
+  const cuantas = (m) => claves.filter((k) => llano(m.texto).includes(k)).length;
   const prometi = /promet|quede|vaig quedar|promise|dije|vaig dir/.test(s);
   const halladas = [];
   for (const c of Object.values(mundo.clientes)) {
     if (nombrado && c !== nombrado) continue;
     const filas = mundo.mensajes[c.id];
-    const buenas = filas.filter((m) => {
-      if (prometi && m.de !== 'agente') return false;
-      if (!prometi && m.de !== 'contacto') return false;
-      return claves.length ? claves.some((k) => llano(m.texto).includes(k)) : !!nombrado;
-    });
-    const m = buenas[buenas.length - 1];
-    if (m) halladas.push({ cliente: c.id, nombre: c.nombre, texto: null, cita: { texto: m.texto, fecha: m.fecha, mensaje: m.id, chat: c.id, de: m.de } });
+    const buenas = filas.filter((m) => m.de === (prometi ? 'agente' : 'contacto') && (claves.length ? cuantas(m) : !!nombrado));
+    const mejor = Math.max(0, ...buenas.map(cuantas));
+    const m = buenas.filter((x) => cuantas(x) === mejor).pop();
+    if (m) halladas.push({ tiene: mejor, cliente: c.id, nombre: c.nombre, texto: null, cita: { texto: m.texto, fecha: m.fecha, mensaje: m.id, chat: c.id, de: m.de } });
   }
+  // Solo «lo han escrito» si está todo lo preguntado; si no, es lo más parecido y se dice.
+  const maximo = Math.max(0, ...halladas.map((x) => x.tiene));
+  const exactas = maximo === claves.length;
+  halladas.splice(0, halladas.length, ...halladas.filter((x) => x.tiene === maximo).map(({ tiene, ...x }) => x));
   halladas.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
   const n = halladas.length;
   return {
     intencion: 'buscar',
     titular: n === 0
       ? L('No he encontrado nada escrito sobre eso.', 'No he trobat res escrit sobre això.', 'I found nothing written about that.')
+      : !exactas ? L('Esto es lo más parecido.', 'Això és el que més s’hi assembla.', 'This is the closest I found.')
       : n === 1
         ? L('Una persona lo ha escrito.', 'Una persona ho ha escrit.', 'One person wrote about it.')
         : L(`${LETRA[0][n] ?? n} personas lo han escrito.`, `${LETRA[1][n] ?? n} persones ho han escrit.`, `${LETRA[2][n] ?? n} people wrote about it.`),

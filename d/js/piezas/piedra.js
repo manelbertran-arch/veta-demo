@@ -7,7 +7,7 @@ import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
 import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
 import { Grieta } from './veta.js';
 import { ChatDeMentira } from './whatsapp.js';
-import { Vendra, VendraAqui } from './vendra.js';
+import { Vendra } from './vendra.js';
 
 /** Un asunto en una línea: qué pasa si Veta sabe decirlo; si no, lo que dijo el cliente, tal cual. */
 export const lineaDe = (x) => x.motivo || (x.cita?.texto ? html`<span class="en-corto">${x.cita.de === 'agente' && html`${t('ficha.tu')}: `}«${x.cita.texto}»</span>` : x.quien_es || x.porque || null);
@@ -129,8 +129,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       <${Avatar} nombre=${nombre} tam="44" /><strong>${nombre || t('sin_nombre')}</strong>${chat && html`<${Icono} de="sigue" tam="18" />`}</button>
     ${tarjeta.motivo ? html`<h2 data-titular tabindex="-1">${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
       : tarjeta.cita ? html`<p class="piedra-porque" data-titular tabindex="-1">${tarjeta.porque}</p><${Cita} cita=${tarjeta.cita} piedra=${true} clase=${(tarjeta.cita.texto || '').length < 170 ? 'cita-grande' : ''} />`
-      : html`<h2 data-titular tabindex="-1">${tarjeta.porque}</h2>`}
-    <${VendraAqui} id="titular" />`;
+      : html`<h2 data-titular tabindex="-1">${tarjeta.porque}</h2>`}`;
 
   const cuerpo = {
     lista: html`<p class="piedra-rotulo">${t(tarjeta.tipo === 'recordatorio' ? 'piedra.nota' : cambiado ? 'piedra.tuyo' : 'piedra.escrito')}</p>

@@ -309,7 +309,7 @@
 .hecho-dicho{padding-top:22px;min-height:46px;line-height:1.35}
 .losa{--oro:var(--p-oro)}
 .losa-cuentas .por-venir{margin:12px -20px 14px 0}
-.losa-cuentas .falta-cuantas{color:var(--p-oro);margin-bottom:20px}
+.losa-cuentas .falta-cuantas{font-size:18px;color:var(--p-tinta-2);margin-bottom:20px}
 .losa-cuentas>p{margin-bottom:18px}
 .losa-cuentas .piedra-nota{margin:10px 0 0}
 .veta-hace ul{padding-left:59px}

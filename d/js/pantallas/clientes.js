@@ -75,7 +75,7 @@ export function Clientes({ activo }) {
       : lista.cargando ? html`<${Cargando} filas="6" />`
       : lista.error && !filas.length ? html`<${Tropiezo} ...${lista} />`
       : html`${grupo('sin_nadie', grupos.sin_nadie)}${grupo('necesitan', grupos.necesitan)}${grupo('dia', grupos.dia)}${grupo('parados', grupos.parados)}
-          ${nada && html`<div class="vacio"><h2>${t('clientes.nadie')}</h2></div>`}
+          ${nada && !pareceUnaPregunta(q) && html`<div class="vacio"><h2>${t('clientes.nadie')}</h2></div>`}
           ${!s && !filas.length && html`<div class="vacio"><h2>${t('clientes.vacio')}</h2><p>${t('clientes.vacio.nota')}</p></div>`}
           ${lista.datos?.siguiente && html`<p class="nota-pie">${t('clientes.mas')}</p>`}
           <${Vendra} ids=${['pregunta', 'encaja']} clase="hondo" />`}

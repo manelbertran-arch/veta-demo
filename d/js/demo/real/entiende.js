@@ -56,7 +56,8 @@ export const FAMILIAS = {
 };
 
 // ── Preguntas: se contestan enseñando lo que hay escrito ────────────────────────────────────
-const VACIAS = new Set('que quien quienes cual cuales cuando cuanto cuantos donde como para por con sin los las una uno unos unas del este esta estos estas mes semana hoy ayer dijo dije dice sobre tengo tiene hay algo alguien amb qui quan quant quants sense dels les una aquest aquesta avui ahir who what when which where how many has have did the for and with about this that from month week today anyone asked preguntado preguntat pedido demanat pide'.split(' '));
+const VACIAS = new Set('pregunta preguntado preguntat hablado parlat dicho quiere quieren alguno alguna que quien quienes cual cuales cuando cuanto cuantos donde como para por con sin los las una uno unos unas del este esta estos estas mes semana hoy ayer dijo dije dice sobre tengo tiene hay algo alguien amb qui quan quant quants sense dels les una aquest aquesta avui ahir who what when which where how many has have did the for and with about this that from month week today anyone asked preguntado preguntat pedido demanat pide'.split(' '));
+const GENERICAS = new Set(['piso', 'pisos', 'flat', 'flats']); // en una inmobiliaria no distinguen a nadie
 const SINONIMOS = { valoracion: 'valora', valoracio: 'valora', valuation: 'valora', precio: 'preci', terrace: 'terra', terraza: 'terra', terrassa: 'terra', papeles: 'cedula', documentos: 'cedula', bank: 'banc', banco: 'banc', hipoteca: 'hipotec', mortgage: 'hipotec', lift: 'ascensor', visitas: 'visit', visita: 'visit' };
 const LETRA = [['', '', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'], ['', '', 'Dues', 'Tres', 'Quatre', 'Cinc', 'Sis'], ['', '', 'Two', 'Three', 'Four', 'Five', 'Six']];
 
@@ -65,19 +66,29 @@ export function responde(texto, suyos, mensajes) {
   const s = llano(texto);
   const pila = (c) => llano(c.nombre.split(' ')[0]);
   const nombrado = suyos.find((c) => s.includes(pila(c)));
-  const claves = s.split(/[^a-z0-9]+/).filter((p) => p.length > 3 && !VACIAS.has(p) && !/^(promet|quede|dije|promis)/.test(p) && !(nombrado && p === pila(nombrado))).map((p) => SINONIMOS[p] || p.slice(0, 7));
+  const todas = s.split(/[^a-z0-9]+/).filter((p) => p.length > 3 && !VACIAS.has(p) && !/^(promet|quede|dije|promis)/.test(p) && !(nombrado && p === pila(nombrado))).map((p) => SINONIMOS[p] || p.slice(0, 7));
+  const propias = todas.filter((p) => !GENERICAS.has(p));
+  const claves = propias.length ? propias : todas;
   const prometi = /promet|quede|vaig quedar|promis|dije|vaig dir/.test(s);
   const halladas = [];
   for (const c of nombrado ? [nombrado] : suyos) {
-    const m = mensajes[c.id].filter((x) => x.de === (prometi ? 'agente' : 'contacto') && (claves.length ? claves.some((k) => llano(x.texto).includes(k)) : !!nombrado)).pop();
-    if (m) halladas.push({ cliente: c.id, nombre: c.nombre, texto: null, cita: { texto: `«${m.texto}»`, fecha: m.fecha, mensaje: m.id, chat: c.id }, de: m.de });
+    const cuantas = (x) => claves.filter((k) => llano(x.texto).includes(k)).length;
+    const buenas = mensajes[c.id].filter((x) => x.de === (prometi ? 'agente' : 'contacto') && (claves.length ? cuantas(x) : !!nombrado));
+    const mejor = Math.max(0, ...buenas.map(cuantas));
+    const m = buenas.filter((x) => cuantas(x) === mejor).pop();
+    if (m) halladas.push({ tiene: mejor, cliente: c.id, nombre: c.nombre, texto: null, cita: { texto: `«${m.texto}»`, fecha: m.fecha, mensaje: m.id, chat: c.id }, de: m.de });
   }
+  // Solo «lo han escrito» si está todo lo preguntado; si no, es lo más parecido y se dice.
+  const maximo = Math.max(0, ...halladas.map((x) => x.tiene));
+  const exactas = maximo === claves.length;
+  halladas.splice(0, halladas.length, ...halladas.filter((x) => x.tiene === maximo).map(({ tiene, ...x }) => x));
   halladas.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
   const n = halladas.length;
   return {
     intencion: 'busqueda',
     titular: n === 0
       ? L('No he encontrado nada escrito sobre eso.', 'No he trobat res escrit sobre això.', 'I found nothing written about that.')
+      : !exactas ? L('Esto es lo más parecido.', 'Això és el que més s’hi assembla.', 'This is the closest I found.')
       : prometi && n === 1 ? L('Esto es lo que escribiste.', 'Això és el que vas escriure.', 'This is what you wrote.')
       : n === 1 ? L('Una persona lo ha escrito.', 'Una persona ho ha escrit.', 'One person wrote about it.')
         : L(`${LETRA[0][n] ?? n} personas lo han escrito.`, `${LETRA[1][n] ?? n} persones ho han escrit.`, `${LETRA[2][n] ?? n} people wrote about it.`),

@@ -41,6 +41,10 @@ function usaVoz({ idioma, alOir, alAcabar, alFallar }) {
   return { empieza, para };
 }
 
+/** Una idea tocada fuera de aquí entra ya dictada: se abre directamente lo que se ha entendido. */
+let porDictar = null;
+export const dictaAlAbrir = (frase) => { porDictar = frase; };
+
 const DE_HABLA = ['visita', 'orden', 'recordatorio', 'voz', 'entiende_sola', 'tiempos', 'ordenes_idiomas'];
 export const Habla = (x) => (puede('orden') ? html`<${Conversa} ...${x} />` : html`<${Pronto} />`);
 
@@ -99,6 +103,7 @@ function Conversa({ id, extra }) {
   const dictada = (gesto) => `reglas/dictadas/${encodeURIComponent(pendiente.current)}/${gesto}`;
   const descarta = () => { if (!pendiente.current) return; pide('POST', dictada('descartar')).catch(() => {}); pendiente.current = null; };
   useEffect(() => descarta, []);
+  useEffect(() => { const f = porDictar; porDictar = null; if (f) entiende(f); }, []);
   const denuevo = (conTexto = '') => { ponTurno(null); ponNota(null); ponTexto(conTexto); ponFase('espera'); };
 
   /** Mira lo que has dicho. `como` es la corrección de la persona: manda más que lo que adivine Veta. */

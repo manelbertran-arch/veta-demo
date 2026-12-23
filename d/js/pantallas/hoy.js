@@ -55,7 +55,11 @@ export function Hoy() {
   const primera = quedan.find((x) => x.id === elegida) || quedan[0];
   const resto = quedan.filter((x) => x !== primera);
   const enTarjeta = new Set(hoy.datos.tarjetas.map((x) => x.cita?.mensaje).filter(Boolean)); // lo de una tarjeta no se repite abajo
-  const cosas = (vigilo.datos?.cosas || []).filter((x) => !enTarjeta.has(x.cita?.mensaje));
+  const abiertas = (vigilo.datos?.cosas || []).filter((x) => !enTarjeta.has(x.cita?.mensaje));
+  // Quien te espera y lo que ya venció es para hacer: va en «Después», no en «no tienes que acordarte».
+  const teToca = (x) => x.clase === 'espera' || x.vencida;
+  const pendientes = abiertas.filter(teToca);
+  const cosas = abiertas.filter((x) => !teToca(x));
   const hechas = hecho.datos?.hechas || [];
   const elige = (id) => {
     elegida = id;
@@ -64,17 +68,19 @@ export function Hoy() {
   };
 
   return html`<div class="pagina hoy">
-    <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${tn('hoy.esperan', quedan.length)} />
+    <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${quedan.length || !pendientes.length ? tn('hoy.esperan', quedan.length) : ''} />
     <div class="hoy-ahora">${primera
       ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
-      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
+      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
+          abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
-      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}</ul></section>`}
+      ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}
+        ${pendientes.map((x) => html`<${Vigilado} key=${x.id || `${x.cliente}-${x.clase}`} x=${x} />`)}</ul></section>`}
       ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} semilla="vigilo" modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}
       ${!!hechas.length && html`<section class="tramo hecho"><button type="button" class="hecho-toca" aria-expanded=${verHecho} onClick=${() => ponVerHecho(!verHecho)}>
         <span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span><strong>${tn('hoy.hecho', hechas.length)}</strong><${Icono} de="baja" tam="18" /></button>
         ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)} />`)}</ul>`}</section>`}
       ${!!cuenta.datos?.cerradas && html`<p class="hecho-toca hecho-dicho"><span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span>${tn('hoy.cerradas', cuenta.datos.cerradas)}</p>`}
-      <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['hechas', 'aviso_manana']} clase="hondo" />
+      <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['titular', 'hechas', 'aviso_manana']} clase="hondo" />
     </div></div>`;
 }

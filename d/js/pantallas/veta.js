@@ -11,6 +11,7 @@ import { Casos } from '../piezas/respuesta.js';
 import { Hilo } from '../piezas/veta.js';
 import { Vendra, cuentas, dice } from '../piezas/vendra.js';
 import { LosaCuentas } from './falta.js';
+import { dictaAlAbrir } from './habla.js';
 
 export const PASOS = [1, 2, 3, 4, 5];
 /** La escalera en pequeño: cinco puntos sobre la veta. */
@@ -24,7 +25,7 @@ function Pregunta({ p, anonimo }) {
   return html`<section class="pregunta"><h2>${p.texto}</h2>
     <button type="button" class="enlace" aria-expanded=${ver} onClick=${() => pon(!ver)}>${tn('ensename.casos', p.casos.length)}<${Icono} de="baja" tam="16" /></button>
     ${ver && html`<${Casos} casos=${p.casos} anonimo=${anonimo} />`}
-    <div class="pregunta-ideas">${(p.ideas || []).map((i) => html`<button type="button" key=${i} onClick=${() => ve('habla', 'ensename', p.clase)}>${i}</button>`)}</div>
+    <div class="pregunta-ideas">${(p.ideas || []).map((i) => html`<button type="button" key=${i} onClick=${() => { dictaAlAbrir(i); ve('habla', 'ensename', p.clase); }}>${i}</button>`)}</div>
     <${Boton} tipo="tinta" icono="micro" ancho onClick=${() => ve('habla', 'ensename', p.clase)}>${t('ensename.dime')}<//></section>`;
 }
 
@@ -42,7 +43,7 @@ export function Veta() {
   const sinEntender = aprendido.datos?.sin_entender || [];
   return html`<div class="pagina veta"><${Cabecera} titulo=${t(oficina ? 'veta.titulo.oficina' : 'veta.titulo')} />
     ${!puede('ensancha') ? html`<${LosaCuentas}>${semana.datos && html`<p>${semana.datos.avisos == null ? t('semana.no_se') : tn('semana.avisos', semana.datos.avisos)}</p>`}
-        <${Boton} tipo="oro" ancho onClick=${() => ve('falta')}>${t('falta.entra')}<//><//>` : semana.cargando ? html`<${Cargando} filas="1" />` : ss.length > 1 ? html`<section class="losa"><h2>${tn('semana.hecho', ultima.sin_ti)}</h2>
+        <${Boton} tipo="piedra" ancho onClick=${() => ve('falta')}>${t('falta.entra')}<//><//>` : semana.cargando ? html`<${Cargando} filas="1" />` : ss.length > 1 ? html`<section class="losa"><h2>${tn('semana.hecho', ultima.sin_ti)}</h2>
       <p>${ultima.sin_ti > ss[0].sin_ti ? t('semana.antes', { n: ss[0].sin_ti, semanas: ss.length }) : t('semana.igual')}</p>
       <${Ensancha} semanas=${ss} rotuloTu=${t(oficina ? 'semana.equipo' : 'semana.tu')} rotuloVeta=${t(oficina ? 'semana.solas' : 'semana.veta')} /></section>`
       : html`<section class="losa losa-pronto"><h2>${t('semana.pronto')}</h2><p>${s?.motivo || t('semana.pronto.nota')}</p></section>`}

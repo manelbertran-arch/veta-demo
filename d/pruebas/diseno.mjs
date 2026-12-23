@@ -170,7 +170,8 @@ await apartado(3, 'dirección: sin chats ajenos, sin aprendido ajeno, sin equipo
 });
 
 await apartado(4, 'lo que pregunta Veta: la idea entra ya dictada y sus casos dicen lo que afirma', async (cierto) => {
-  for (const [version, base] of VERSIONES) {
+  // En la funcional la pregunta aún está por conectar: se prueba con la puerta abierta.
+  for (const [version, base] of [['completa', ''], ['funcional', 'funcional/?todo']]) {
     const { p, ctx, va } = await abre(base);
     await va('veta');
     const ideas = await p.locator('.pregunta-ideas button').count();
@@ -285,6 +286,22 @@ await apartado(7, 'el foco va al título de cada pantalla y el aviso no estorba'
     cierto(r === 'libre', `${version} ${tamano.join('×')} Hoy, tras «${T('piedra.hecho')}»: aviso ${r}`);
     await ctx.close();
   }
+});
+
+await apartado(8, 'lo que vigila no es lo que te toca, y el oro señala lo hecho', async (cierto) => {
+  const { p, ctx, va } = await abre('funcional/');
+  const vigila = await p.locator('.hoy-lista .tramo', { has: p.locator('h2', { hasText: T('vigilo.titulo') }) }).innerText();
+  cierto(!/espera tu respuesta/i.test(vigila), 'funcional: quien espera tu respuesta sale en «Lo vigilo yo»');
+  cierto(/espera tu respuesta/i.test(await p.locator('.hoy-lista').innerText()), 'funcional: quien espera tu respuesta ha desaparecido de Hoy');
+  cierto(!/aquí te diré/i.test(await p.locator('.hoy-ahora').innerText()), 'funcional: la tarjeta lleva el hueco de lo que aún no hace');
+  await va('veta');
+  cierto(!(await p.locator('.losa-cuentas .boton-oro').count()), 'funcional: el botón de oro lleva a lo que falta');
+  await ctx.close();
+  const completa = await abre('');
+  await completa.va('veta');
+  const semana = await completa.p.locator('#contenido .losa h2').first().innerText();
+  cierto(!/\bhice\b/i.test(semana), `completa: la cifra de la semana se la atribuye («${semana}»)`);
+  await completa.ctx.close();
 });
 
 await nav.close();

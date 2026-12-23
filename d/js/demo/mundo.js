@@ -41,11 +41,15 @@ export function creaMundo() {
       [-8, '13:52', 'a', 'I tant! Us va bé a les 18 h?'],
       [-3, '19:20', 'c', `Ens ha agradat molt la llum. Ho parlo amb la Clara i ${dl(2)} et dic alguna cosa.`],
       [-3, '19:31', 'a', 'Perfecte Jordi, sense pressa.'],
+      [-1, '13:10', 'c', 'Laura, abans de decidir voldríem tornar-lo a veure amb la Clara. Pot ser dissabte?'],
+      [-1, '13:24', 'a', 'I tant! Dissabte a les 11 al portal.'],
     ],
     laia: [
       [-15, '09:48', 'c', 'Seria el nostre primer pis. Encara no sabem fins on ens arriba la hipoteca.'],
       [-5, '17:05', 'c', 'El banc ens contesta la setmana que ve. Quan sàpiga alguna cosa t’escric.'],
       [-5, '17:22', 'a', 'Molt bé, Laia. Si baixa de preu el de Sants, t’aviso el primer dia.'],
+      [-1, '18:05', 'c', 'Hola Laura, podríem tornar a veure el pis de Sants? La meva mare vol venir.'],
+      [-1, '18:20', 'a', 'I tant, Laia. Et va bé dijous a les 18 h?'],
     ],
     albert: [
       [-7, '11:15', 'a', 'Albert, per publicar el pis em falta la cèdula d’habitabilitat.'],
@@ -169,7 +173,7 @@ export function creaMundo() {
     cosa('v1', 'jordi', 3, 'promesa', 'cliente', L('Quedó en decirte algo', 'Va quedar a dir-te alguna cosa', 'Said they would let you know'), el(2, '20:00')),
     cosa('v2', 'albert', 2, 'papel', 'cliente', L('Te tiene que mandar la cédula', 'T’ha d’enviar la cèdula', 'Owes you the occupancy certificate'), el(domingo(-1), '20:00')),
     cosa('v3', 'laia', 3, 'promesa', 'yo', L('Le avisarás si baja el piso de Sants', 'L’avisaràs si baixa el pis de Sants', 'You’ll tell her if the Sants flat drops'), null),
-    cosa('v4', 'nuria', 2, 'espera', 'cliente', L('Si sigue callada, te preparo un mensaje', 'Si segueix callada, et preparo un missatge', 'If she stays quiet, I’ll get a message ready'), el(v1, '10:00')),
+    cosa('v4', 'nuria', 2, 'silencio', 'cliente', L('Si sigue callada, te preparo un mensaje', 'Si segueix callada, et preparo un missatge', 'If she stays quiet, I’ll get a message ready'), el(v1, '10:00')),
   ];
 
   // ── Lo que hace y lo que ha aprendido ─────────────────────────────────────────────────────
@@ -216,7 +220,7 @@ export function creaMundo() {
     {
       clase: 'visita_repetida', clientes: 3,
       texto: L('Tres personas te han pedido volver a ver un piso. ¿Qué hago cuando pase?', 'Tres persones t’han demanat tornar a veure un pis. Què faig quan passi?', 'Three people have asked to see a flat again. What should I do when that happens?'),
-      casos: [caso('emma', 3), caso('jordi', 1), caso('sergi', 1)],
+      casos: [caso('emma', 3), caso('jordi', 5), caso('laia', 4)],
       ideas: [
         L('Prepárame dos horas para proponerle', 'Prepara’m dues hores per proposar-li', 'Get two times ready to offer'),
         L('Avísame el mismo día', 'Avisa’m el mateix dia', 'Tell me the same day'),
@@ -261,7 +265,7 @@ export function creaMundo() {
     },
   ];
   const oficina = {
-    absorbido: L('64 cosas se han hecho sin que nadie las tocara', '64 coses s’han fet sense que ningú les toqués', '64 things got done without anyone touching them'),
+    absorbido: L('64 cosas salieron adelante sin que nadie las tocara', '64 coses van tirar endavant sense que ningú les toqués', '64 things got done without anyone touching them'),
     bloqueado: L('Tres pisos no pueden salir: faltan dos cédulas y un certificado', 'Tres pisos no poden sortir: falten dues cèdules i un certificat', 'Three flats can’t go live: two permits and a certificate missing'),
     aprendido: L('Dos reglas nuevas. Una la ha pedido más de una persona', 'Dues regles noves. Una l’ha demanada més d’una persona', 'Two new rules. More than one person asked for one of them'),
   };

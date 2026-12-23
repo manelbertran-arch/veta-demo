@@ -89,7 +89,7 @@ const RUTAS = [
     m.mensajes[id]?.push({ id: `${id}e${m.mensajes[id].length}`, de: 'agente', fecha: ahora(), tipo: 'texto', texto: x.borrador });
     const linea = id === 'elena' ? L('Le mandaste las fotos. Miro si le encajan', 'Li vas enviar les fotos. Miro si li encaixen', 'You sent the photos. Watching for her reply') : L('Espero su respuesta', 'Espero la seva resposta', 'Waiting for the reply');
     const u = ultimo(id);
-    m.vigilo.unshift({ id: `v${id}`, clase: 'espera', de: 'cliente', cliente: id, nombre: x.nombre, linea, cuando: el(2, '10:00'), vencida: false, cita: cita(id, u), puede: ['cumplida', 'ya_no_aplica'] });
+    m.vigilo.unshift({ id: `v${id}`, clase: 'silencio', de: 'cliente', cliente: id, nombre: x.nombre, linea, cuando: el(2, '10:00'), vencida: false, cita: cita(id, u), puede: ['cumplida', 'ya_no_aplica'] });
     return r;
   }],
   ['POST', 'hoy/:id/estado', ({ id }, c) => cierraTarjeta(id, { hecha: 'hecha', 'para-manana': 'aplazada', mal: 'mal', 'no-hace-falta': 'cerrada', resuelto: 'hecha' }[c.estado])],
@@ -141,7 +141,7 @@ const RUTAS = [
     return regla(r, true);
   }],
   ['POST', 'reglas/dictar', (_, c) => {
-    const e = interpreta(c.texto);
+    const e = interpreta(c.texto, c.clase);
     if (!e) {
       m.sinEntender = [{ frase: c.texto, fecha: ahora() }, ...(m.sinEntender || [])];
       throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
