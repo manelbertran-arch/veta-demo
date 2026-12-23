@@ -15,6 +15,8 @@ try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('
 
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
   'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET semana', 'PUT cuenta/nombre',
+  'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
+  'POST reglas/dictar', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
@@ -110,7 +112,7 @@ const recoge = async (p) => { await abreTodo(p); await p.waitForTimeout(30); (aw
 
 // ── 3. Las dos versiones, en los dos papeles, dos tamaños y dos temas ───────────────────────
 const PANTALLAS = {
-  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-voz'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-reparte'] },
+  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-voz'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'equipo', 'veta', 'habla', 'cuenta', 'falta-propone'] },
   completa: { agente: ['hoy', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'equipo', 'veta', 'habla', 'cuenta'] },
 };
 await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Object.entries(papeles).flatMap(([papel, pantallas]) => TAMANOS.flatMap((tamano) => ['light', 'dark'].map((tema) => sinCaer(`${version} ${papel} ${tamano[0]} ${tema}`, async () => {
@@ -136,7 +138,10 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
     await p.waitForSelector('.piedra-quien');
     for (let n = 0; n < 9 && !(await p.$('.piedra-fin')); n++) { await p.click('.piedra-otros button:nth-child(2)'); await p.waitForTimeout(60); }
     await p.waitForSelector('.piedra-fin'); await mira('fin del día');
-  } else if (version === 'funcional') { await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.hilo-chat'); }
+  } else if (version === 'funcional') {
+    await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién'); await recoge(p);
+    await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
+  }
   if (version === 'completa') {
     if (papel === 'direccion') { const quien = await p.evaluate(() => { location.hash = 'equipo'; return new Promise((r) => setTimeout(r, 80)); }); await p.locator('.equipo .fila-toca').first().click(); await mira('persona', quien); }
     await ve('veta'); await p.locator('.regla-fila button').first().click(); await mira('regla');

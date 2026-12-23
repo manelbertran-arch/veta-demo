@@ -119,6 +119,10 @@ export function refresca(...prefijos) {
 export function olvidaTodo() {
   memoria.clear();
 }
+/** Lo que ya no se puede ver (un cliente que pasa a llevar otra persona) no se vuelve a pedir. */
+export function olvida(...prefijos) {
+  for (const ruta of [...memoria.keys()]) if (prefijos.some((p) => ruta.startsWith(p))) memoria.delete(ruta);
+}
 
 /** Un gesto que cierra algo. Se ve hecho al momento y siempre se puede deshacer.
  *  En la demostración se aplica ya y deshacer vuelve a la foto de antes; con el servidor real se manda

@@ -13,6 +13,16 @@ import { Vigilado } from './hoy.js';
 
 const iso = (x) => x || '';
 const ROTULOS = { promesa: 'ficha.promesa', promesa_cumplida: 'ficha.cumplida' };
+/** Las que has contado tú traen lo dicho; la historia sabe además las otras. La misma no sale dos veces:
+ *  cada una de las tuyas se junta con la de su piso (mejor la del mismo día) y manda la fecha de la historia. */
+function todas(contadas = [], sabidas = []) {
+  const dia = (v) => iso(v.fecha).slice(0, 10);
+  const quedan = [...sabidas];
+  const busca = (vale) => { const i = quedan.findIndex(vale); return i < 0 ? null : quedan.splice(i, 1)[0]; };
+  const delDia = contadas.map((v) => busca((s) => s.inmueble === v.inmueble && dia(s) === dia(v)));
+  const unidas = contadas.map((v, i) => { const s = delDia[i] || busca((x) => x.inmueble === v.inmueble); return s ? { ...v, fecha: s.fecha } : v; });
+  return [...unidas, ...quedan];
+}
 /** Una visita que no se hizo no se cuenta como visita. */
 const rotuloVisita = (v) => (!v.inmueble ? t('ficha.visita.sin') : t(v.ocurrida === 'no' ? 'ficha.visita.no' : v.ocurrida === 'sin_constancia' ? 'ficha.visita.acta' : 'ficha.visita', { piso: v.inmueble }));
 
@@ -51,7 +61,7 @@ export function Ficha({ id }) {
   const marca = new Map(dichos.map((x) => [x.cita.mensaje, x.tipo]));
   const cargados = new Set(mensajes.map((m) => m.id));
   const hechos = [
-    ...(visitas.datos?.visitas || historia.datos?.visitas || []).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
+    ...todas(visitas.datos?.visitas, historia.datos?.visitas).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
     ...mensajes.filter((m) => m.texto && (entera || m.id !== yaDicho)).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m, tipo: marca.get(m.id) })),
     // Lo prometido y el primer mensaje salen aunque queden más atrás que lo que se ha traído del chat.
     ...(hilo.datos ? dichos.filter((x) => !cargados.has(x.cita.mensaje)) : []).map(({ tipo, cita: c }) => ({ fecha: c.fecha, clase: 'mensaje', tipo, m: { id: c.mensaje, de: c.de, texto: c.texto ?? t('cita.oculta') } })),
@@ -74,7 +84,7 @@ export function Ficha({ id }) {
       const nuevo = i === 0 || fechaLarga(h.fecha) !== fechaLarga(hechos[i - 1].fecha);
       return html`<li key=${i} class=${nuevo ? 'dia-nuevo' : ''}>${nuevo && html`<time>${dia(h.fecha)}</time>`}
         ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${rotuloVisita(h.v)}</strong>
-            ${[...h.v.valorado.map((x) => ['bien', x]), ...h.v.frena.map((x) => ['frena', x])].map(([k, x]) => html`<p key=${x}><em>${t(`visita.${k}`)}</em><span>${x}</span></p>`)}</div>`
+            ${[...h.v.valorado.map((x) => ['visita.bien', x]), ...h.v.frena.map((x) => ['visita.frena', x]), ...(h.v.promesas || []).map((x) => ['habla.visita.prometiste', x.texto])].map(([k, x]) => html`<p key=${k + x}><em>${t(k)}</em><span>${x}</span></p>`)}</div>`
           : html`<button type="button" class=${`dicho${h.m.de === 'agente' ? ' dicho-mio' : ''}`} onClick=${() => ve('chat', chat, h.m.id)}><span>${h.m.de === 'agente' ? t('ficha.tu') : quien}</span>${h.m.texto}<small>${hora(h.fecha)}${ROTULOS[h.tipo] ? ` · ${t(ROTULOS[h.tipo])}` : ''}</small></button>`}</li>`;
     })}</ol>${entera && hechos.length > 5 && html`<div class="historia-mas"><${Boton} onClick=${() => ponToda(!toda)}>${toda ? t('ficha.menos') : tn('ficha.toda', hechos.length)}<//></div>`}</section>`}
     ${entera && hilo.datos?.anterior && html`<p class="nota-pie"><button type="button" class="enlace" onClick=${() => ve('chat', chat)}>${t('ficha.anteriores')}</button></p>`}

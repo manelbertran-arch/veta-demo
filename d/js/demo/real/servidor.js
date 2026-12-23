@@ -68,6 +68,23 @@ const cierraTarjeta = (id, estado, s) => {
 };
 
 // ── Reglas ──────────────────────────────────────────────────────────────────────────────────
+/** Una orden entendida y sin confirmar, de quien la dictó. Ya resuelta, no se toca. */
+const pendiente = (id, s) => {
+  const d = halla(Object.values(m.dictadas), (x) => x.orden === id && x.duena === quienMira(s));
+  if (d.estado !== 'pendiente') throw falla('conflicto', 'Esta orden ya está resuelta.', 'ya_resuelta');
+  return d;
+};
+/** Se entiende y se guarda aparte: no es una regla hasta que se confirma. Lo que no se entiende queda apuntado. */
+const dicta = (c, s) => {
+  const e = interpreta(c.texto, c.clase);
+  if (!e) {
+    m.sinEntender = [{ frase: c.texto, fecha: ahora(), motivo: null }, ...m.sinEntender];
+    throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
+  }
+  const orden = `o${Object.keys(m.dictadas).length + 1}`;
+  m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), duena: quienMira(s), estado: 'pendiente', aprende: !!c.clase, ...e };
+  return solo(m.dictadas[orden], 'orden', 'frase', 'prohibe', 'cuando', 'comprueba', 'hace', 'excepto');
+};
 const reglasDe = (s) => m.reglas.filter((r) => r.duena === quienMira(s) || r.oficina);
 const manda = (r, s) => r.duena === quienMira(s);
 const puede = (r, s) => (!manda(r, s) || r.estado === 'parada' ? [] : {
@@ -149,28 +166,23 @@ const RUTAS = [
 
   ['GET', 'reglas', (_, __, s) => ({ reglas: reglasDe(s).map(enLista) })],
   ['GET', 'reglas/:id', ({ id }, _, s) => entera(halla(m.reglas, (r) => r.regla === id && (manda(r, s) || r.oficina)), s)],
-  ['POST', 'reglas/dictar', (_, c, s) => {
-    const e = interpreta(c.texto, c.clase);
-    if (!e) {
-      m.sinEntender = [{ frase: c.texto, fecha: ahora(), motivo: null }, ...m.sinEntender];
-      throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
-    }
-    const orden = `o${Object.keys(m.dictadas).length + 1}`;
-    m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), duena: quienMira(s), estado: 'pendiente', aprende: !!c.clase, ...e };
-    return solo(m.dictadas[orden], 'orden', 'frase', 'prohibe', 'cuando', 'comprueba', 'hace', 'excepto');
+  ['POST', 'reglas/dictar', (_, c, s) => dicta(c, s)],
+  ['POST', 'reglas/dictadas/:id/corregir', ({ id }, c, s) => {
+    const antes = pendiente(id, s);
+    const nueva = dicta(c, s);
+    antes.estado = 'descartada';
+    return nueva;
   }],
   ['POST', 'reglas/dictadas/:id/confirmar', ({ id }, _, s) => {
-    const d = halla(Object.values(m.dictadas), (x) => x.orden === id && x.duena === quienMira(s));
-    if (d.estado !== 'confirmada') {
-      d.estado = 'confirmada';
-      m.reglas.unshift({ ...solo(d, 'frase', 'clase', 'duena', 'prohibe', 'cuando', 'comprueba', 'hace', 'excepto'), regla: `r${id}`, familia: `r${id}`, version: 1, dictada: d.fecha, paso: d.prohibe ? null : 2, estado: 'por_activar', prueba: 'sin_probar', veces: null, oficina: deDireccion(s) });
-      m.ensename = m.ensename.filter((x) => x.clase !== d.clase);
-    }
+    const d = pendiente(id, s);
+    d.estado = 'confirmada';
+    m.reglas.unshift({ ...solo(d, 'frase', 'clase', 'duena', 'prohibe', 'cuando', 'comprueba', 'hace', 'excepto'), regla: `r${id}`, familia: `r${id}`, version: 1, dictada: d.fecha, paso: d.prohibe ? null : 2, estado: 'por_activar', prueba: 'sin_probar', veces: null, oficina: false });
+    m.ensename = m.ensename.filter((x) => x.clase !== d.clase);
     return entera(halla(m.reglas, (r) => r.regla === `r${id}`), s);
   }],
   ['POST', 'reglas/dictadas/:id/descartar', ({ id }, _, s) => {
-    halla(Object.values(m.dictadas), (x) => x.orden === id && x.duena === quienMira(s)).estado = 'descartada';
-    return { orden: id, estado: 'descartada' };
+    pendiente(id, s).estado = 'descartada';
+    return { orden: id, descartada: true };
   }],
   ['POST', 'reglas/:id/confirmar', ({ id }, _, s) => {
     const r = reglaSuya(id, s);
@@ -226,13 +238,12 @@ const RUTAS = [
   ['POST', 'preguntas', (_, c, s) => responde(c.texto, suyos(s), m.mensajes)],
   ['POST', 'visitas/leer', (_, c) => ({ ...lee(c.dictado), aviso: null })],
   ['POST', 'visitas', (_, c, s) => {
+    if (typeof c.consentimiento !== 'boolean') throw falla('datos_mal', 'Falta un dato.');
     const a = lee(c.dictado);
     const quien = c.cliente ? suyo(c.cliente, s) : null;
     const id = `vis${m.visitas.length + 1}`;
     m.visitas.unshift({ id, inmueble: c.inmueble, fecha: ahora(), cliente: c.cliente || null, nombre: quien?.nombre ?? null, ocurrida: c.ocurrida, ...a });
-    if (quien)
-      a.promesas.forEach((p, i) => m.vigilo.push({ id: `pv${m.visitas.length}${i}`, clase: 'promesa', cliente: quien.id, nombre: quien.nombre, dias: null, cuando: p.dias == null ? null : el(p.dias, '20:00'), vencida: false, cita: { texto: `«${p.texto}»`, fecha: ahora(), mensaje: null, chat: null }, puede: ['cumplida', 'ya_no_aplica'] }));
-    return { id, inmueble: c.inmueble, ...a, vigiladas: quien ? a.promesas.length : 0, aviso: null };
+    return { id, inmueble: c.inmueble, ...a, aviso: null };
   }],
   ['GET', 'visitas', (_, __, s, q) => ({ visitas: m.visitas.filter((v) => (!v.cliente || seVe(m.clientes[v.cliente], s)) && (!q.get('cliente') || v.cliente === q.get('cliente'))) })],
 

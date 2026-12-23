@@ -25,7 +25,7 @@ const PANTALLAS = {
   // Hoy el servidor deja a dirección abrir lo suyo y lo que no lleva nadie; en la visión, no ve los chats de nadie.
   direccion: { hoy: HoyDireccion, ...(FUNCIONAL ? deClientes : {}), ...(puede('equipo') ? { equipo: Equipo } : {}), ...(puede('persona') ? { persona: Persona } : {}), ...comunes },
 };
-const MENU = { agente: [['hoy', 'hoy'], ['clientes', 'clientes'], ['veta', null]], direccion: [['hoy', 'hoy'], puede('equipo') ? ['equipo', 'equipo'] : ['clientes', 'clientes'], ['veta', null]] };
+const MENU = { agente: [['hoy', 'hoy'], ['clientes', 'clientes'], ['veta', null]], direccion: [['hoy', 'hoy'], ...(FUNCIONAL || !puede('equipo') ? [['clientes', 'clientes']] : []), ...(puede('equipo') ? [['equipo', 'equipo']] : []), ['veta', null]] };
 const PADRE = { cliente: 'clientes', chat: 'clientes', persona: 'equipo', regla: 'veta', cuenta: 'hoy', falta: 'veta' };
 const LISTAS = { cliente: Clientes, chat: Clientes, clientes: Clientes, persona: Equipo, equipo: Equipo };
 
@@ -73,7 +73,7 @@ function App() {
     const f = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || estado.hoja || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || nombre === 'habla') return;
       const n = Number(e.key);
-      if (n >= 1 && n <= 3) ve(MENU[papel][n - 1][0]);
+      if (n >= 1 && n <= MENU[papel].length) ve(MENU[papel][n - 1][0]);
       else if (e.key === 'h') ve('habla');
       else if (e.key === '/' && PANTALLAS[papel].clientes) { e.preventDefault(); ve('clientes'); setTimeout(() => document.getElementById('busca')?.focus(), 60); }
       else if (e.key === 'Escape' && PADRE[nombre]) vuelve(PADRE[nombre]);

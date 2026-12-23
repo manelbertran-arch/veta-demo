@@ -1,7 +1,7 @@
 // Dirección: solo lo que nadie más puede decidir. Personas sin cifras; asuntos con su acción.
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, saludo, breve } from '../nucleo/texto.js';
-import { usaDatos, pide, gesto } from '../nucleo/datos.js';
+import { usaDatos, pide, gesto, olvida } from '../nucleo/datos.js';
 import { puede, FUNCIONAL } from '../nucleo/version.js';
 import { usaEstado, ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
@@ -15,7 +15,7 @@ const ocultas = new Set();
 let elegida = null;
 
 const eligePersona = (titulo, personas, alElegir, salvo) => abreHoja({
-  titulo, cuerpo: html`<${Opciones} de=${personas.filter((p) => p.persona !== salvo).map((p) => ({ nombre: p.nombre, titulo: p.nombre || t('sin_nombre'), nota: p.soy_yo ? t('equipo.tu') : p.zona, hace: () => alElegir(p) }))} />`,
+  titulo, cuerpo: html`<${Opciones} de=${personas.filter((p) => p.persona !== salvo).map((p) => ({ nombre: p.nombre, titulo: p.nombre || t(p.soy_yo ? 'equipo.tu' : 'sin_nombre'), nota: p.soy_yo && p.nombre ? t('equipo.tu') : p.zona, hace: () => alElegir(p) }))} />`,
 });
 
 function Decision({ d, personas, alCerrar, alAbrir }) {
@@ -31,7 +31,11 @@ function Decision({ d, personas, alCerrar, alAbrir }) {
     pon(true);
     setTimeout(() => { alCerrar(d.asunto); gesto({ texto, manda, alDeshacer: () => alAbrir(d.asunto) }); }, quieto() ? 0 : 460);
   };
-  const asigna = (p) => termina(t('decide.dado', { nombre: primero(d.nombre) || t('sin_nombre'), a: primero(p.nombre) }), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { a: p.persona }));
+  const asigna = (p) => termina(t(p.soy_yo && !p.nombre ? 'decide.dado_tu' : 'decide.dado', { nombre: primero(d.nombre) || t('sin_nombre'), a: primero(p.nombre) }), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { a: p.persona }).then((r) => {
+    // Quien pasa a llevar otra persona deja de estar entre lo tuyo: no se vuelve a pedir.
+    if (!p.soy_yo && suCliente) olvida(`clientes/${encodeURIComponent(suCliente)}`, `chats/${encodeURIComponent(chat || suCliente)}`, `visitas?cliente=${encodeURIComponent(suCliente)}`);
+    return r;
+  }));
   const deja = () => termina(t('decide.dejado'), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/dejar`));
 
   const partes = {

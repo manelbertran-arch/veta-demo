@@ -31,8 +31,25 @@ const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea
 
 const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: v.resumen?.fricciones || [], promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
+// De una respuesta se enseña lo escrito. Sus rótulos llegan en jerga suya: se dicen como los diría Veta, y lo que no
+// conozco se calla. La búsqueda libre trae lo que más se parece, no siempre lo preguntado: se dice así. Y de tus órdenes
+// solo llegan códigos: se manda a donde están.
+const DICE = {
+  promesas: (s) => { const d = s.match(/vencía (\d\d\/\d\d)/); return d ? t('respuesta.vencia', { dia: d[1] }) : ''; },
+  enfriandose: (s) => (parseInt(s, 10) > 0 ? tn('respuesta.silencio', parseInt(s, 10)) : ''),
+  demanda: (s) => s,
+};
+const respuesta = (d) => {
+  const reglas = d.intencion === 'reglas';
+  const propio = reglas ? 'respuesta.reglas' : !d.respuestas.length ? 'respuesta.nada' : d.intencion === 'busqueda' ? 'respuesta.parecido' : 'respuesta.titular';
+  return {
+    ...d, titular: t(propio, { titular: d.titular }), nota: t('respuesta.nota'),
+    respuestas: reglas ? [] : d.respuestas.map((r) => ({ ...caso(r), texto: DICE[d.intencion]?.(r.texto) || '' })),
+  };
+};
+const entendida = ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: { ...e, excepto: e.excepto || [] } });
 // De una regla solo se ofrece lo que hoy se puede mandar, y si una parte llega como código suyo y no como frase, se calla.
-const PIDE = { confirmar: ['orden'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], subir: ['escalon'] };
+const PIDE = { confirmar: ['orden', 'para'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], subir: ['escalon'] };
 const enCristiano = (s) => (s && !/[_{}]|^—$/.test(s) ? s : null);
 const deRegla = (r) => ({
   ...r, probada: r.prueba === 'probada' ? true : null, excepto: r.excepto || [],
@@ -59,16 +76,6 @@ const aprendido = (x) => ({
 });
 const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
 const decision = (d) => ({ ...d, linea: [d.linea && t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ') });
-// El `asunto` de una decisión es otra clave, no la del cliente: su ficha se reconoce por el nombre y la hora exacta de
-// lo que quedó sin contestar, y solo si casa uno. Si no, `cliente` queda vacío y no se pide nada.
-const quienEs = (d, clientes) => {
-  const suyos = clientes.filter((c) => d.nombre && c.nombre === d.nombre && c.sin_contestar_cita?.fecha === d.desde);
-  return suyos.length === 1 ? suyos[0].cliente : null;
-};
-const decisiones = async (_, pide) => {
-  const [d, c] = await Promise.all([pide('GET', 'decisiones'), pide('GET', 'clientes').catch(() => null)]);
-  return { ...d, decisiones: d.decisiones.map((x) => (x.tipo === 'contacto_sin_dueno' ? { ...decision(x), cliente: quienEs(x, c?.clientes || []) } : decision(x))) };
-};
 /** Antes de activar, el servidor pide decir qué se espera. Se propone algo a la vista y la persona lo cambia. */
 const vara = (total) => {
   const veces = Math.min(10, Math.max(1, total));
@@ -95,28 +102,30 @@ const PUERTAS = [
   ['GET', 'clientes/:id', 'ficha', (d) => ({ ...d, quien_es: null, toca: tarjeta(d.toca), sin_contestar_cita: cita(d.sin_contestar_cita), ultimo: cita(d.ultimo) })],
   ['GET', 'chats/:id', 'chat'],
   ['GET', 'chats/:id/mensajes', 'chat', (d) => ({ ...d, mensajes: d.mensajes.map((m) => ({ ...m, texto: m.texto && sinComillas(m.texto) })) })],
-  ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) }), null, decisiones],
+  ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) })],
   ['GET', 'clientes/:id/historia', 'historia', historia],
 
   // Lo que ya sabe hacer por dentro. Cuando el servidor abra la puerta, basta con cambiar su estado en la lista.
   ['GET', 'vigilo', 'vigilo', (d) => ({ ...d, cosas: d.cosas.map(cosa) })],
   ['POST', 'vigilo/:id/cerrar', 'vigilo', igual, (c) => ({ ...c, motivo: c.motivo || t('vigilo.hecho') })],
-  ['POST', 'preguntas', 'pregunta', (d) => ({ ...d, respuestas: d.respuestas.map(caso) })],
+  ['POST', 'preguntas', 'pregunta', respuesta],
   // No hay una ruta que mire lo que has dicho: se le dice qué es y, si es una visita, la lee sin guardarla.
   ['POST', 'habla', 'orden', igual, null, async (c, pide) => ({
     intencion: c.como, texto: c.texto, recordatorio: null,
     visita: c.como === 'visita' ? { inmueble: null, cliente: c.cliente || null, nombre: null, ...visita(await pide('POST', 'visitas/leer', { dictado: c.texto })) } : null,
   })],
   ['GET', 'visitas', 'visita', (d) => ({ ...d, visitas: d.visitas.map(visita) })],
-  ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', ...c })],
-  ['POST', 'reglas/dictar', 'orden', ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: { ...e, excepto: e.excepto || [] } })],
+  // `consentimiento` es el sí grabado del cliente: la app no graba a nadie, así que nunca lo da por dado.
+  ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', consentimiento: false, ...c })],
+  ['POST', 'reglas/dictar', 'orden', entendida],
+  ['POST', 'reglas/dictadas/:id/corregir', 'orden', entendida],
   ['POST', 'reglas/dictadas/:id/confirmar', 'orden', deRegla],
   ['POST', 'reglas/dictadas/:id/descartar', 'orden'],
   ['GET', 'reglas', 'ordenes'],
   ['GET', 'reglas/:id', 'ordenes', deRegla],
-  ['POST', 'reglas/:id/confirmar', 'orden', deRegla],
+  ['POST', 'reglas/:id/confirmar', 'para', deRegla],
   ['POST', 'reglas/:id/probar', 'prueba', (d) => ({ ...d, casos: d.casos.map(caso), vara: vara(d.total) })],
-  ['POST', 'reglas/:id/activar', 'orden', deRegla],
+  ['POST', 'reglas/:id/activar', 'prueba', deRegla],
   ['POST', 'reglas/:id/excepcion', 'para', deRegla],
   ['POST', 'reglas/:id/parar', 'para', deRegla],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],

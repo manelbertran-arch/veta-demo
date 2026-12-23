@@ -376,3 +376,6 @@ a.boton{text-decoration:none}
   .veta>.veta-vendra{grid-column:1}
   .habla-acciones{padding-bottom:32px;background:none}
 }
+.habla .entendido .elige{margin-top:2px}
+select.habla-piso{width:100%;margin-top:0;background:transparent;border-radius:0;color:inherit;font:inherit;font-weight:500}
+select.habla-piso option{color:#171614}

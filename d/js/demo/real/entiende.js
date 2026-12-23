@@ -75,7 +75,7 @@ export function responde(texto, suyos, mensajes) {
   halladas.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
   const n = halladas.length;
   return {
-    intencion: 'search',
+    intencion: 'busqueda',
     titular: n === 0
       ? L('No he encontrado nada escrito sobre eso.', 'No he trobat res escrit sobre això.', 'I found nothing written about that.')
       : prometi && n === 1 ? L('Esto es lo que escribiste.', 'Això és el que vas escriure.', 'This is what you wrote.')

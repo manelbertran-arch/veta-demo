@@ -67,7 +67,9 @@ function Conversa({ id, extra }) {
   const [nota, ponNota] = useState(null);
   // Hasta que sepa distinguirlo sola, primero se le dice qué es.
   const sola = puede('entiende_sola');
-  const [tipo, ponTipo] = useState(sola ? null : clase || direccion ? 'orden' : cliente ? 'visita' : null);
+  const [tipo, ponTipo] = useState(sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
+  // Una visita contada desde aquí no sabe de quién es: se ofrece decirlo. Sin cliente no sale en ninguna ficha.
+  const mios = usaDatos(!sola && !cliente && tipo === 'visita' ? 'clientes' : null);
   const eligeAntes = !sola && !tipo;
   const campo = useRef(null);
   const arriba = useRef(null);
@@ -92,7 +94,11 @@ function Conversa({ id, extra }) {
     c.style.height = `${Math.min(c.scrollHeight, 150)}px`;
   }, [texto, fase]);
 
-  const descarta = () => turno?.orden && pide('POST', `reglas/dictadas/${encodeURIComponent(turno.orden.orden)}/descartar`).catch(() => {});
+  // La orden entendida y aún sin confirmar: si cambias la frase se corrige, y si la dejas se descarta.
+  const pendiente = useRef(null);
+  const dictada = (gesto) => `reglas/dictadas/${encodeURIComponent(pendiente.current)}/${gesto}`;
+  const descarta = () => { if (!pendiente.current) return; pide('POST', dictada('descartar')).catch(() => {}); pendiente.current = null; };
+  useEffect(() => descarta, []);
   const denuevo = (conTexto = '') => { ponTurno(null); ponNota(null); ponTexto(conTexto); ponFase('espera'); };
 
   /** Mira lo que has dicho. `como` es la corrección de la persona: manda más que lo que adivine Veta. */
@@ -107,8 +113,11 @@ function Conversa({ id, extra }) {
       const h = await pide('POST', 'habla', { texto: limpia, ...(como || clase || tipo ? { como: como || tipo || 'orden' } : {}), ...(cliente ? { cliente } : {}) });
       const x = { frase: limpia, ...h };
       if (x.intencion === 'orden')
-        try { x.orden = await pide('POST', 'reglas/dictar', { texto: limpia, ...(clase ? { clase } : {}) }); }
-        catch (e) { if (e.motivo !== 'no_la_entiendo') throw e; x.intencion = 'no_se_hacer'; }
+        try {
+          x.orden = await pide('POST', pendiente.current ? dictada('corregir') : 'reglas/dictar', { texto: limpia, ...(clase ? { clase } : {}) });
+          pendiente.current = x.orden.orden;
+        } catch (e) { if (e.motivo !== 'no_la_entiendo') throw e; x.intencion = 'no_se_hacer'; }
+      else descarta();
       if (x.intencion === 'pregunta') {
         if (direccion) x.intencion = 'pregunta_direccion';
         else x.respuesta = await pide('POST', 'preguntas', { texto: limpia });
@@ -122,24 +131,27 @@ function Conversa({ id, extra }) {
       ponNota(porQue(e));
     }
   }
-  const corrige = (como) => { descarta(); if (!sola) ponTipo(como); entiende(turno.frase, como); };
+  const corrige = (como) => { if (!sola) ponTipo(como); entiende(turno.frase, como); };
 
   const confirma = async () => {
     ponFase('piensa');
     try {
-      const { regla } = await pide('POST', `reglas/dictadas/${encodeURIComponent(turno.orden.orden)}/confirmar`);
-      const p = await pide('POST', `reglas/${encodeURIComponent(regla)}/probar`);
+      const { regla } = await pide('POST', dictada('confirmar'));
+      pendiente.current = null;
+      refresca('reglas', 'ensename');
+      const p = puede('prueba') && await pide('POST', `reglas/${encodeURIComponent(regla)}/probar`).catch(() => null);
+      if (!p) return termina(puede('prueba') ? 'habla.guardada' : 'habla.guardada.sin', ['regla', regla]);
       ponTurno({ ...turno, regla, prueba: p });
       ponFase('casos');
-      refresca('reglas', 'ensename');
     } catch (e) { ponFase('dicho'); avisa(porQue(e), { tono: 'mal' }); }
   };
   const termina = (clave, ir, datos) => { ponTurno({ ...turno, listo: t(clave, datos), ir }); ponFase('hecho'); toque(14); };
   const activa = () => { gesto({ texto: t('regla.activada'), manda: () => pide('POST', `reglas/${encodeURIComponent(turno.regla)}/activar`, turno.prueba.vara || {}), alDeshacer: () => ponFase('casos') }); termina(turno.orden.prohibe ? 'habla.limite.listo' : 'habla.orden.lista', ['regla', turno.regla]); };
   const guardaVisita = () => {
     const v = turno.visita;
-    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ...(v.cliente || cliente ? { cliente: v.cliente || cliente } : {}) }), alDeshacer: () => ponFase('dicho') });
-    termina(v.promesas.length && (v.cliente || cliente) ? 'habla.visita.vigilo' : 'habla.visita.lista', v.cliente || cliente ? ['cliente', v.cliente || cliente] : null);
+    const quien = v.cliente || cliente || v.elegido;
+    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}) }), alDeshacer: () => ponFase('dicho') });
+    termina(v.promesas.length && quien && puede('recordatorio') ? 'habla.visita.vigilo' : 'habla.visita.lista', quien ? ['cliente', quien] : null);
   };
   const guardaRecuerdo = () => {
     gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'tareas', { texto: turno.frase }), alDeshacer: () => ponFase('dicho') });
@@ -148,12 +160,13 @@ function Conversa({ id, extra }) {
 
   const NoEsEso = ({ salvo }) => html`<div class="no-es-eso"><p>${t('habla.no_es_eso')}</p><div>${[['orden', 'habla.es_orden'], ['pregunta', 'habla.es_pregunta'], ['visita', 'habla.es_visita'], ['recordatorio', 'habla.es_recuerdo']]
     .filter(([k]) => k !== salvo && (k !== 'recordatorio' || puede('recordatorio')) && !(direccion && (k === 'visita' || k === 'pregunta'))).map(([k, c]) => html`<button type="button" key=${k} onClick=${() => corrige(k)}>${t(c)}</button>`)}
-    <button type="button" onClick=${() => { descarta(); denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div></div>`;
+    <button type="button" onClick=${() => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div></div>`;
   const Dicho = () => html`<p class="habla-frase">«${turno.frase}»</p>`;
 
   const dicho = {
     orden: () => html`<${Dicho} /><h2>${t(turno.orden.prohibe ? 'habla.limite' : 'habla.entendido')}</h2><${Entendido} e=${turno.orden.entendido} /><${NoEsEso} salvo="orden" />`,
-    no_se_hacer: () => html`<${Dicho} /><h2>${t('habla.no_se_hacer')}</h2><p class="habla-nota">${t('habla.no_se_hacer.nota')}</p><${NoEsEso} salvo="orden" />`,
+    no_se_hacer: () => html`<${Dicho} /><h2>${t('habla.no_se_hacer')}</h2><p class="habla-nota">${t('habla.no_se_hacer.nota')}</p>
+      ${!sola && html`<div class="habla-ejemplos">${['habla.ej.orden.ya', 'habla.ej.orden.promesa'].map((k) => html`<button type="button" key=${k} onClick=${() => entiende(t(k), 'orden')}>${t(k)}</button>`)}</div>`}<${NoEsEso} salvo="orden" />`,
     pregunta: () => html`<${Dicho} /><${Respuesta} datos=${turno.respuesta} /><${NoEsEso} salvo="pregunta" />`,
     pregunta_direccion: () => html`<${Dicho} /><h2>${t('habla.direccion')}</h2><p class="habla-nota">${t('habla.direccion.nota')}</p>`,
     visita: () => {
@@ -161,10 +174,14 @@ function Conversa({ id, extra }) {
       const nombre = v.nombre || ficha.datos?.nombre;
       return html`<${Dicho} /><h2>${t('habla.visita')}</h2><dl class="entendido">
         <div><dt>${t('habla.visita.piso')}</dt><dd><input id="piso" class="habla-piso" aria-label=${t('habla.visita.piso')} placeholder=${t('habla.visita.que_piso')} value=${v.inmueble || ''} maxlength="120" onInput=${(e) => { v.inmueble = e.target.value; }} /></dd></div>
-        ${nombre && html`<div><dt>${t('habla.visita.quien')}</dt><dd>${nombre}</dd></div>`}
+        ${nombre ? html`<div><dt>${t('habla.visita.quien')}</dt><dd>${nombre}</dd></div>`
+          : !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.quien')}</dt><dd><select id="quien" class="habla-piso" aria-label=${t('habla.visita.quien')} value=${v.elegido || ''} onChange=${(e) => { v.elegido = e.target.value; }}>
+            <option value="">${t('habla.visita.sin_quien')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}
+        <div><dt>${t('habla.visita.ocurrida')}</dt><dd><${Elige} rotulo=${t('habla.visita.ocurrida')} valor=${v.ocurrida || 'si'} de=${[['si', t('habla.visita.hecha')], ['no', t('habla.visita.no_hecha')]]} alElegir=${(o) => ponTurno({ ...turno, visita: { ...v, ocurrida: o } })} /></dd></div>
         ${!!v.valorado.length && html`<div><dt>${t('visita.bien')}</dt><dd>${v.valorado.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}
         ${!!v.frena.length && html`<div><dt>${t('visita.frena')}</dt><dd>${v.frena.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}
-        ${v.promesas.map((p) => html`<div key=${p.texto}><dt>${t('habla.visita.prometiste')}</dt><dd>${p.texto}${p.cuando && html`<small>${t('habla.te_recuerdo', { dia: elDia(p.cuando) })}</small>`}</dd></div>`)}</dl><${NoEsEso} salvo="visita" />`;
+        ${v.promesas.map((p) => html`<div key=${p.texto}><dt>${t('habla.visita.prometiste')}</dt><dd>${p.texto}${p.cuando && puede('recordatorio') && html`<small>${t('habla.te_recuerdo', { dia: elDia(p.cuando) })}</small>`}</dd></div>`)}</dl>
+        ${!v.valorado.length && !v.frena.length && !v.promesas.length && html`<p class="habla-nota">${t('habla.visita.nada')}</p>`}<${NoEsEso} salvo="visita" />`;
     },
     recordatorio: () => html`<${Dicho} /><h2>${turno.recordatorio.texto}</h2><p class="habla-nota">${t('habla.recuerdo.cuando', { dia: elDia(turno.recordatorio.cuando), hora: hora(turno.recordatorio.cuando) })}</p><${NoEsEso} salvo="recordatorio" />`,
     nota: () => html`<${Dicho} /><h2>${t('habla.nota')}</h2><${NoEsEso} />`,
@@ -173,11 +190,11 @@ function Conversa({ id, extra }) {
   // Lo que se puede hacer ahora, siempre abajo y siempre como mucho dos botones.
   const otra = [t(turno?.intencion === 'pregunta' ? 'habla.otra_pregunta' : 'habla.otra'), () => denuevo()];
   const acciones = fase === 'dicho'
-    ? { orden: [[t('habla.si'), confirma, 'hecho']], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: [[t('habla.vale'), guardaRecuerdo, 'hecho']] }[turno.intencion] || [null, otra]
+    ? { orden: [[t('habla.si'), confirma, 'hecho'], [t('habla.dejalo'), () => { descarta(); denuevo(); }]], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: [[t('habla.vale'), guardaRecuerdo, 'hecho']] }[turno.intencion] || [null, otra]
     : fase === 'casos' ? [[t('habla.activa'), activa, 'hecho'], [t('habla.ahora_no'), () => termina('habla.guardada', ['regla', turno.regla])]]
     : fase === 'hecho' ? [turno.ir && [t(`habla.ver.${turno.ir[0]}`), () => ve(...turno.ir)], otra] : null;
 
-  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.pregunta'), t('habla.ej.pregunta.2')], orden: [t('habla.ej.orden.ya')] };
+  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.vender'), t('habla.ej.prometido')], orden: [t('habla.ej.orden.ya')] };
   const ejemplos = !sola && !leccion ? DE_TIPO[tipo] || [] : leccion ? leccion.ideas || [] : direccion ? [t('habla.ej.limite'), t('habla.ej.orden'), t('habla.ej.recuerdo')]
     : cliente ? [t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }), t('habla.ej.pregunta_de', { nombre: primero(ficha.datos?.nombre) })]
     : [t('habla.ej.orden'), t('habla.ej.pregunta'), t('habla.ej.visita'), t('habla.ej.recuerdo')];

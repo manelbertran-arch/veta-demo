@@ -54,7 +54,7 @@ for (let i = 0; ; i++) {
 
 // ── Utilidades ───────────────────────────────────────────────────────────────────────────────
 /** La frase de la app tal como se lee en castellano. */
-const t = (clave, datos = {}) => Object.entries(datos).reduce((s, [k, v]) => s.replace(`{${k}}`, v), (textos[clave] || mientras[clave].slice(1))[0]);
+const t = (clave, datos = {}) => Object.entries(datos).reduce((s, [k, v]) => s.replace(`{${k}}`, v), clave.startsWith('mientras.') ? mientras[clave.slice(9)][1] : (textos[clave] || mientras[clave].slice(1))[0]);
 const exige = (cierto, que) => { if (!cierto) throw new Error(que); };
 const igual = (visto, hay, que) => exige(JSON.stringify(visto) === JSON.stringify(hay), `${que}\n      en pantalla: ${JSON.stringify(visto)}\n      en la base:  ${JSON.stringify(hay)}`);
 const plano = (s) => s.replace(/\s+/g, ' ').trim();
@@ -89,6 +89,46 @@ async function entra(papel) {
   page.on('response', (r) => r.status() >= 400 && errores.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`));
 
   const p = { papel, page, errores };
+  /** Un «no» que la comprobación provoca a propósito: se quita de los errores, y solo ese. */
+  p.esperaba = (status) => errores.splice(0, errores.length, ...errores.filter((e) => !e.startsWith(`${status} `) && !e.includes(`status of ${status}`)));
+  /** Pulsa y espera a que el servidor conteste a esa petición (los gestos salen pasado un margen). */
+  p.manda = async (boton, ruta) => {
+    const contesta = page.waitForResponse((r) => r.request().method() === 'POST' && ruta.test(new URL(r.url()).pathname), { timeout: 20000 });
+    await boton.click();
+    const r = await contesta;
+    await p.quieta();
+    return r.status();
+  };
+  /** Lo que hay escrito en cada caso de una respuesta. */
+  p.casos = () => page.locator('.respuesta .casos > li').evaluateAll((ls) => ls.map((li) => {
+    const c = li.querySelector('.cita');
+    return {
+      nombre: li.querySelector('.caso-quien strong')?.textContent || null,
+      texto: c ? [...c.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : null,
+      oculta: !!li.querySelector('.cita-oculta'),
+      linea: li.querySelector(':scope > p:not(.cita-oculta):not(.nota-pie)')?.textContent || '',
+    };
+  }));
+  /** Dice algo en Habla, escribiéndolo, y espera a ver qué ha entendido. */
+  p.dice = async (frase) => {
+    await page.fill('#habla', frase);
+    await page.press('#habla', 'Enter');
+    await page.locator('.fase-dicho').waitFor();
+    await p.quieta();
+  };
+  /** Habla desde cero, ya dicho qué es (dirección solo da órdenes y no tiene que decirlo). */
+  p.habla = async (tipo) => {
+    await p.va('hoy');
+    await p.va('habla');
+    if (await page.locator('.habla-tipos').count()) await page.getByRole('button', { name: new RegExp(t(`habla.abre.${tipo}`)) }).click();
+    const elige = page.locator('.habla .elige').getByRole('radio', { name: t(`habla.tipo.${tipo}`), exact: true });
+    if (await elige.count()) await elige.click();
+  };
+  p.foto = async (nombre) => {
+    if (!process.env.VETA_FOTOS) return;
+    await page.waitForTimeout(700); // que acaben de entrar las hojas y los botones
+    await page.screenshot({ path: join(process.env.VETA_FOTOS, `${nombre}-${papel}.png`), fullPage: true });
+  };
   p.texto = async (donde = 'body') => plano(await page.locator(donde).first().innerText());
   /** Espera a que no quede nada pidiéndose y mira que en la pantalla no haya nada que no deba. */
   p.quieta = async () => {
@@ -214,7 +254,7 @@ for (const papel of ['agente', 'direccion']) {
     igual(vistas, suyas, 'las órdenes de la lista');
     const todo = await p.texto();
     for (const o of mundo.ordenes) if (!suyas.includes(o.frase)) exige(!todo.includes(o.frase), `se ve la orden de otra persona: «${o.frase}»`);
-    exige(!todo.includes(t('reglas.nueva')), 'ofrece pedir una orden nueva, y todavía no puede');
+    exige(todo.includes(t('reglas.nueva')), 'no ofrece pedir una orden nueva');
     for (const frase of suyas) {
       await p.va('veta');
       await p.page.locator('.regla-fila button', { hasText: frase }).click();
@@ -266,9 +306,232 @@ prueba('sin_dueno', 'direccion', async (p) => {
   const [primero] = esperan('direccion').filter((x) => mundo.contactos[x.nombre].duena === null).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const todo = await p.texto();
   exige(todo.includes(primero.nombre) && todo.includes(primero.texto) && elDia(primero.fecha).test(todo), `la decisión de ${primero.nombre} no trae su frase «${primero.texto}» y su fecha`);
-  await p.page.getByRole('button', { name: t('decide.lee') }).first().click();
-  exige((await p.quieta()).includes(primero.texto), 'el botón no abre su chat');
+  await p.page.locator('.hoy-ahora button.cita').first().click();
+  exige((await p.quieta()).includes(primero.texto), 'la frase no abre su chat');
   return `${primero.nombre}: «${primero.texto}» y su chat`;
+});
+
+// ── Lo que se le pide ────────────────────────────────────────────────────────────────────────
+/** La cartera propia: lo que el servidor mira al contestar una pregunta, también para dirección. */
+const propios = (papel, verdad) => contactos(papel, verdad);
+const diaMes = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const nombres = (filas) => [...new Set(filas.map((f) => f.nombre))].sort();
+
+for (const papel of ['agente', 'direccion']) {
+  prueba('pregunta', papel, async (p) => {
+    const ahora = base();
+    const pregunta = async (q) => {
+      await p.va('hoy');
+      await p.va('clientes');
+      await p.page.fill('#busca', q);
+      await p.page.click('.pregunta-a-veta');
+      await p.page.locator('.respuesta').waitFor();
+      await p.quieta();
+      igual(await p.texto('.respuesta .nota-pie:last-child'), t('respuesta.nota'), 'de dónde ha mirado');
+      return p.casos();
+    };
+    const escrito = (nombre, texto) => ahora.contactos[nombre].mensajes.some((m) => m.texto === texto);
+
+    const venden = await pregunta('¿Quién quería vender?');
+    await p.foto('pregunta-vender');
+    igual(nombres(venden), propios(papel, ahora).filter(([, c]) => c.vende).map(([n]) => n).sort(), 'quién quería vender');
+    for (const x of venden) {
+      const escondida = papel === 'direccion' && ahora.contactos[x.nombre].duena === null;
+      exige(escondida ? x.oculta : escrito(x.nombre, x.texto), `${x.nombre}: ${escondida ? 'su frase tiene que ir oculta' : `«${x.texto}» no es un mensaje suyo`}`);
+    }
+
+    const debidas = propios(papel, ahora).filter(([, c]) => c.duena === papel).flatMap(([nombre, c]) => c.promesas.filter((q) => q.estado === 'pending').map((q) => ({ nombre, ...q })));
+    const prometido = await pregunta('¿Qué he prometido?');
+    igual(prometido.map((x) => [x.nombre, x.texto]).sort(), debidas.map((q) => [q.nombre, q.mensaje]).sort(), 'lo prometido y sin cumplir');
+    for (const x of prometido) exige(new RegExp(`^${t('respuesta.vencia', { dia: '\\d\\d/\\d\\d' })}$`).test(x.linea), `no dice cuándo vencía: «${x.linea}»`);
+
+    const sueltas = await pregunta('¿Quién pregunta por el ático?');
+    exige(sueltas.length > 0, 'la búsqueda no trae nada');
+    for (const x of sueltas) exige(x.oculta || escrito(x.nombre, x.texto), `${x.nombre}: «${x.texto}» no es un mensaje suyo`);
+    igual(await p.texto('.respuesta h2'), t('respuesta.parecido'), 'el titular de una búsqueda no promete que responda');
+
+    await pregunta('¿Qué reglas tengo?');
+    igual([await p.texto('.respuesta h2'), await p.page.locator('.respuesta .casos > li').count()], [t('respuesta.reglas'), 0], 'las órdenes no se cuentan en códigos');
+
+    // Las agentes también preguntan hablando; dirección habla solo para dar órdenes.
+    if (papel === 'agente') {
+      await p.habla('pregunta');
+      await p.page.getByRole('button', { name: t('habla.ej.vender') }).click();
+      await p.page.locator('.fase-dicho').waitFor();
+      await p.quieta();
+      igual(nombres(await p.casos()), nombres(venden), 'preguntado desde Habla');
+    }
+    return `venden: ${nombres(venden).join(', ')} · prometido sin cumplir: ${prometido.length} · «ático»: ${sueltas.length} frase(s)`;
+  });
+}
+
+/** Cuenta una visita ya escrita la frase y guarda; devuelve lo que la base tiene de nuevo. */
+async function guardaVisita(p, antes) {
+  igual(base().actas.length, antes, 'antes de guardar no hay nada nuevo en la base');
+  exige((await p.manda(p.page.getByRole('button', { name: t('habla.guarda'), exact: true }), /\/visitas$/)) === 200, 'guardar la visita no ha ido bien');
+  const actas = base().actas;
+  igual(actas.length, antes + 1, 'una visita más');
+  igual(await p.texto('.habla-hecho h1'), t('habla.visita.lista'), 'no promete vigilar lo que no vigila');
+  return actas.at(-1);
+}
+const VISITA = 'Vengo de ver el piso de Verdi. Le ha gustado la luz, pero le frena el baño. Le mando el plano el jueves';
+
+for (const [papel, nombre] of [['agente', 'Aina Ficticia'], ['direccion', 'Dora Ficticia']]) {
+  prueba('visita', papel, async (p) => {
+    await p.ficha(nombre);
+    await p.page.getByRole('button', { name: t('mientras.ficha.contar') }).click();
+    await p.page.locator('#habla').waitFor();
+    const antes = base().actas.length;
+    await p.dice(VISITA);
+    igual(await p.page.locator('.habla-caso h2').textContent(), t('habla.visita'), 'lo entiende como visita');
+    const visto = await p.texto('.habla-caso');
+    for (const x of [nombre, 'Le mando el plano el jueves', t('habla.visita.hecha')]) exige(visto.includes(x), `no enseña «${x}»`);
+    exige(!visto.includes(t('habla.te_recuerdo', { dia: '' }).trim()), 'promete recordarlo, y no sabe');
+    await p.page.fill('#piso', 'Verdi');
+    await p.foto('visita-entendida');
+    const a = await guardaVisita(p, antes);
+    igual([a.contacto, a.inmueble, a.ocurrida, a.consentimiento, a.por, a.dictado], [nombre, 'Verdi', 'si', false, papel, VISITA], 'la visita guardada');
+
+    await p.ficha(nombre);
+    const titulos = (await p.page.locator('.historia .visita strong').allTextContents()).map(plano).sort();
+    igual(titulos, base().actas.filter((x) => x.contacto === nombre).map((x) => t('ficha.visita', { piso: x.inmueble })).sort(), 'las visitas de la ficha, sin repetir ninguna');
+    exige((await p.texto('.historia')).includes('Le mando el plano el jueves'), 'la ficha no enseña lo prometido en la visita');
+    await p.foto('visita-ficha');
+    return `${nombre}: «${a.inmueble}», ocurrida ${a.ocurrida}, sin consentimiento, en su ficha con lo prometido`;
+  });
+}
+
+prueba('visita', 'agente', async (p) => {
+  // Contada desde Habla, sin ficha: se dice de quién es, y que al final no se hizo.
+  await p.habla('visita');
+  const antes = base().actas.length;
+  await p.dice('Al final Bru no vino a ver el ático.');
+  exige((await p.texto('.habla-caso')).includes(t('habla.visita.nada')), 'no dice que no ha sacado nada');
+  await p.page.fill('#piso', 'Ático');
+  await p.page.selectOption('#quien', { label: 'Bru Ficticio' });
+  await p.page.getByRole('radio', { name: t('habla.visita.no_hecha') }).click();
+  igual([await p.page.inputValue('#piso'), await p.page.locator('#quien option:checked').textContent()], ['Ático', 'Bru Ficticio'], 'al decir que no se hizo no se pierde lo escrito');
+  await p.foto('visita-suelta');
+  const a = await guardaVisita(p, antes);
+  igual([a.contacto, a.inmueble, a.ocurrida, a.consentimiento], ['Bru Ficticio', 'Ático', 'no', false], 'la visita guardada');
+  await p.ficha('Bru Ficticio');
+  igual((await p.page.locator('.historia .visita strong').allTextContents()).map(plano), [t('ficha.visita.no', { piso: 'Ático' })], 'en su ficha');
+  return 'Bru Ficticio, elegido a mano: visita que no se hizo';
+});
+
+const EJEMPLO = 'Cuando alguien pida una valoración, prepárale el dossier';
+const OTRA_FRASE = 'Cuando prometa algo y no llegue en dos días, déjame escrito un mensaje';
+for (const papel of ['agente', 'direccion']) {
+  prueba('orden', papel, async (p) => {
+    const reglas = () => base().ordenes.length;
+    const intentos = () => base().dictadas.filter((d) => d.por === papel && d.estado).map((d) => [d.frase, d.estado]);
+    const desde = intentos().length;
+    const nuevos = () => intentos().slice(desde);
+    const n = reglas();
+
+    // Lo que no entiende lo dice, con dos que sí entiende a un toque.
+    await p.habla('orden');
+    await p.dice('Que nadie escriba a un cliente después de las ocho');
+    p.esperaba(422);
+    const no = await p.texto('.habla-caso');
+    for (const x of [t('habla.no_se_hacer'), t('mientras.habla.no_se_hacer.nota'), EJEMPLO, OTRA_FRASE]) exige(no.includes(x), `ante lo que no entiende no se lee «${x}»`);
+    igual([nuevos(), reglas()], [[], n], 'no ha quedado nada por confirmar');
+    await p.foto('orden-no_la_entiende');
+
+    // Dictar no crea nada.
+    await p.page.locator('.habla-ejemplos button', { hasText: EJEMPLO }).click();
+    await p.page.locator('.entendido').waitFor();
+    await p.quieta();
+    const entendido = await p.texto('.entendido');
+    exige(entendido.includes('pidió valoración') && entendido.includes('dossier'), `no enseña cómo la ha entendido: «${entendido}»`);
+    igual([nuevos(), reglas()], [[[EJEMPLO, 'pendiente_confirmacion']], n], 'dictada y sin crear');
+    await p.foto('orden-entendida');
+
+    // Cambiar la frase corrige la que había, no deja dos.
+    await p.page.getByRole('button', { name: t('habla.cambio_frase') }).click();
+    await p.dice(OTRA_FRASE);
+    igual([nuevos(), reglas()], [[[EJEMPLO, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
+
+    exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/confirmar$/)) === 200, 'confirmar no ha ido bien');
+    igual(await p.texto('.habla-hecho h1'), t('habla.guardada.sin'), 'dice que queda guardada y sin poner en marcha');
+    await p.foto('orden-guardada');
+    const hecha = base().ordenes.filter((o) => o.frase.startsWith(OTRA_FRASE) && o.duena === papel);
+    // El servidor guarda lo dictado desde la app como orden de quien la dicta, también si es dirección.
+    igual([reglas(), hecha.length, hecha[0]?.oficina], [n + 1, 1, false], 'una regla más, suya');
+    await p.page.getByRole('button', { name: t('habla.ver.regla') }).click();
+    await p.quieta();
+    igual([await p.texto('.regla-frase h1'), await p.texto('.regla-estado'), await p.page.locator('.regla .boton').count()], [`«${hecha[0].frase.replace(/[.]$/, '')}»`, t('regla.sin_activar'), 0], 'la regla, sin botones que no existen');
+    await p.va('veta');
+    igual((await p.page.locator('.regla-fila strong').allTextContents()).sort(), base().ordenes.filter((o) => o.duena === papel || o.oficina).map((o) => o.frase).sort(), 'la lista de órdenes');
+
+    // Dejarla, con su botón o cerrando, la descarta.
+    for (const [como, deja] of [['botón', () => p.page.getByRole('button', { name: t('habla.dejalo') })], ['aspa', () => p.page.locator('.habla header button')]]) {
+      await p.habla('orden');
+      await p.dice(EJEMPLO);
+      await p.page.locator('.entendido').waitFor();
+      exige((await p.manda(deja(), /\/descartar$/)) === 200, `descartar (${como}) no ha ido bien`);
+      igual(nuevos().at(-1), [EJEMPLO, 'descartada'], `dejada con el ${como}`);
+    }
+    igual(reglas(), n + 1, 'descartar no crea nada');
+    return '422 explicado · dictada, corregida y confirmada (por activar, suya) · dos descartadas';
+  });
+}
+
+prueba('equipo', 'direccion', async (p) => {
+  await p.va('hoy');
+  await p.page.locator('.menu-pastilla button', { hasText: t('menu.equipo') }).click();
+  await p.quieta();
+  const n = base().nombres;
+  const vistas = await p.page.locator('.equipo .fila').allInnerTexts();
+  const titulos = (await p.page.locator('.equipo .fila strong').allTextContents()).sort();
+  const hay = Object.entries(n).filter(([papel, nombre]) => nombre || papel === 'direccion').map(([, nombre]) => nombre || t('equipo.sin_nombre')).sort();
+  igual(titulos, hay, 'quién está en el equipo');
+  const sin = Object.entries(n).filter(([papel, nombre]) => !nombre && papel !== 'direccion').length;
+  if (sin) exige((await p.texto('.equipo')).includes(t(`decide.sin_nombre_${sin === 1 ? 1 : 'n'}`, { n: sin }).split(' ').slice(-3).join(' ')), 'no dice cuántas personas no tienen nombre');
+  for (const x of vistas) exige(!/\d/.test(x), `el equipo lleva una cifra por persona: «${plano(x)}»`);
+  exige(vistas.some((x) => x.includes(t('equipo.tu'))), 'no se señala quién mira');
+  exige(await p.page.locator('.menu-pastilla button', { hasText: t('menu.clientes') }).count(), 'dirección ha perdido sus clientes del menú');
+  return `${titulos.join(', ')}${sin ? ` y ${sin} sin nombre` : ''}`;
+});
+
+prueba('reparte', 'direccion', async (p) => {
+  const sueltos = () => Object.entries(base().contactos).filter(([, c]) => c.duena === null).map(([x]) => x).sort();
+  const antes = sueltos();
+  exige(antes.length >= 2, 'hacen falta dos clientes sin nadie');
+  const olga = base().nombres.otra;
+  const elegir = async () => {
+    await p.va('clientes');
+    await p.va('hoy');
+    const nombre = await p.texto('.hoy-ahora .piedra-quien strong');
+    await p.page.getByRole('button', { name: t('decide.elige') }).click();
+    await p.page.locator('.opciones').waitFor();
+    return [nombre, p.page.locator('.opciones button', { hasText: olga })];
+  };
+
+  const [primero, aOlga] = await elegir();
+  await p.foto('reparte-a_quien');
+  const dice = p.page.getByText(t('decide.dado', { nombre: primero.split(' ')[0], a: olga.split(' ')[0] })).first().waitFor({ timeout: 4000 });
+  const enviado = p.manda(aOlga, /\/asignar$/);
+  await dice;
+  exige((await enviado) === 200, 'repartir no ha ido bien');
+  igual([base().contactos[primero].duena, sueltos()], ['otra', antes.filter((x) => x !== primero)], `${primero} queda con ${olga}`);
+
+  // Con la lista a la vista, alguien se lo da antes a otra persona: se dice, y no se pisa.
+  const [segundo, tarde] = await elegir();
+  const estado = await p.page.evaluate(async () => {
+    const { token } = JSON.parse(sessionStorage.veta_v_sesion);
+    const pide = async (ruta, cuerpo) => (await fetch(`/api/v1/${ruta}`, { method: cuerpo ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: cuerpo && JSON.stringify(cuerpo) })).json();
+    const [d, e] = [await pide('decisiones'), await pide('equipo')];
+    const primera = document.querySelector('.hoy-ahora .piedra-quien strong').textContent;
+    return (await pide(`decisiones/${d.decisiones.find((x) => x.nombre === primera).asunto}/asignar`, { a: e.personas.find((x) => x.soy_yo).persona })).lleva ? 'dado' : 'no';
+  });
+  igual(estado, 'dado', 'la otra persona se lo ha quedado');
+  exige((await p.manda(tarde, /\/asignar$/)) === 409, 'debía decir que ya lo lleva alguien');
+  p.esperaba(409);
+  exige((await p.texto()).includes(t('error.ya_tiene')), `no se lee «${t('error.ya_tiene')}»`);
+  await p.foto('reparte-ya_tiene');
+  igual(base().contactos[segundo].duena, 'direccion', 'no se ha pisado');
+  return `${primero} → ${olga} · ${segundo}: «${t('error.ya_tiene')}»`;
 });
 
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
