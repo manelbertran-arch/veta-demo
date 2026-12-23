@@ -97,6 +97,8 @@ const PUERTAS = [
   ['GET', 'equipo', 'equipo'],
   ['PUT', 'cuenta/nombre', 'nombre'],
 ].map(([metodo, molde, capacidad, lee = igual, envia = null, hace = null]) => ({ metodo, trozos: molde.split('/'), capacidad, lee, envia, hace }));
+/** Qué ruta abre cada capacidad: la prueba lo compara con las que hay. */
+export const RUTAS = PUERTAS.map((x) => [`${x.metodo} ${x.trozos.join('/')}`, x.capacidad]);
 const casa = (trozos, ruta) => trozos.length === ruta.length && trozos.every((x, i) => x[0] === ':' || x === ruta[i]);
 
 /** La puerta de una petición, o `null` si hoy no está abierta. */

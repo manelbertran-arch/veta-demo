@@ -7,7 +7,7 @@ import { abreCasa } from './casa.mjs';
 import textos from '../js/idiomas/textos.js';
 import mientras from '../js/idiomas/mientras.js';
 import { CAPACIDADES } from '../js/nucleo/capacidades.js';
-import { atiende, reinicia } from '../js/demo/real/servidor.js';
+import { atiende, reinicia, CENSO } from '../js/demo/real/servidor.js';
 
 const pide = createRequire(import.meta.url);
 let playwright;
@@ -213,6 +213,15 @@ const espera = (p) => p.waitForTimeout(120);
 if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   const donde = 'todo, agente';
   const { p, ctx, ve, mira } = await abre({ base: 'funcional/?todo', papel: 'agente', tema: 'dark', tamano: TAMANOS[0], donde });
+  // Se abren las que tienen ruta y ninguna más; las otras siguen con su punto en #falta.
+  const puertas = await p.evaluate(async () => {
+    const [{ RUTAS }, { puede }, { CAPACIDADES: xs }] = await Promise.all(['real', 'version', 'capacidades'].map((x) => import(`/js/nucleo/${x}.js`)));
+    return xs.filter((x) => x.estado === 'conectar').map((x) => ({ id: x.id, abierta: puede(x.id), rutas: RUTAS.filter((r) => r[1] === x.id).map((r) => r[0]) }));
+  });
+  for (const x of puertas) cierto(x.abierta === x.rutas.some((r) => CENSO.includes(r)), `con ?todo, ${x.id} está ${x.abierta ? 'abierta y no tiene ruta' : 'cerrada y sí la tiene'}`);
+  await ve('falta');
+  for (const x of puertas) cierto((await p.locator(`.cosa-conectar[data-capacidad="${x.id}"]`).count()) === (x.abierta ? 0 : 1), `con ?todo, ${x.id} no está donde toca en #falta`);
+  bien(`con ?todo se abren ${puertas.filter((x) => x.abierta).length} de ${puertas.length}; siguen por venir ${puertas.filter((x) => !x.abierta).map((x) => x.id).join(', ')}`);
   for (const x of ['hoy', 'clientes', 'cliente-jordi', 'veta', 'habla', 'cuenta', 'falta']) { await ve(x); await abreTodo(p); await mira(`#${x} abierta`); }
   await ve('hoy'); await p.click('.vigila .fila-toca'); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
   await ve('clientes'); await p.fill('#busca', '¿Quién habla de la hipoteca?'); await p.click('.pregunta-a-veta'); await p.waitForSelector('.respuesta .cita'); await mira('respuesta');
