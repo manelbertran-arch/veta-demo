@@ -1,0 +1,125 @@
+// Entender una frase, versión de demostración: reglas pequeñas y honestas.
+// En la app conectada esto lo hace el servidor (`POST habla`, `reglas/dictar`, `preguntas`, `visitas`).
+import { L } from './mundo.js';
+import { el, laborable } from './tiempo.js';
+
+export const llano = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
+
+export function intencion(texto) {
+  const s = llano(texto).trim();
+  if (/^(recuerda(me)?|recorda|remind|apunta|que no se me olvide)/.test(s)) return 'recordatorio';
+  if (/(vengo de|acabo de|vinc de|acabo d|hemos visto|hem vist|just (came|showed|saw|visited)|acabamos de)/.test(s)) return 'visita';
+  if (/^(a (los|las|quien|quienes)|als? qu|a qui|cuando|quan |si |siempre|sempre|cada|despues de|despres de|no escribas|no escriguis|que nadie|que ningu|nadie |nobody |when(ever)? (someone|a |any)|if |always|after every|never|don t)/.test(s) && !/\?/.test(s)) return 'orden';
+  if (/\?|^(quien|qui |cuant|quant|cuando|quan|que |donde|on |who|how|when|what|which|cual)/.test(s)) return 'pregunta';
+  return 'nota';
+}
+
+// ── Órdenes: qué la dispara, qué comprueba y qué hace ───────────────────────────────────────
+const DISPARA = [
+  [/valor|tasaci|preu del|worth|valuation/, 'valora', L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'), L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already')],
+  [/no (me |em )?(contest|respon|dig)|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
+  [/volver a ver|repetir (la )?visita|tornar a veure|segunda visita|see (it|a flat|the flat) again|second visit/, 'repite', L('Alguien quiere volver a ver un piso', 'Algú vol tornar a veure un pis', 'Someone wants to see a flat again'), L('Que el piso siga disponible', 'Que el pis segueixi disponible', 'That the flat is still available')],
+  [/visita|visit|viewing/, 'visita', L('Cuentas cómo ha ido una visita', 'Expliques com ha anat una visita', 'You tell me how a visit went'), L('Que el piso tenga propietario', 'Que el pis tingui propietari', 'That the flat has an owner on file')],
+];
+const HACE = [
+  [/dossier/, L('Te deja escrito el mensaje con el dossier', 'Et deixa escrit el missatge amb el dossier', 'Leaves the message with the dossier written')],
+  [/dos horas|dues hores|two times/, L('Te prepara dos horas para proponer', 'Et prepara dues hores per proposar', 'Gets two times ready to offer')],
+  [/resum|informe|summary|report/, L('Te escribe el resumen para el propietario', 'T’escriu el resum per al propietari', 'Writes the summary for the owner')],
+  [/recuerd|recorda|avis|remind|tell me/, L('Te lo pone en Hoy con un mensaje escrito', 'T’ho posa a Avui amb un missatge escrit', 'Puts it in Today with a message ready')],
+  [/manda|envi|escrib|escri|prepar|send|write/, L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written')],
+];
+const LIMITE = /(que nadie|que ningu|no|nunca|mai|nobody|never|don t|do not) (escrib|escrig|write|text|message)/;
+export function interpreta(texto) {
+  const s = llano(texto);
+  if (LIMITE.test(s))
+    return { familia: 'limite', prohibe: true, cuando: L('Cuando toque escribir a un cliente', 'Quan toqui escriure a un client', 'When it’s time to write to a client'), comprueba: L('El día y la hora', 'El dia i l’hora', 'The day and the time'), hace: L('Nada sale en ese rato: espera al siguiente momento bueno', 'No surt res en aquesta estona: espera el següent moment bo', 'Nothing goes out then: it waits for the next good moment'), excepto: [] };
+  const d = DISPARA.find(([r]) => r.test(s));
+  const h = HACE.find(([r]) => r.test(s));
+  if (!d || !h) return null;
+  return { familia: d[1], cuando: d[2], comprueba: d[3], hace: h[1], excepto: [] };
+}
+export const FAMILIAS = {
+  valora: /valor|precio tendr|valer|val hoy|preu/,
+  calla: /ya te digo|et dic alguna|t.?escric/,
+  repite: /again|visitar|disponible/,
+  visita: /agradat|gusto mucho|loved/,
+};
+
+// ── Preguntas: se contestan enseñando lo que hay escrito ────────────────────────────────────
+const VACIAS = new Set('que quien quienes cual cuales cuando cuanto cuantos donde como para por con sin los las una uno unos unas del este esta estos estas mes semana hoy ayer dijo dije dice sobre tengo tiene hay algo alguien amb qui quan quant quants sense dels les una aquest aquesta avui ahir who what when which where how many has have did the for and with about this that from month week today anyone asked pedido demanat pide'.split(' '));
+const SINONIMOS = { valoracion: 'valora', valoracio: 'valora', valuation: 'valora', precio: 'preci', terrace: 'terra', terraza: 'terra', terrassa: 'terra', papeles: 'cedula', documentos: 'cedula', bank: 'banc', banco: 'banc', hipoteca: 'hipotec', lift: 'ascensor', visitas: 'visit', visita: 'visit' };
+
+const LETRA = [['', '', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis'], ['', '', 'Dues', 'Tres', 'Quatre', 'Cinc', 'Sis'], ['', '', 'Two', 'Three', 'Four', 'Five', 'Six']];
+export function responde(texto, mundo) {
+  const s = llano(texto);
+  const nombrado = Object.values(mundo.clientes).find((c) => s.includes(llano(c.nombre.split(' ')[0])));
+  const palabras = s.split(/[^a-z0-9]+/).filter((p) => p.length > 3 && !VACIAS.has(p)).map((p) => SINONIMOS[p] || p.slice(0, 7));
+  const nombrePropio = nombrado && llano(nombrado.nombre.split(' ')[0]).slice(0, 7);
+  const claves = palabras.filter((p) => p !== nombrePropio && !/^(promet|quede|dije|promis)/.test(p));
+  const prometi = /promet|quede|vaig quedar|promise|dije|vaig dir/.test(s);
+  const halladas = [];
+  for (const c of Object.values(mundo.clientes)) {
+    if (nombrado && c !== nombrado) continue;
+    const filas = mundo.mensajes[c.id];
+    const buenas = filas.filter((m) => {
+      if (prometi && m.de !== 'agente') return false;
+      if (!prometi && m.de !== 'contacto') return false;
+      return claves.length ? claves.some((k) => llano(m.texto).includes(k)) : !!nombrado;
+    });
+    const m = buenas[buenas.length - 1];
+    if (m) halladas.push({ cliente: c.id, nombre: c.nombre, texto: null, cita: { texto: m.texto, fecha: m.fecha, mensaje: m.id, chat: c.id, de: m.de } });
+  }
+  halladas.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
+  const n = halladas.length;
+  return {
+    intencion: 'buscar',
+    titular: n === 0
+      ? L('No he encontrado nada escrito sobre eso.', 'No he trobat res escrit sobre això.', 'I found nothing written about that.')
+      : n === 1
+        ? L('Una persona lo ha escrito.', 'Una persona ho ha escrit.', 'One person wrote about it.')
+        : L(`${LETRA[0][n] ?? n} personas lo han escrito.`, `${LETRA[1][n] ?? n} persones ho han escrit.`, `${LETRA[2][n] ?? n} people wrote about it.`),
+    respuestas: halladas.slice(0, 6),
+    nota: n ? L('Solo lo que está escrito en tus chats.', 'Només el que hi ha escrit als teus xats.', 'Only what is written in your chats.') : null,
+  };
+}
+
+// ── Una visita contada en voz alta ──────────────────────────────────────────────────────────
+const DIAS = [
+  /domingo|diumenge|sunday/, /lunes|dilluns|monday/, /martes|dimarts|tuesday/, /miercoles|dimecres|wednesday/,
+  /jueves|dijous|thursday/, /viernes|divendres|friday/, /sabado|dissabte|saturday/,
+];
+export function queDia(texto) {
+  const s = llano(texto);
+  if (/pasado manana|dema passat|day after tomorrow/.test(s)) return 2;
+  if (/\bmanana\b|\bdema\b|tomorrow/.test(s) && !/por la manana|al mati|in the morning/.test(s)) return 1;
+  if (/\bhoy\b|\bavui\b|today/.test(s)) return 0;
+  const i = DIAS.findIndex((r) => r.test(s));
+  if (i < 0) return null;
+  for (let n = 1; n < 8; n++) if (new Date(el(n, '12:00')).getUTCDay() === i) return n;
+  return null;
+}
+export const quienEs = (texto, mundo) => Object.values(mundo.clientes).find((c) => llano(texto).includes(llano(c.nombre.split(' ')[0]))) || null;
+
+export function acta(texto, mundo) {
+  const frases = texto.split(/(?<=[.!?])\s+|,\s+(?=pero|però|but)/i).map((x) => x.trim()).filter(Boolean);
+  const valorado = [];
+  const frena = [];
+  const promesas = [];
+  for (const f of frases) {
+    const s = llano(f);
+    if (/(le mando|le enviar|le mandar|he quedado|le llamo|li envio|li enviar|he quedat|li truc|i ll send|i will send|i ll call|promised)/.test(s)) {
+      const n = queDia(f);
+      promesas.push({ texto: f, cuando: n == null ? null : el(n, '19:00') });
+    } else if (/(no le|le frena|le preocupa|falta|pero|no li|el frena|li preocupa|pero|but|worried|missing|echa de menos|troba a faltar)/.test(s)) frena.push(f);
+    else if (/(gusta|gustado|encanta|agrada|agradat|encanten|loved|liked|likes)/.test(s)) valorado.push(f);
+  }
+  const c = quienEs(texto, mundo);
+  const piso = /verdi/i.test(texto) ? 'Verdi' : /sants/i.test(texto) ? 'Sants' : /poblenou/i.test(texto) ? 'Poblenou' : /gervasi|ático|àtic/i.test(texto) ? 'Sant Gervasi' : /olla|torrent/i.test(texto) ? 'Torrent de l’Olla' : null;
+  return { inmueble: piso, cliente: c?.id ?? null, nombre: c?.nombre ?? null, valorado, frena, promesas, dictado: texto };
+}
+export function recordatorio(texto, mundo) {
+  const n = queDia(texto);
+  const c = quienEs(texto, mundo);
+  const limpio = texto.replace(/^(recuérdame|recuerda|recorda['’]?m|recorda|remind me( to)?|apunta)\s*(que|de)?\s*/i, '').replace(/[.]$/, '');
+  return { texto: limpio.charAt(0).toUpperCase() + limpio.slice(1), cuando: el(n ?? laborable(1), '09:00'), cliente: c?.id ?? null, nombre: c?.nombre ?? null };
+}

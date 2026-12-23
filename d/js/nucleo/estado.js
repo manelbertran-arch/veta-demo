@@ -1,0 +1,162 @@
+// El estado que comparte toda la app: preferencias, sesión, ruta, avisos y hojas.
+import { useState, useEffect } from '../vendor/preact-htm.js';
+
+const CLAVE_PREF = 'veta_d_pref';
+const CLAVE_SESION = 'veta_d_sesion'; // solo sessionStorage: el token nunca queda en el teléfono
+
+const lee = (caja, clave) => {
+  try {
+    return JSON.parse(caja.getItem(clave) || 'null');
+  } catch {
+    return null;
+  }
+};
+const guarda = (caja, clave, valor) => {
+  try {
+    if (valor == null) caja.removeItem(clave);
+    else caja.setItem(clave, JSON.stringify(valor));
+  } catch {
+    /* sin almacenamiento, la app funciona igual: solo no recuerda */
+  }
+};
+const cajas = () => {
+  try {
+    return { local: window.localStorage, sesion: window.sessionStorage };
+  } catch {
+    return { local: null, sesion: null };
+  }
+};
+
+const { local, sesion } = cajas();
+const pref = (local && lee(local, CLAVE_PREF)) || {};
+const guardada = (sesion && lee(sesion, CLAVE_SESION)) || null;
+const IDIOMAS = ['es', 'ca', 'en'];
+const delNavegador = (navigator.language || 'es').slice(0, 2);
+
+export const estado = {
+  idioma: IDIOMAS.includes(pref.idioma) ? pref.idioma : IDIOMAS.includes(delNavegador) ? delNavegador : 'es',
+  tema: ['noche', 'papel'].includes(pref.tema) ? pref.tema : 'auto',
+  sesion: guardada, // { token, yo } — en la demostración, token = 'demo'
+  aviso: null,
+  hoja: null,
+};
+
+const oyentes = new Set();
+export function cambia(trozo) {
+  Object.assign(estado, trozo);
+  if ('idioma' in trozo || 'tema' in trozo) {
+    if (local) guarda(local, CLAVE_PREF, { idioma: estado.idioma, tema: estado.tema });
+    pintaTema();
+    document.documentElement.lang = estado.idioma;
+  }
+  if ('sesion' in trozo && sesion) guarda(sesion, CLAVE_SESION, estado.sesion);
+  oyentes.forEach((f) => f());
+}
+
+/** Vuelve a pintar quien lo usa cuando cambia el estado común. */
+export function usaEstado() {
+  const [, pinta] = useState(0);
+  useEffect(() => {
+    const f = () => pinta((n) => n + 1);
+    oyentes.add(f);
+    return () => oyentes.delete(f);
+  }, []);
+  return estado;
+}
+
+// ── Tema ────────────────────────────────────────────────────────────────────────────────────
+const oscuro = window.matchMedia('(prefers-color-scheme: dark)');
+export function pintaTema() {
+  const raiz = document.documentElement;
+  const deFuera = raiz.getAttribute('data-theme'); // quien aloja la página también puede decidirlo
+  const t = estado.tema === 'auto' ? ((deFuera ? deFuera === 'dark' : oscuro.matches) ? 'noche' : 'papel') : estado.tema;
+  raiz.setAttribute('data-tema', t);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'noche' ? '#0B0A08' : '#F4EFE6');
+}
+oscuro.addEventListener?.('change', pintaTema);
+new MutationObserver(pintaTema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ── Rutas: `#nombre` o `#nombre-id` ─────────────────────────────────────────────────────────
+export function ruta() {
+  const [nombre, ...resto] = decodeURIComponent(location.hash.slice(1)).split('-');
+  return { nombre: nombre || 'hoy', id: resto[0] || null, extra: resto[1] || null };
+}
+let pasos = 0;
+export function ve(nombre, id, extra) {
+  const nueva = `#${[nombre, id, extra].filter(Boolean).join('-')}`;
+  if (nueva === (location.hash || '#hoy')) return;
+  pasos += 1;
+  location.hash = nueva;
+}
+/** Atrás de verdad si venimos de dentro; si no, al sitio del que cuelga la pantalla. */
+export function vuelve(padre = 'hoy') {
+  if (pasos > 0) {
+    pasos -= 1;
+    history.back();
+  } else location.replace(`#${padre}`);
+}
+export function usaRuta() {
+  const [r, pon] = useState(ruta);
+  useEffect(() => {
+    const f = () => pon(ruta());
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  return r;
+}
+
+// ── Hojas y avisos ──────────────────────────────────────────────────────────────────────────
+export const abreHoja = (hoja) => cambia({ hoja });
+export const cierraHoja = () => cambia({ hoja: null });
+
+let pendiente = null; // lo último hecho, que todavía se puede deshacer
+const SEGUNDOS = 6;
+
+/** Confirma ya lo que esté esperando su «Deshacer». */
+export function confirmaPendiente() {
+  if (!pendiente) return;
+  const p = pendiente;
+  pendiente = null;
+  clearTimeout(p.reloj);
+  p.hacer?.();
+}
+export function avisa(texto, { tono, segundos = 3.4 } = {}) {
+  confirmaPendiente();
+  const aviso = { texto, tono, id: Math.random() };
+  cambia({ aviso });
+  setTimeout(() => estado.aviso === aviso && cambia({ aviso: null }), segundos * 1000);
+}
+/** Todo gesto se puede deshacer: se ve hecho al momento y se manda cuando pasa el margen. */
+export function hazConMargen({ texto, hacer, deshacer }) {
+  confirmaPendiente();
+  const aviso = { texto, id: Math.random(), deshacer: true };
+  const p = { hacer, deshacer };
+  p.reloj = setTimeout(() => {
+    if (pendiente === p) {
+      pendiente = null;
+      if (estado.aviso === aviso) cambia({ aviso: null });
+      hacer?.();
+    }
+  }, SEGUNDOS * 1000);
+  pendiente = p;
+  cambia({ aviso });
+}
+export function deshaz() {
+  const p = pendiente;
+  pendiente = null;
+  if (p) clearTimeout(p.reloj);
+  cambia({ aviso: null });
+  p?.deshacer?.();
+}
+addEventListener('pagehide', confirmaPendiente);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && confirmaPendiente());
+
+/** Una vibración mínima al cerrar algo, donde el teléfono la tenga. */
+export const toque = (ms = 8) => {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* no pasa nada */
+  }
+};
+export const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

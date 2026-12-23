@@ -1,0 +1,68 @@
+// Hoy (agente): una cosa cada vez. El primer asunto abierto; el resto, en una línea.
+import { html, useState } from '../vendor/preact-htm.js';
+import { t, tn, saludo, breve, dia, hora, enLetra } from '../nucleo/texto.js';
+import { usaDatos, pide, gesto } from '../nucleo/datos.js';
+import { usaEstado, ve } from '../nucleo/estado.js';
+import { Icono } from '../nucleo/iconos.js';
+import { Cabecera, Avatar, Boton, Cita, Fila, Cargando, Tropiezo, primero } from '../piezas/comunes.js';
+import { Piedra, Losa, motivoDe } from '../piezas/piedra.js';
+import { Hilo } from '../piezas/veta.js';
+
+const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
+let elegida = null;
+
+/** Lo que vigila Veta: se abre en el sitio, con su frase, y se cierra con un toque. */
+export function Vigilado({ x, conHilo = true }) {
+  const [abierto, pon] = useState(false);
+  const cierra = (como) => gesto({
+    texto: t(como === 'cumplida' ? 'vigilo.cumplido' : 'vigilo.cerrado'),
+    manda: () => pide('POST', `vigilo/${x.id}/cerrar`, { como, ...(como === 'ya_no_aplica' ? { motivo: t('vigilo.motivo') } : {}) }),
+  });
+  const cuando = x.cuando && (x.vencida ? t('vigilo.vencio', { dia: dia(x.cuando) }) : dia(x.cuando));
+  return html`<li class=${`fila vigila${abierto ? ' abierta' : ''}`}>
+    <button type="button" class="fila-toca" aria-expanded=${abierto} onClick=${() => pon(!abierto)}>
+      ${conHilo && html`<${Avatar} nombre=${x.nombre} vigila=${true} />`}
+      <span class="fila-texto">${conHilo ? html`<strong>${x.nombre || t(x.cliente ? 'sin_nombre' : 'vigilo.para_ti')}</strong><em>${x.linea}</em>` : html`<strong class="suave">${x.linea}</strong>`}</span>
+      ${cuando && html`<time class=${x.vencida ? 'tono-mal' : ''}>${cuando}</time>`}</button>
+    ${abierto && html`<div class="vigila-dentro">${x.cita && html`<${Cita} cita=${x.cita} mia=${x.de === 'yo'} />`}
+      ${!!x.puede?.length && html`<div class="vigila-acciones"><${Boton} tipo="tinta" icono="hecho" onClick=${() => cierra('cumplida')}>${t('vigilo.hecho')}<//>
+        <${Boton} onClick=${() => cierra('ya_no_aplica')}>${t('vigilo.no_aplica')}<//></div>`}</div>`}</li>`;
+}
+
+export function Hoy() {
+  const { sesion } = usaEstado();
+  const [, pinta] = useState(0);
+  const repinta = () => pinta((n) => n + 1);
+  const hoy = usaDatos('hoy');
+  const vigilo = usaDatos('vigilo');
+  const hecho = usaDatos('hoy/hecho');
+  const [verHecho, ponVerHecho] = useState(false);
+
+  if (hoy.cargando) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Cargando} /></div>`;
+  if (!hoy.datos) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Tropiezo} ...${hoy} /></div>`;
+
+  const quedan = hoy.datos.tarjetas.filter((x) => !ocultas.has(x.id));
+  const primera = quedan.find((x) => x.id === elegida) || quedan[0];
+  const resto = quedan.filter((x) => x !== primera);
+  const cosas = vigilo.datos?.cosas || [];
+  const hechas = hecho.datos?.hechas || [];
+  const elige = (id) => {
+    elegida = id;
+    repinta();
+    requestAnimationFrame(() => document.querySelector('.hoy-ahora')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
+  return html`<div class="pagina hoy">
+    <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${tn('hoy.esperan', quedan.length)} />
+    <div class="hoy-ahora">${primera
+      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
+      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2>${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
+    <div class="hoy-lista">
+      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${motivoDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}</ul></section>`}
+      ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} semilla="vigilo" modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}
+      ${!!hechas.length && html`<section class="tramo hecho"><button type="button" class="hecho-toca" aria-expanded=${verHecho} onClick=${() => ponVerHecho(!verHecho)}>
+        <span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span><strong>${tn('hoy.hecho', hechas.length)}</strong><${Icono} de="baja" tam="18" /></button>
+        ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)} />`)}</ul>`}</section>`}
+    </div></div>`;
+}
+export { enLetra, ve };

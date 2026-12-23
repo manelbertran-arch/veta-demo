@@ -1,0 +1,172 @@
+/* Veta · piezas. */
+
+/* ── La veta ─────────────────────────────────────────────────────────────────────────────── */
+.oro-0{stop-color:#8A6128}.oro-1{stop-color:#D9AE62}.oro-2{stop-color:#FFF0C9}.oro-3{stop-color:#C08D3E}.oro-4{stop-color:#F2D59B}.oro-5{stop-color:#B07C31}.oro-6{stop-color:#E7C584}
+.veta-halo{fill:none;stroke:#E2A94A;stroke-width:12;stroke-linejoin:round;opacity:.1}
+.veta-sombra{fill:#000;opacity:.55}
+.veta-canto{fill:#FFF3D2;opacity:.28}
+.veta-luz{fill:none;stroke:#FFF7E0;stroke-width:.7;opacity:.75}
+.grieta{position:relative;pointer-events:none}
+.grieta svg{position:absolute;inset:0;overflow:visible;animation:traza .9s .12s var(--curva) backwards}
+.hilo{position:absolute;left:0;top:0;bottom:0;width:46px;pointer-events:none;z-index:0}
+.hilo svg{position:absolute;left:0;top:0;overflow:visible;animation:traza-abajo 1.1s .25s var(--curva) backwards}
+.veta-puntos{fill:none;stroke:var(--oro);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.1 7.4}
+[data-tema=papel] .hilo .oro-2{stop-color:#EBCB8C}[data-tema=papel] .hilo .oro-4{stop-color:#D9AE62}[data-tema=papel] .hilo .veta-luz{opacity:.3}
+.marca path{fill:var(--oro)}
+
+/* ── La piedra ───────────────────────────────────────────────────────────────────────────── */
+.piedra{display:grid;grid-template-rows:1fr;position:relative;color:var(--p-tinta);--tinta:var(--p-tinta);--tinta-2:var(--p-tinta-2);--tinta-3:var(--p-tinta-3)}
+.piedra-dentro{position:relative;overflow:hidden;overflow:clip;border-radius:30px;background:var(--p-fondo) url(../assets/piedra.webp) center/cover;box-shadow:inset 0 1px 0 rgba(255,250,238,.16),inset 0 0 0 1px rgba(255,250,238,.05),var(--sombra)}
+.piedra-arriba{padding:18px 20px 0}
+.piedra-abajo{padding:4px 20px 14px}
+.piedra h2{font-size:clamp(25px,7vw,30px);line-height:1.1;margin:14px 0 15px}
+.piedra h3{font-size:23px;line-height:1.15;margin:4px 0 8px}
+.piedra-quien{display:flex;align-items:center;gap:11px;min-height:44px;margin:-2px 0 0 -2px;padding-right:8px;border-radius:24px}
+.piedra-quien strong{font-weight:600;font-size:17px}
+.piedra-quien .icono{color:var(--p-tinta-3);margin-left:-6px}
+.piedra-rotulo{display:block;color:var(--p-oro);font-size:15px;font-weight:600;margin-bottom:7px}
+.piedra-borrador{font-size:18px;line-height:1.46;white-space:pre-wrap;overflow-wrap:anywhere}
+.piedra-aviso{color:var(--p-tinta-2);font-size:15px;margin-top:12px}
+/* La acción principal no se pierde nunca: si la piedra es más alta que la pantalla, se queda al alcance del pulgar. */
+.piedra-accion{position:sticky;bottom:calc(94px + var(--inf));z-index:3;margin:4px -20px 0;padding:16px 20px 0;background:linear-gradient(rgba(23,22,20,0),rgba(23,22,20,.94) 30px);border-radius:0 0 30px 30px}
+.piedra-nota{color:var(--p-tinta-3);font-size:14.5px;text-align:center;margin-top:10px}
+.piedra-nota.izquierda{text-align:left;margin:0 0 12px}
+.piedra-otros{display:flex;justify-content:space-between;align-items:center;margin:8px -8px 0}
+.piedra-otros button{min-height:48px;padding:0 9px;color:var(--p-tinta-2);font-size:15.5px;font-weight:500;border-radius:14px;white-space:nowrap;display:grid;place-items:center;transition:color .2s,background .2s}
+.piedra-otros button:active{background:var(--p-capa);color:var(--p-tinta)}
+.piedra-mas{width:48px}
+.piedra-campo{background:var(--p-capa);border-radius:20px;padding:14px 16px;font-size:18px;line-height:1.46;color:var(--p-tinta);caret-color:var(--p-oro);box-shadow:inset 0 0 0 1.5px rgba(232,198,131,.55);max-height:46vh;overflow:auto}
+.piedra-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}
+.piedra-dos .boton-oro{margin:0}
+.piedra-lista{display:grid;gap:8px;margin-bottom:10px}
+.piedra-lista button{width:100%;min-height:54px;padding:10px 18px;border-radius:18px;background:var(--p-capa);font-weight:500;font-size:16.5px;transition:background .2s}
+.piedra-lista button:active{background:rgba(255,247,232,.16)}
+.piedra-fase{animation:aparece .3s}
+.piedra-fin h2{margin:26px 0 22px;font-size:clamp(30px,8.6vw,38px)}
+.piedra-fin .piedra-abajo h2{margin:18px 0 10px}
+.piedra-fin p{color:var(--p-tinta-2);margin-bottom:22px}
+/* Al cerrar: la piedra se abre por la veta y se recoge. */
+.piedra-cierra{animation:recoge .46s .06s cubic-bezier(.5,0,.2,1) forwards;pointer-events:none}
+.piedra-cierra .piedra-arriba{animation:parte-arriba .46s cubic-bezier(.4,0,.2,1) forwards}
+.piedra-cierra .piedra-abajo{animation:parte-abajo .46s cubic-bezier(.4,0,.2,1) forwards}
+.piedra-cierra .grieta{animation:estalla .46s cubic-bezier(.3,0,.2,1) forwards}
+@keyframes recoge{40%{grid-template-rows:1fr;opacity:1}to{grid-template-rows:0fr;opacity:0}}
+@keyframes parte-arriba{to{transform:translateY(-26px);opacity:0}}
+@keyframes parte-abajo{to{transform:translateY(30px);opacity:0}}
+@keyframes estalla{45%{transform:scaleY(2.6);filter:brightness(1.5)}to{transform:scaleY(5);opacity:0;filter:brightness(1.8)}}
+
+/* ── Botones ─────────────────────────────────────────────────────────────────────────────── */
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:0 20px;border-radius:26px;font-weight:600;font-size:16.5px;line-height:1.15;text-align:center;transition:transform .18s var(--curva),background .2s,opacity .2s}
+.boton:active{transform:scale(.975)}
+.boton:disabled{opacity:.5;cursor:default}
+.boton.ancho{width:100%}
+.boton-oro{min-height:58px;border-radius:30px;background:var(--boton-oro);color:var(--boton-tinta);font-weight:700;font-size:17.5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 24px -14px rgba(217,174,98,.9)}
+.boton-tinta{background:var(--tinta);color:var(--fondo)}
+.boton-linea{box-shadow:inset 0 0 0 1.5px var(--raya)}
+.boton-piedra{min-height:58px;border-radius:30px;background:var(--p-capa);color:var(--p-tinta)}
+.boton-suave{background:var(--capa-2)}
+.redondo{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background .2s}
+.redondo:active{background:var(--capa-2)}
+
+/* ── Caras ───────────────────────────────────────────────────────────────────────────────── */
+.avatar{position:relative;z-index:1;flex:none;width:var(--t);height:var(--t);border-radius:50%;display:grid;place-items:center;background:var(--capa-2);color:var(--tinta-2);overflow:hidden}
+.avatar b{font:500 calc(var(--t)*.34)/1 var(--titular);letter-spacing:.01em}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.tramo .avatar{box-shadow:0 0 0 4px var(--fondo)}
+.avatar-vigila{overflow:visible}
+.avatar-vigila img{border-radius:50%}
+.piedra .avatar{background:rgba(255,247,232,.14);color:var(--p-tinta)}
+
+/* ── Lo que escribió alguien ─────────────────────────────────────────────────────────────── */
+.cita{display:block;width:fit-content;max-width:min(94%,520px);text-align:left;background:var(--capa);border-radius:6px 21px 21px 21px;padding:12px 16px 10px;font-size:16.5px;line-height:1.42;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--raya)}
+.cita small{display:block;margin-top:5px;font-size:13.5px;color:var(--tinta-3)}
+.cita small i{font-style:normal;font-weight:600;color:var(--tinta-2);margin-left:4px;white-space:nowrap}
+.cita-mia{margin-left:auto;border-radius:21px 6px 21px 21px;background:var(--capa-2);box-shadow:none}
+.cita-piedra{background:var(--p-capa);box-shadow:none}
+.cita-piedra.cita-mia{background:rgba(255,247,232,.15)}
+.cita-oculta{display:flex;align-items:center;gap:7px;color:var(--tinta-3);font-size:15px}
+
+/* ── Listas ──────────────────────────────────────────────────────────────────────────────── */
+.fila{position:relative}
+.fila-toca{display:flex;align-items:center;gap:13px;width:100%;min-height:70px;padding:9px 0;border-radius:18px}
+.fila-toca:disabled{cursor:default}
+.fila-texto{flex:1;display:block}
+.fila-texto strong{display:block;font-weight:600;font-size:17px;line-height:1.25}
+.fila-texto .suave{font-weight:500}
+.fila-texto em{display:block;font-style:normal;color:var(--tinta-2);font-size:15.5px;line-height:1.35;margin-top:1px}
+.fila time{flex:none;align-self:flex-start;margin-top:13px;color:var(--tinta-3);font-size:14px;font-variant-numeric:tabular-nums}
+.tono-mal{color:var(--mal)!important}
+.tramo{position:relative;padding-top:30px}
+.tramo h2{position:relative;z-index:1;padding:0 0 4px 59px}
+.tramo-nota{padding-left:59px;color:var(--tinta-2);font-size:15.5px;margin-bottom:4px}
+.tramo .hilo{top:6px}
+.vigila-dentro{padding:2px 0 16px 59px;animation:entra .3s var(--curva)}
+.vigila-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vigila-acciones .boton{min-height:46px;padding:0 16px;font-size:15.5px}
+.hecho-toca{display:flex;align-items:center;gap:13px;width:100%;min-height:60px;color:var(--tinta-2)}
+.hecho-toca strong{font-weight:500;flex:1}
+.hecho-toca>.icono{transition:transform .3s var(--curva)}
+.hecho-toca[aria-expanded=true]>.icono{transform:rotate(180deg)}
+.hecho-sello{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--oro-velo);color:var(--oro-letra);flex:none}
+.hecho ul{animation:entra .3s var(--curva)}
+
+.grupo{padding-top:30px}
+.grupo>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px}
+.grupo>header h2{flex:1}
+.grupo>header p{flex-basis:100%;color:var(--tinta-2);font-size:15.5px}
+
+/* ── Barras ──────────────────────────────────────────────────────────────────────────────── */
+.cabecera{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 14px;padding:10px 0 20px}
+.cabecera p{grid-column:1/3;color:var(--tinta-2);font-size:17.5px}
+.cabecera-yo{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;margin-right:-3px}
+.barra{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;height:calc(58px + var(--sup));padding-top:var(--sup);margin:0 -10px 4px;background:linear-gradient(var(--fondo) 72%,transparent)}
+.barra-titulo{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra-derecha{display:flex;gap:4px;align-items:center}
+
+/* ── Avisos y hojas ──────────────────────────────────────────────────────────────────────── */
+.avisos{position:fixed;left:0;right:0;bottom:calc(96px + var(--inf));z-index:70;display:grid;place-items:center;padding:0 16px;pointer-events:none}
+.aviso{pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:480px;min-height:52px;padding:6px 8px 6px 20px;border-radius:26px;background:#1B1915;color:#F6F0E4;font-size:15.5px;line-height:1.3;box-shadow:0 0 0 1px rgba(255,244,220,.12),0 18px 40px -14px rgba(0,0,0,.6);animation:entra .34s var(--rebote)}
+.aviso span{padding:6px 12px 6px 0}
+.aviso button{min-height:44px;padding:0 14px;border-radius:22px;color:#E8C683;font-weight:700;white-space:nowrap}
+.hoja-fondo{position:fixed;inset:0;z-index:60;background:rgba(8,6,3,.5);display:grid;align-items:end;justify-items:center;animation:aparece .25s}
+.hoja{width:100%;max-width:560px;max-height:88dvh;overflow:auto;background:var(--fondo);border-radius:30px 30px 0 0;padding:0 20px calc(22px + var(--inf));outline:0;animation:sube .42s var(--curva);transition:transform .25s var(--curva);box-shadow:0 0 0 1px var(--raya)}
+.hoja-asa{display:grid;place-items:center;height:30px;margin:0 -20px;touch-action:none;position:sticky;top:0;background:inherit;z-index:2}
+.hoja-asa i{width:40px;height:5px;border-radius:3px;background:var(--raya)}
+.hoja h2{font-size:25px;margin:4px 0 6px}
+.hoja-nota{color:var(--tinta-2);margin-bottom:8px}
+.opciones li+li{border-top:1px solid var(--raya)}
+.opciones button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0}
+.opciones strong{display:block;font-weight:600}
+.opciones em{display:block;font-style:normal;color:var(--tinta-2);font-size:15px;line-height:1.35}
+.opcion-icono{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--capa-2);flex:none}
+.elige{display:flex;padding:4px;border-radius:26px;background:var(--capa-2)}
+.elige button{flex:1;min-height:46px;padding:0 10px;border-radius:23px;text-align:center;font-weight:500;font-size:15.5px;color:var(--tinta-2);transition:background .25s,color .25s}
+.elige button[aria-checked=true]{background:var(--capa);color:var(--tinta);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+
+/* ── Esperas y huecos ────────────────────────────────────────────────────────────────────── */
+.esperando{display:grid;gap:12px;padding:24px 0}
+.esperando i{height:70px;border-radius:22px;background:var(--capa-2);animation:respira 1.6s infinite ease-in-out}
+.esperando i:first-of-type{height:190px;border-radius:30px}
+.vacio{padding:34px 0;color:var(--tinta-2)}
+.vacio h2{color:var(--tinta);margin-bottom:8px}
+.vacio .boton{margin-top:16px}
+
+/* ── WhatsApp de la demostración ─────────────────────────────────────────────────────────── */
+.wa{position:fixed;inset:0;z-index:65;background:rgba(8,6,3,.55);display:grid;place-items:end center;outline:0;animation:aparece .2s}
+.wa-caja{width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#ECE5DB;color:#14110B;animation:sube .4s var(--curva)}
+.wa header{display:flex;align-items:center;gap:10px;padding:calc(8px + var(--sup)) 14px 8px 6px;background:#F7F4EF;box-shadow:0 1px 0 rgba(0,0,0,.09)}
+.wa header button{width:44px;height:44px;display:grid;place-items:center}
+.wa header strong{display:block;font-weight:600;line-height:1.2}.wa header em{font-style:normal;font-size:13.5px;color:#655E50}
+.wa-hilo{flex:1;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:18px 12px}
+.wa-hilo p{align-self:flex-start;max-width:82%;background:#fff;border-radius:4px 16px 16px 16px;padding:8px 12px 6px;font-size:16px;line-height:1.38;overflow-wrap:anywhere}
+.wa-hilo .yo{align-self:flex-end;background:#D6EFCB;border-radius:16px 4px 16px 16px}
+.wa-hilo small{display:block;text-align:right;font-size:12px;color:#5F6B58;margin-top:2px}.wa-hilo small b{color:#1F7DB5}
+.wa-hilo .nuevo{animation:sale .5s var(--rebote)}
+@keyframes sale{from{opacity:0;transform:translateY(60px) scale(.94)}}
+.wa footer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px}
+.wa footer p{flex:1;background:#fff;border-radius:22px;padding:11px 16px;font-size:16px;line-height:1.38;max-height:34vh;overflow:auto;min-height:46px}
+.wa footer button{width:48px;height:48px;border-radius:50%;background:#1D7F4B;color:#fff;display:grid;place-items:center;flex:none}
+.wa footer:not(.vacio-ya) button{animation:late 1.8s 1s infinite}
+@keyframes late{50%{box-shadow:0 0 0 9px rgba(29,127,75,.18)}}
+.wa-nota{text-align:center;font-size:13.5px;color:#5C5547;padding:2px 20px calc(12px + var(--inf))}
+@media (min-width:760px){.wa{place-items:center}.wa-caja{height:min(760px,92vh);border-radius:30px;overflow:hidden}.hoja-fondo{align-items:center}.hoja{border-radius:30px;animation-name:entra}}

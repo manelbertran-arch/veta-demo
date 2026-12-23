@@ -1,0 +1,12 @@
+// Lo que contesta Veta a una pregunta: un titular y las frases donde lo ha leído. Sin frase, no hay respuesta.
+import { html } from '../vendor/preact-htm.js';
+import { t } from '../nucleo/texto.js';
+import { ve } from '../nucleo/estado.js';
+import { Icono } from '../nucleo/iconos.js';
+import { Avatar, Cita } from './comunes.js';
+
+export const Casos = ({ casos, accion }) => html`<ul class="casos">${casos.map((c, i) => html`<li key=${i}>
+  <button type="button" class="caso-quien" disabled=${!c.cliente} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="34" /><strong>${c.nombre || t('sin_nombre')}</strong>${c.cliente && html`<${Icono} de="sigue" tam="16" />`}</button>
+  ${c.texto && html`<p>${c.texto}</p>`}<${Cita} cita=${c.cita} />${accion?.(c)}</li>`)}</ul>`;
+
+export const Respuesta = ({ datos }) => html`<section class="respuesta"><h2>${datos.titular}</h2><${Casos} casos=${datos.respuestas} />${datos.nota && html`<p class="nota-pie">${datos.nota}</p>`}</section>`;

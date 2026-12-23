@@ -1,0 +1,59 @@
+/* Veta · base. Tinta, papel y un solo oro. El oro significa una cosa: lo que Veta ha hecho. */
+@font-face{font-family:Clash;src:url(../fonts/ClashDisplay-Variable.woff2) format("woff2");font-weight:200 700;font-display:swap;
+  /* El espacio, ¡ y ¿ salen de Satoshi: los de Clash son demasiado estrechos o no están. */
+  unicode-range:U+0021-00A0,U+00A2-00BE,U+00C0-024F,U+2010-2027,U+2030-205E,U+20AC}
+@font-face{font-family:Satoshi;src:url(../fonts/Satoshi-Variable.woff2) format("woff2");font-weight:300 900;font-display:swap}
+
+:root{
+  --letra:Satoshi,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --titular:Clash,Satoshi,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --curva:cubic-bezier(.16,.84,.34,1);
+  --rebote:cubic-bezier(.34,1.46,.44,1);
+  --sup:env(safe-area-inset-top,0px);
+  --inf:env(safe-area-inset-bottom,0px);
+  --lado:max(16px,env(safe-area-inset-left,0px));
+  /* La piedra es la misma en los dos temas. */
+  --p-fondo:#171614;--p-tinta:#F6F0E4;--p-tinta-2:#C2B9A8;--p-tinta-3:#A39A89;--p-capa:rgba(255,247,232,.085);--p-raya:rgba(255,244,220,.14);--p-oro:#E8C683;
+  --boton-oro:linear-gradient(180deg,#F3D8A2,#D9AE62);--boton-tinta:#1A1306;
+}
+[data-tema=papel]{color-scheme:light;
+  --fondo:#F4EFE6;--capa:#FFFDF9;--capa-2:#E9E2D4;--tinta:#17140D;--tinta-2:#575040;--tinta-3:#6E6553;--raya:rgba(52,40,14,.14);
+  --oro:#B98737;--oro-letra:#73531A;--oro-velo:rgba(185,135,55,.13);--bien:#1F5E3B;--mal:#A3281C;--sombra:0 26px 44px -28px rgba(46,33,8,.5),0 6px 16px -12px rgba(46,33,8,.35);--barra:rgba(255,253,249,.9)}
+[data-tema=noche]{color-scheme:dark;
+  --fondo:#0B0A08;--capa:#181612;--capa-2:#25221B;--tinta:#F6F0E4;--tinta-2:#BDB4A3;--tinta-3:#9A917F;--raya:rgba(255,244,220,.13);
+  --oro:#D9AE62;--oro-letra:#E8C683;--oro-velo:rgba(226,190,122,.12);--bien:#86CFA3;--mal:#F0958A;--sombra:0 30px 50px -28px #000;--barra:rgba(28,26,21,.9)}
+
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+*{margin:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;-webkit-text-size-adjust:100%;scroll-padding:90px 0 130px}
+body{min-height:100%;background:var(--fondo);color:var(--tinta);font:400 17px/1.45 var(--letra);-webkit-font-smoothing:antialiased;overflow-x:clip;overscroll-behavior-y:none;transition:background-color .3s}
+#app{min-height:100vh;min-height:100dvh}
+h1,h2,h3{font-family:var(--titular);font-weight:500;letter-spacing:-.012em;line-height:1.06;text-wrap:balance}
+h1{font-size:clamp(33px,9.6vw,44px)}
+h2{font-size:23px;line-height:1.14}
+h3{font-size:19px;line-height:1.2}
+p{text-wrap:pretty}
+ul,ol{list-style:none;padding:0}
+img,svg{display:block}
+img{max-width:100%}
+button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+input,textarea{border:0;background:none;outline:0;width:100%}
+textarea{resize:none;display:block}
+::placeholder{color:var(--tinta-3);opacity:1}
+::selection{background:rgba(217,174,98,.38)}
+:focus-visible{outline:2.5px solid var(--oro);outline-offset:3px;border-radius:12px}
+[hidden]{display:none!important}
+.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.salta{position:fixed;left:16px;top:-80px;z-index:90;background:var(--tinta);color:var(--fondo);padding:12px 18px;border-radius:14px}
+.salta:focus-visible{top:calc(12px + var(--sup))}
+
+@keyframes entra{from{opacity:0;transform:translateY(14px)}}
+@keyframes entra-lado{from{opacity:0;transform:translateX(26px)}}
+@keyframes aparece{from{opacity:0}}
+@keyframes sube{from{transform:translateY(102%)}}
+@keyframes respira{50%{opacity:.45}}
+@keyframes traza{from{clip-path:inset(-60px 100% -60px -10px)}to{clip-path:inset(-60px -10px -60px -10px)}}
+@keyframes traza-abajo{from{clip-path:inset(0 -40px 100% -40px)}to{clip-path:inset(0 -40px 0 -40px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

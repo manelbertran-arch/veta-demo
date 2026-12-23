@@ -1,0 +1,284 @@
+// El servidor de la demostración: la misma forma que `/api/v1`, en memoria y sin red.
+import { creaMundo, L } from './mundo.js';
+import { el } from './tiempo.js';
+import { intencion, interpreta, responde, acta, recordatorio, FAMILIAS, llano } from './entiende.js';
+
+let m = creaMundo();
+export const reinicia = () => {
+  m = creaMundo();
+};
+/** La foto del mundo entero antes de un gesto, para poder deshacerlo. */
+export const foto = () => copia(m);
+export const restaura = (f) => {
+  m = f;
+};
+/** Las fotos son de la demostración, no del contrato: el servidor real no las tiene. */
+export const fotoDe = (nombre) => {
+  const c = [...Object.values(m.clientes), ...m.equipo].find((x) => x.nombre === nombre);
+  return c?.foto ? `assets/perfiles/${c.foto}.webp` : null;
+};
+export const pisoDe = (cliente) => m.clientes[cliente]?.piso ?? null;
+
+const falla = (codigo, mensaje, motivo) => Object.assign(new Error(mensaje || codigo), { codigo, motivo });
+const noExiste = () => falla('no_existe', 'No existe o no es tuyo.');
+const ahora = () => new Date().toISOString();
+
+/** Elige el idioma de lo que dice Veta. Lo que escribió un cliente no lleva marca y pasa igual. */
+const enIdioma = (x, i) =>
+  x === null || typeof x !== 'object' ? x : Array.isArray(x) ? x.map((y) => enIdioma(y, i)) : x.__l ? x.__l[i] : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, enIdioma(v, i)]));
+const copia = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
+
+const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
+const cita = (chat, msg) => ({ texto: msg.texto, fecha: msg.fecha, mensaje: msg.id, chat, de: msg.de });
+const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i) => ({ ...x, orden: i + 1 }));
+
+const filaCliente = (c) => {
+  const toca = pendientes().find((x) => x.id === c.id);
+  const u = ultimo(c.id);
+  return {
+    cliente: c.id, nombre: c.nombre, quien_es: c.quien_es, estado: toca ? 'te_toca' : null, motivo: toca ? c.necesita : null,
+    sin_contestar: u.de === 'contacto' && !!toca, cita: toca?.cita ?? null, sin_contestar_cita: null, chats: [c.id], ultimo: u.fecha,
+  };
+};
+const regla = (r, larga) => {
+  const { casos, cuando, comprueba, hace, excepto, ...x } = r;
+  return larga ? { ...x, cuando, comprueba, hace, excepto, casos, probada: r.probada ?? casos.length } : x;
+};
+const cierraTarjeta = (id, estado) => {
+  const x = m.hoy.find((y) => y.id === id);
+  if (!x) throw noExiste();
+  const antes = x.estado;
+  x.estado = estado;
+  if (antes === 'pendiente' && ['hecha', 'enviada'].includes(estado))
+    m.hechas.unshift({ id, nombre: x.nombre, fecha: ahora(), texto: estado === 'enviada' ? L('Mensaje enviado', 'Missatge enviat', 'Message sent') : L('Lo llevaste por tu cuenta', 'Ho vas portar pel teu compte', 'You handled it yourself') });
+  return { id, estado };
+};
+const yo = (papel) => ({ nombre: papel === 'direccion' ? 'Montse Ribas' : 'Laura Martí', papel, papeles: papel === 'direccion' ? ['agente', 'direccion'] : ['agente'], oficina: 'Oficina de Gràcia' });
+
+const RUTAS = [
+  ['POST', 'sesion', (_, c) => ({ token: 'demo', yo: yo(c.papel) })],
+  ['POST', 'sesion/salir', () => ({ cerrada: true })],
+  ['GET', 'yo', (_, __, s) => s.sesion?.yo],
+
+  // Hoy
+  ['GET', 'hoy', () => ({ actualizado: ahora(), hay_mas: false, tarjetas: pendientes() })],
+  ['GET', 'hoy/hecho', () => ({ hechas: m.hechas })],
+  ['POST', 'hoy/:id/borrador', ({ id }, c) => {
+    const x = m.hoy.find((y) => y.id === id);
+    if (!x) throw noExiste();
+    if (c.sello !== x.borrador_sello) throw falla('conflicto', 'El mensaje ha cambiado. Vuelve a abrirlo.', 'borrador_cambiado');
+    x.borrador = c.texto;
+    x.borrador_sello = `sello-${id}-${Number(x.borrador_sello.split('-')[2]) + 1}`;
+    return x;
+  }],
+  ['POST', 'hoy/:id/wa-link', ({ id }) => ({ abrir: 'demo', vale: id })],
+  ['POST', 'hoy/:id/enviado', ({ id }) => {
+    const x = m.hoy.find((y) => y.id === id);
+    const r = cierraTarjeta(id, 'enviada');
+    m.mensajes[id]?.push({ id: `${id}e${m.mensajes[id].length}`, de: 'agente', fecha: ahora(), tipo: 'texto', texto: x.borrador });
+    const linea = id === 'elena' ? L('Le mandaste las fotos. Miro si le encajan', 'Li vas enviar les fotos. Miro si li encaixen', 'You sent the photos. Watching for her reply') : L('Espero su respuesta', 'Espero la seva resposta', 'Waiting for the reply');
+    const u = ultimo(id);
+    m.vigilo.unshift({ id: `v${id}`, clase: 'espera', de: 'cliente', cliente: id, nombre: x.nombre, linea, cuando: el(2, '10:00'), vencida: false, cita: cita(id, u), puede: ['cumplida', 'ya_no_aplica'] });
+    return r;
+  }],
+  ['POST', 'hoy/:id/estado', ({ id }, c) => cierraTarjeta(id, { hecha: 'hecha', 'para-manana': 'aplazada', mal: 'mal', 'no-hace-falta': 'cerrada', resuelto: 'hecha' }[c.estado])],
+  ['POST', 'hoy/:id/aprender', ({ id }, c) => {
+    const x = m.hoy.find((y) => y.id === id);
+    if (c.alcance !== 'vez')
+      m.aprendido.unshift({ id: `a${Date.now()}`, clase: c.alcance === 'siempre' ? 'tono' : 'persona', veces: 1, desde: ahora(), texto: c.alcance === 'siempre' ? L('Escribo como corregiste hoy', 'Escric com vas corregir avui', 'I write the way you corrected today') : L(`Con ${x.nombre.split(' ')[0]}, como lo corregiste hoy`, `Amb ${x.nombre.split(' ')[0]}, com ho vas corregir avui`, `With ${x.nombre.split(' ')[0]}, the way you corrected today`) });
+    return { id, alcance: c.alcance, registrado: true };
+  }],
+  ['GET', 'veta-hoy', () => ({ cerradas: m.hechas.length, vigiladas: m.vigilo.length })],
+  ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp Business', hace: 4 }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],
+
+  // Vigilo
+  ['GET', 'vigilo', () => ({ actualizado: ahora(), cosas: [...m.vigilo].sort((a, b) => (a.cuando || '9').localeCompare(b.cuando || '9')), sin_cita: 0 })],
+  ['POST', 'vigilo/:id/cerrar', ({ id }, c) => {
+    const x = m.vigilo.find((y) => y.id === id);
+    if (!x) throw noExiste();
+    m.vigilo = m.vigilo.filter((y) => y !== x);
+    if (c.como === 'cumplida') m.hechas.unshift({ id: `h${id}`, nombre: x.nombre, texto: L('Se cumplió', 'S’ha complert', 'Done as agreed'), fecha: ahora() });
+    return { id, estado: c.como };
+  }],
+
+  // Clientes
+  ['GET', 'clientes', (_, __, ___, q) => {
+    const s = llano(q.get('q') || '');
+    const filas = Object.values(m.clientes).map(filaCliente).filter((f) => !s || llano(f.nombre).includes(s) || llano(Object.values(f.quien_es.__l).join(' ')).includes(s) || m.mensajes[f.cliente].some((x) => llano(x.texto).includes(s)));
+    filas.sort((a, b) => (b.estado ? 1 : 0) - (a.estado ? 1 : 0) || b.ultimo.localeCompare(a.ultimo));
+    return { cuentas: null, clientes: filas, siguiente: null, tope_superado: false, clientes_sin_mirar: 0 };
+  }],
+  ['GET', 'clientes/:id', ({ id }) => {
+    const c = m.clientes[id];
+    if (!c) throw noExiste();
+    const u = ultimo(id);
+    return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: c.quien_es, toca: pendientes().find((x) => x.id === id) ?? null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: cita(id, u), chats: [id], se: c.se };
+  }],
+  ['GET', 'chats/:id', ({ id }) => {
+    if (!m.clientes[id]) throw noExiste();
+    return { chat: id, nombre: m.clientes[id].nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha };
+  }],
+  ['GET', 'chats/:id/mensajes', ({ id }, _, __, q) => {
+    if (!m.mensajes[id]) throw noExiste();
+    const marca = q.get('alrededor');
+    return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...x, marcado: x.id === marca })), anterior: null, siguiente: null };
+  }],
+
+  // Lo que hace y lo que aprende
+  ['GET', 'reglas', () => ({ reglas: m.reglas.map((r) => regla(r)), dictadas: Object.values(m.dictadas).filter((d) => d.estado === 'pendiente') })],
+  ['GET', 'reglas/:id', ({ id }) => {
+    const r = m.reglas.find((x) => x.regla === id);
+    if (!r) throw noExiste();
+    return regla(r, true);
+  }],
+  ['POST', 'reglas/dictar', (_, c) => {
+    const e = interpreta(c.texto);
+    if (!e) {
+      m.sinEntender = [{ frase: c.texto, fecha: ahora() }, ...(m.sinEntender || [])];
+      throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
+    }
+    const orden = `o${Object.keys(m.dictadas).length + 1}`;
+    m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), entendido: e, prohibe: !!e.prohibe, estado: 'pendiente', clase: c.clase || null };
+    return m.dictadas[orden];
+  }],
+  ['POST', 'reglas/dictadas/:id/confirmar', ({ id }) => {
+    const d = m.dictadas[id];
+    if (!d) throw noExiste();
+    d.estado = 'confirmada';
+    const casos = [];
+    for (const c of Object.values(m.clientes)) {
+      const x = [...m.mensajes[c.id]].reverse().find((y) => y.de === 'contacto' && FAMILIAS[d.entendido.familia]?.test(llano(y.texto)));
+      if (x) casos.push({ cliente: c.id, nombre: c.nombre, cita: cita(c.id, x) });
+    }
+    casos.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
+    const { familia, prohibe, ...e } = d.entendido;
+    m.reglas.unshift({ regla: `r${id}`, frase: d.frase, dictada: d.fecha, por: 'Laura', paso: prohibe ? null : 2, estado: 'confirmada', prohibe: !!prohibe, veces: 0, oficina: false, ...e, casos });
+    if (d.clase) m.ensename = m.ensename.filter((x) => x.clase !== d.clase);
+    return { regla: `r${id}` };
+  }],
+  ['POST', 'reglas/dictadas/:id/descartar', ({ id }) => {
+    if (m.dictadas[id]) m.dictadas[id].estado = 'descartada';
+    return { orden: id, estado: 'descartada' };
+  }],
+  ['POST', 'reglas/:id/probar', ({ id }) => {
+    const r = m.reglas.find((x) => x.regla === id);
+    if (!r) throw noExiste();
+    r.probada = r.casos.length;
+    return { regla: id, total: r.casos.length, casos: r.casos, sin_poder_mirar: 0 };
+  }],
+  ['POST', 'reglas/:id/activar', ({ id }) => cambiaRegla(id, 'activa')],
+  ['POST', 'reglas/:id/parar', ({ id }) => cambiaRegla(id, 'parada')],
+  ['POST', 'reglas/:id/excepcion', ({ id }, c) => {
+    const r = m.reglas.find((x) => x.regla === id);
+    if (!r) throw noExiste();
+    const caso = r.casos.find((x) => x.cita.mensaje === c.mensaje);
+    if (caso) {
+      r.casos = r.casos.filter((x) => x !== caso);
+      r.excepto = [...r.excepto, { cliente: caso.cliente, nombre: caso.nombre }];
+    }
+    return regla(r, true);
+  }],
+  ['POST', 'reglas/:id/peldano', ({ id }, c) => {
+    const r = m.reglas.find((x) => x.regla === id);
+    if (!r) throw noExiste();
+    r.paso = c.paso;
+    m.decisiones = m.decisiones.filter((d) => d.regla !== id);
+    return regla(r, true);
+  }],
+  ['GET', 'aprendido', () => ({ aprendido: m.aprendido, sin_entender: m.sinEntender || [] })],
+  ['POST', 'aprendido/:id/olvidar', ({ id }) => {
+    m.aprendido = m.aprendido.filter((x) => x.id !== id);
+    return { id, estado: 'olvidado' };
+  }],
+  ['GET', 'ensename', () => ({ preguntas: m.ensename })],
+  ['GET', 'semana', (_, __, s) => {
+    const dir = s.sesion?.yo.papel === 'direccion';
+    const filas = (dir ? m.semanasOficina : m.semanas).map(([contigo, sin_ti], i, t) => ({ desde: el(-7 * (t.length - i), '00:00'), contigo, sin_ti }));
+    return { semanas: filas, veredicto: 'encoge', motivo: null, ...(dir ? m.oficina : {}) };
+  }],
+
+  ['PUT', 'cuenta/nombre', (_, c) => ({ nombre: c.nombre.trim() })],
+
+  // Hablar
+  // Mira lo que has dicho y no guarda nada. `como` es la corrección de la persona.
+  ['POST', 'habla', (_, c) => {
+    const i = c.como || intencion(c.texto);
+    const visita = i === 'visita' ? acta(c.texto, m) : null;
+    if (visita && !visita.cliente && c.cliente) Object.assign(visita, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
+    return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? recordatorio(c.texto, m) : null };
+  }],
+  ['POST', 'preguntas', (_, c) => responde(c.texto, m)],
+  ['POST', 'visitas', (_, c) => {
+    const a = acta(c.dictado, m);
+    if (!a.cliente && c.cliente) Object.assign(a, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
+    const v = { id: `vis${m.visitas.length + 1}`, fecha: ahora(), ...a, inmueble: c.inmueble || a.inmueble };
+    m.visitas.unshift(v);
+    if (a.cliente)
+      a.promesas.forEach((p, i) => m.vigilo.unshift({ id: `vp${m.visitas.length}${i}`, clase: 'promesa', de: 'yo', cliente: a.cliente, nombre: a.nombre, linea: L('Lo dijiste al volver de la visita', 'Ho vas dir en tornar de la visita', 'You said it after the visit'), cuando: p.cuando, vencida: false, cita: { texto: p.texto, fecha: ahora(), mensaje: '', chat: '', de: 'agente' }, puede: ['cumplida', 'ya_no_aplica'] }));
+    return { ...v, vigiladas: a.cliente ? a.promesas.length : 0 };
+  }],
+  ['GET', 'visitas', (_, __, ___, q) => ({ visitas: m.visitas.filter((v) => !q.get('cliente') || v.cliente === q.get('cliente')) })],
+  ['POST', 'tareas', (_, c) => {
+    const r = recordatorio(c.texto, m);
+    m.vigilo.unshift({ id: `t${m.vigilo.length}`, clase: 'recordatorio', de: 'yo', cliente: r.cliente, nombre: r.nombre, linea: r.texto, cuando: r.cuando, vencida: false, cita: null, puede: ['cumplida', 'ya_no_aplica'] });
+    return r;
+  }],
+
+  // Dirección
+  ['GET', 'decisiones', () => ({ abiertas: m.decisiones.length, decididas_hoy: null, decisiones: m.decisiones, siguiente: null })],
+  ['POST', 'decisiones/:id/dejar', ({ id }) => {
+    m.decisiones = m.decisiones.filter((x) => x.asunto !== id);
+    return { asunto: id, estado: 'dejado' };
+  }],
+  ['POST', 'decisiones/:id/asignar', ({ id }, c) => {
+    const d = m.decisiones.find((x) => x.asunto === id);
+    if (!d) throw noExiste();
+    m.decisiones = m.decisiones.filter((x) => x !== d);
+    if (d.tipo === 'contacto_sin_dueno') m.abiertos[c.a]?.push({ asunto: id, nombre: d.nombre, linea: d.linea, desde: d.desde });
+    return { asunto: id, estado: 'asignado' };
+  }],
+  ['GET', 'equipo', () => ({ personas: m.equipo.map((p) => ({ persona: p.persona, nombre: p.nombre, zona: p.zona })) })],
+  ['GET', 'equipo/:id', ({ id }) => {
+    const p = m.equipo.find((x) => x.persona === id);
+    if (!p) throw noExiste();
+    return { persona: id, nombre: p.nombre, zona: p.zona, asuntos: m.abiertos[id].map((a) => ({ ...a, puede: ['pasar'] })) };
+  }],
+  ['POST', 'equipo/:id/pasar', ({ id }, c) => {
+    const a = m.abiertos[id]?.find((x) => x.asunto === c.asunto);
+    if (!a) throw noExiste();
+    m.abiertos[id] = m.abiertos[id].filter((x) => x !== a);
+    m.abiertos[c.a].push(a);
+    return { asunto: c.asunto, estado: 'asignado' };
+  }],
+];
+function cambiaRegla(id, estado) {
+  const r = m.reglas.find((x) => x.regla === id);
+  if (!r) throw noExiste();
+  r.estado = estado;
+  return { regla: id, estado };
+}
+
+const casa = (molde, ruta) => {
+  const a = molde.split('/');
+  const b = ruta.split('/');
+  if (a.length !== b.length) return null;
+  const p = {};
+  for (let i = 0; i < a.length; i++) {
+    if (a[i][0] === ':') p[a[i].slice(1)] = decodeURIComponent(b[i]);
+    else if (a[i] !== b[i]) return null;
+  }
+  return p;
+};
+/** Las rutas que sirve la demostración: lo compara con el contrato `pruebas/contrato.test.mjs`. */
+export const CENSO = RUTAS.map(([metodo, molde]) => `${metodo} ${molde}`);
+
+export function atiende(metodo, camino, cuerpo, estado) {
+  const [ruta, consulta] = camino.split('?');
+  // Las rutas fijas ganan a las que llevan un hueco (`hoy/hecho` antes que `hoy/:id`).
+  for (const [me, molde, hace] of [...RUTAS].sort((x, y) => x[1].includes(':') - y[1].includes(':'))) {
+    if (me !== metodo) continue;
+    const p = casa(molde, ruta);
+    if (p) return enIdioma(copia(hace(p, cuerpo || {}, estado, new URLSearchParams(consulta))), estado.idioma);
+  }
+  throw noExiste();
+}

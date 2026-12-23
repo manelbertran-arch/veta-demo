@@ -1,0 +1,19 @@
+{
+  "name": "Veta",
+  "short_name": "Veta",
+  "description": "Tú trabajas. Veta aprende. Después lo hace por ti.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B0A08",
+  "theme_color": "#0B0A08",
+  "icons": [
+    {"src": "assets/icono-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "assets/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Hablar", "url": "./#habla"},
+    {"name": "Clientes", "url": "./#clientes"}
+  ]
+}

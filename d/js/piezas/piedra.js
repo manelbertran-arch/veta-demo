@@ -1,0 +1,156 @@
+// La piedra: el asunto que toca ahora. Arriba, lo que dijo el cliente. La grieta de oro. Abajo, lo que Veta ha escrito.
+import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
+import { t } from '../nucleo/texto.js';
+import { Icono } from '../nucleo/iconos.js';
+import { pide, gesto, refresca, demostracion, CONECTADA } from '../nucleo/datos.js';
+import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
+import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
+import { Grieta } from './veta.js';
+import { ChatDeMentira } from './whatsapp.js';
+
+// Las seis frases cerradas del servidor, dichas como las diría Veta. Lo que no conozco, no lo afirmo.
+const FRASES = {
+  'Promesa vencida sin cumplir': 'motivo.promesa',
+  'Señal fresca (últimos 7 días)': 'motivo.fresca',
+  'Relación enfriándose': 'motivo.enfria',
+  Seguimiento: 'motivo.sigue',
+  'Te lo recomendó otra persona': 'motivo.recomienda',
+  'Señal recién detectada': 'motivo.nueva',
+};
+export const motivoDe = (x) => (!CONECTADA ? x.motivo : !x.cita ? t('motivo.sin_cita') : FRASES[x.motivo] ? t(FRASES[x.motivo]) : x.motivo || t('motivo.sigue'));
+const esPromesa = (x) => x.motivo === 'Promesa vencida sin cumplir';
+
+/** La losa sola: la usan el asunto del agente, las decisiones de dirección y el final del día. */
+export function Losa({ semilla, arriba, abajo, clase = '', cerrando, alto }) {
+  return html`<article class=${`piedra ${clase}${cerrando ? ' piedra-cierra' : ''}`}><div class="piedra-dentro">
+    <div class="piedra-arriba">${arriba}</div><${Grieta} semilla=${semilla} alto=${alto} /><div class="piedra-abajo">${abajo}</div>
+  </div></article>`;
+}
+
+export function Piedra({ tarjeta, alCerrar, alAbrir }) {
+  const [fase, ponFase] = useState('lista'); // lista · cambia · whatsapp · vuelta · aprende · cierra
+  const [texto, ponTexto] = useState(tarjeta.borrador);
+  const [ocupada, ponOcupada] = useState(false);
+  const [cambiado, ponCambiado] = useState(false);
+  const sello = useRef(tarjeta.borrador_sello);
+  const campo = useRef(null);
+  const nombre = tarjeta.nombre;
+  const quien = primero(nombre);
+  const chat = tarjeta.cita?.chat;
+  const editable = !!sello.current;
+  const enviable = editable && tarjeta.audio_revisado !== false && tarjeta.tipo !== 'recordatorio';
+
+  useEffect(() => {
+    if (fase !== 'cambia' || !campo.current) return;
+    const c = campo.current;
+    const crece = () => { c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; };
+    crece();
+    c.focus({ preventScroll: true });
+    c.setSelectionRange(c.value.length, c.value.length);
+    c.addEventListener('input', crece);
+    return () => c.removeEventListener('input', crece);
+  }, [fase]);
+
+  const termina = (aviso, manda) => {
+    ponFase('cierra');
+    setTimeout(() => {
+      alCerrar(tarjeta.id);
+      gesto({ texto: aviso, manda, alDeshacer: () => alAbrir(tarjeta.id) });
+    }, quieto() ? 0 : 460);
+  };
+  const estado = (valor, aviso) => termina(t(aviso, { nombre: quien }), () => pide('POST', `hoy/${tarjeta.id}/estado`, { estado: valor }));
+
+  const guarda = async () => {
+    const nuevo = campo.current.value.trim();
+    if (!nuevo || nuevo === texto) return ponFase('lista');
+    ponOcupada(true);
+    try {
+      const r = await pide('POST', `hoy/${tarjeta.id}/borrador`, { texto: nuevo, sello: sello.current });
+      sello.current = r.borrador_sello;
+      ponTexto(nuevo);
+      ponCambiado(true);
+      ponFase('lista');
+    } catch (e) {
+      avisa(e.message, { tono: 'mal' });
+      if (e.codigo === 'conflicto') refresca('hoy');
+    }
+    ponOcupada(false);
+  };
+
+  const abreWhatsApp = async () => {
+    if (!enviable) {
+      const ok = await copiaTexto(texto);
+      avisa(t(ok ? 'piedra.copiado' : 'piedra.no_copia'));
+      return;
+    }
+    if (demostracion()) return ponFase('whatsapp');
+    // La ventana se abre en el mismo toque: si se espera a la respuesta, el teléfono la bloquea.
+    const ventana = window.open('', 'veta_wa');
+    ponOcupada(true);
+    try {
+      const { abrir, vale } = await pide('POST', `hoy/${tarjeta.id}/wa-link`, { sello: sello.current });
+      const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir, target: ventana ? 'veta_wa' : '_self' });
+      f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'vale', value: vale }));
+      document.body.append(f);
+      f.submit();
+      f.remove();
+      ponFase('vuelta');
+    } catch (e) {
+      ventana?.close();
+      avisa(e.message, { tono: 'mal', segundos: 5 });
+      if (e.motivo === 'borrador_cambiado' || e.motivo === 'ya_resuelta') refresca('hoy');
+    }
+    ponOcupada(false);
+  };
+
+  const enviado = (alcance) => termina(t('piedra.enviado', { nombre: quien }), async () => {
+    await pide('POST', `hoy/${tarjeta.id}/enviado`);
+    if (alcance) await pide('POST', `hoy/${tarjeta.id}/aprender`, { alcance });
+  });
+
+  const mas = () => abreHoja({
+    titulo: nombre || t('sin_nombre'),
+    cuerpo: html`<${Opciones} de=${[
+      { icono: 'cierra', titulo: t('piedra.mal'), nota: t('piedra.mal.nota'), hace: () => estado('mal', 'piedra.mal.hecho') },
+      { icono: 'hecho', titulo: t('piedra.muerto'), nota: t('piedra.muerto.nota'), hace: () => estado('no-hace-falta', 'piedra.muerto.hecho') },
+      { icono: 'copia', titulo: t('piedra.copiar'), hace: async () => avisa(t((await copiaTexto(texto)) ? 'piedra.copiado' : 'piedra.no_copia')) },
+      chat && { icono: 'clientes', titulo: t('piedra.ver', { nombre: quien || t('sin_nombre') }), hace: () => ve('cliente', chat) },
+    ]} />`,
+  });
+
+  const arriba = html`
+    <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>
+      <${Avatar} nombre=${nombre} tam="44" /><strong>${nombre || t('sin_nombre')}</strong>${chat && html`<${Icono} de="sigue" tam="18" />`}</button>
+    <h2>${motivoDe(tarjeta)}</h2>
+    ${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} mia=${esPromesa(tarjeta)} piedra=${true} />`}`;
+
+  const cuerpo = {
+    lista: html`<p class="piedra-rotulo">${t(tarjeta.tipo === 'recordatorio' ? 'piedra.nota' : cambiado ? 'piedra.tuyo' : 'piedra.escrito')}</p>
+      <p class="piedra-borrador">${texto}</p>
+      ${!tarjeta.borrador_integro && html`<p class="piedra-aviso">${t('piedra.no_integro')}</p>`}
+      ${tarjeta.audio_revisado === false && html`<p class="piedra-aviso">${t('piedra.audio')}</p>`}
+      <div class="piedra-accion"><${Boton} tipo="oro" ancho icono=${enviable ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
+      ${enviable && html`<p class="piedra-nota">${t('piedra.no_sale')}</p>`}
+      <div class="piedra-otros">
+        ${editable && html`<button type="button" onClick=${() => ponFase('cambia')}>${t('piedra.cambiar')}</button>`}
+        <button type="button" onClick=${() => estado('hecha', 'piedra.hecho.aviso')}>${t('piedra.hecho')}</button>
+        <button type="button" onClick=${() => estado('para-manana', 'piedra.manana.aviso')}>${t('piedra.manana')}</button>
+        <button type="button" class="piedra-mas" onClick=${mas} aria-label=${t('piedra.mas')}><${Icono} de="mas" /></button></div>`,
+    cambia: html`<label class="piedra-rotulo" for="borrador">${t('piedra.cambia_aqui')}</label>
+      <textarea id="borrador" class="piedra-campo" ref=${campo} rows="4" maxlength="4000">${texto}</textarea>
+      <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.dejalo')}<//>
+      <${Boton} tipo="oro" disabled=${ocupada} onClick=${guarda}>${t('piedra.guardar')}<//></div>`,
+    vuelta: html`<h3>${t('piedra.enviaste', { nombre: quien })}</h3>
+      <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.aun_no')}<//>
+      <${Boton} tipo="oro" icono="hecho" onClick=${() => (cambiado ? ponFase('aprende') : enviado())}>${t('piedra.si_enviado')}<//></div>`,
+    aprende: html`<h3>${t('aprende.titulo')}</h3><p class="piedra-nota izquierda">${t('aprende.nota')}</p>
+      <ul class="piedra-lista"><li><button type="button" onClick=${() => enviado('siempre')}>${t('aprende.siempre')}</button></li>
+      ${quien && html`<li><button type="button" onClick=${() => enviado('solo_este_cliente')}>${t('aprende.solo', { nombre: quien })}</button></li>`}
+      <li><button type="button" onClick=${() => enviado('vez')}>${t('aprende.vez')}</button></li></ul>`,
+  };
+  const vista = fase === 'whatsapp' ? 'lista' : fase === 'cierra' ? (cambiado ? 'aprende' : 'lista') : fase;
+  return html`<${Losa} semilla=${tarjeta.id} cerrando=${fase === 'cierra'} arriba=${arriba}
+      abajo=${html`<div class="piedra-fase" key=${vista}>${cuerpo[vista]}</div>`} />
+    ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${tarjeta.id} texto=${texto}
+      alCerrar=${() => ponFase('lista')} alEnviar=${() => { toque(14); ponFase('vuelta'); }} />`}`;
+}

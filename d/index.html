@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es" data-tema="papel">
+<head>
+<meta charset="utf-8">
+<title>Veta</title>
+<meta name="claude:search" content="Aplicación de demostración para una oficina inmobiliaria. Enseña las tareas del día ya escritas, los clientes, lo que el programa vigila y lo que ha aprendido, y deja dictar órdenes. Piedra negra con una veta de oro, en claro y en oscuro. Datos inventados.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Veta">
+<meta name="theme-color" content="#0B0A08">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="assets/icono-180.png">
+<link rel="apple-touch-icon" href="assets/icono-180.png">
+<link rel="preload" href="fonts/ClashDisplay-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/piezas.css">
+<link rel="stylesheet" href="css/pantallas.css">
+<script>
+/* El tema antes del primer pintado: sin destello. Lo mismo que hace js/nucleo/estado.js. */
+(function(){var r=document.documentElement,p={};try{p=JSON.parse(localStorage.getItem('veta_d_pref')||'{}')||{}}catch(e){}
+var o=r.getAttribute('data-theme'),t=p.tema;if(t!=='noche'&&t!=='papel')t=(o?o==='dark':matchMedia('(prefers-color-scheme: dark)').matches)?'noche':'papel';
+r.setAttribute('data-tema',t);if(p.idioma)r.lang=p.idioma})();
+</script>
+</head>
+<body>
+<div id="app"><noscript>Veta necesita JavaScript para funcionar.</noscript></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
