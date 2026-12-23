@@ -13,6 +13,19 @@ import { Vendra, VendraAqui } from './vendra.js';
 export const lineaDe = (x) => x.motivo || (x.cita?.texto ? html`<span class="en-corto">${x.cita.de === 'agente' && html`${t('ficha.tu')}: `}«${x.cita.texto}»</span>` : x.quien_es || x.porque || null);
 
 /** La losa sola: la usan el asunto del agente, las decisiones de dirección y el final del día. */
+// En un móvil con poca altura (o con las barras del navegador a la vista) la veta ocupa la mitad.
+const CORTA = '(max-height:740px) and (max-width:979px)';
+function usaCorta() {
+  const [si, pon] = useState(() => matchMedia(CORTA).matches);
+  useEffect(() => {
+    const q = matchMedia(CORTA);
+    const f = () => pon(q.matches);
+    q.addEventListener('change', f);
+    return () => q.removeEventListener('change', f);
+  }, []);
+  return si;
+}
+
 export function Losa({ semilla, arriba, abajo, clase = '', cerrando, alto }) {
   return html`<article class=${`piedra ${clase}${cerrando ? ' piedra-cierra' : ''}`}><div class="piedra-dentro">
     <div class="piedra-arriba">${arriba}</div><${Grieta} semilla=${semilla} alto=${alto} /><div class="piedra-abajo">${abajo}</div>
@@ -24,6 +37,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
   const [texto, ponTexto] = useState(tarjeta.borrador);
   const [ocupada, ponOcupada] = useState(false);
   const [cambiado, ponCambiado] = useState(false);
+  const corta = usaCorta();
   const sello = useRef(tarjeta.borrador_sello);
   const campo = useRef(null);
   const nombre = tarjeta.nombre;
@@ -113,9 +127,9 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
   const arriba = html`
     <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>
       <${Avatar} nombre=${nombre} tam="44" /><strong>${nombre || t('sin_nombre')}</strong>${chat && html`<${Icono} de="sigue" tam="18" />`}</button>
-    ${tarjeta.motivo ? html`<h2>${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
-      : tarjeta.cita ? html`<p class="piedra-porque">${tarjeta.porque}</p><${Cita} cita=${tarjeta.cita} piedra=${true} clase=${(tarjeta.cita.texto || '').length < 170 ? 'cita-grande' : ''} />`
-      : html`<h2>${tarjeta.porque}</h2>`}
+    ${tarjeta.motivo ? html`<h2 data-titular tabindex="-1">${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
+      : tarjeta.cita ? html`<p class="piedra-porque" data-titular tabindex="-1">${tarjeta.porque}</p><${Cita} cita=${tarjeta.cita} piedra=${true} clase=${(tarjeta.cita.texto || '').length < 170 ? 'cita-grande' : ''} />`
+      : html`<h2 data-titular tabindex="-1">${tarjeta.porque}</h2>`}
     <${VendraAqui} id="titular" />`;
 
   const cuerpo = {
@@ -143,7 +157,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       <li><button type="button" onClick=${() => enviado('vez')}>${t('aprende.vez')}</button></li></ul>`,
   };
   const vista = fase === 'whatsapp' ? 'lista' : fase === 'cierra' ? (cambiado ? 'aprende' : 'lista') : fase;
-  return html`<${Losa} semilla=${tarjeta.id} cerrando=${fase === 'cierra'} arriba=${arriba}
+  return html`<${Losa} semilla=${tarjeta.id} alto=${corta ? 34 : undefined} cerrando=${fase === 'cierra'} arriba=${arriba}
       abajo=${html`<div class="piedra-fase" key=${vista}>${cuerpo[vista]}</div>`} />
     ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${chat || tarjeta.id} texto=${texto}
       alCerrar=${() => ponFase('lista')} alEnviar=${() => { toque(14); ponFase('vuelta'); }} />`}`;

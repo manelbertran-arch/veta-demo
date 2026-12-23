@@ -379,3 +379,32 @@ a.boton{text-decoration:none}
 .habla .entendido .elige{margin-top:2px}
 select.habla-piso{width:100%;margin-top:0;background:transparent;border-radius:0;color:inherit;font:inherit;font-weight:500}
 select.habla-piso option{color:#171614}
+
+/* Poca altura: que del mensaje se lean cuatro líneas antes de decidir si se envía. */
+@media (max-height:740px) and (max-width:979px){
+  .hoy .cabecera{padding:2px 0 10px}
+  .hoy .cabecera p{display:none}
+  .piedra-arriba{padding-top:13px}
+  .piedra h2{font-size:23px;margin:8px 0 9px}
+  .piedra .piedra-porque{margin:7px 0}
+  .piedra-arriba .cita,.pruebas .cita{padding:9px 14px 8px}
+  .piedra-arriba .cita-texto,.pruebas .cita-texto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .cita.cita-grande{font-size:18px}
+  .cita-grande small{margin-top:5px}
+  .piedra-rotulo{margin-bottom:4px}
+  /* El botón baja hasta el menú, y por debajo de él no asoma texto a medias. */
+  .piedra-accion{bottom:calc(74px + var(--inf));padding:10px 20px 8px;margin-bottom:-8px;background:linear-gradient(rgba(23,22,20,0),rgba(23,22,20,.94) 16px)}
+  .menu{padding-top:4px;background:linear-gradient(transparent,var(--fondo) 10px)}
+  /* La ficha sube: la vuelta, la cara y los gestos ocupan lo justo. */
+  .ficha .barra{width:48px;margin:0 0 -52px -10px;background:none}
+  .ficha .barra .redondo{background:var(--fondo)}
+  .ficha-cara{margin:0 0 10px 38px;gap:11px;min-height:52px}
+  .ficha-cara>div{min-width:0}
+  .ficha-cara .avatar{--t:44px!important}
+  .ficha-cara h1{font-size:25px}
+  .ficha-cara p{margin-top:1px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ficha-cara .vendra-aqui{display:none}
+  .ficha-gestos,.ficha-gestos.uno,.ficha-gestos.dos{display:flex;gap:8px;margin-bottom:12px}
+  .ficha-gestos button,.ficha-gestos.uno button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 8px;border-radius:22px;font-size:14.5px;white-space:nowrap}
+  .ficha-gestos .icono{width:19px;height:19px}
+}

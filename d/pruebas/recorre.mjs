@@ -112,8 +112,8 @@ const recoge = async (p) => { await abreTodo(p); await p.waitForTimeout(30); (aw
 
 // ── 3. Las dos versiones, en los dos papeles, dos tamaños y dos temas ───────────────────────
 const PANTALLAS = {
-  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-voz'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'equipo', 'veta', 'habla', 'cuenta', 'falta-propone'] },
-  completa: { agente: ['hoy', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'equipo', 'veta', 'habla', 'cuenta'] },
+  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-voz'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
+  completa: { agente: ['hoy', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'clientes', 'cliente-toni', 'veta', 'habla', 'cuenta'] },
 };
 await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Object.entries(papeles).flatMap(([papel, pantallas]) => TAMANOS.flatMap((tamano) => ['light', 'dark'].map((tema) => sinCaer(`${version} ${papel} ${tamano[0]} ${tema}`, async () => {
   const donde = `${version} ${papel} ${tamano[0]} ${tema}`;
@@ -143,7 +143,6 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
     await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
   }
   if (version === 'completa') {
-    if (papel === 'direccion') { const quien = await p.evaluate(() => { location.hash = 'equipo'; return new Promise((r) => setTimeout(r, 80)); }); await p.locator('.equipo .fila-toca').first().click(); await mira('persona', quien); }
     await ve('veta'); await p.locator('.regla-fila button').first().click(); await mira('regla');
     await ve('habla');
     const n = await p.locator('.habla-ejemplos button').count();
@@ -243,7 +242,7 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   await ctx.close();
 }), sinCaer('todo, dirección', async () => {
   const { p, ctx, ve, mira } = await abre({ base: 'funcional/?todo', papel: 'direccion', tema: 'light', tamano: TAMANOS[0], donde: 'todo, dirección' });
-  for (const x of ['hoy', 'equipo', 'veta', 'regla-hipoteca', 'habla', 'cuenta']) await ve(x);
+  for (const x of ['hoy', 'clientes', 'veta', 'regla-hipoteca', 'habla', 'cuenta']) await ve(x);
   await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién');
   await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
   await ctx.close();

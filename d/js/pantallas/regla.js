@@ -54,12 +54,12 @@ export function Regla({ id }) {
     ${x.paso && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
       ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && html`<em>${t(direccion ? 'regla.siguiente' : 'regla.siguiente.pide')}</em>`}</span>
       ${cabe('subir') && n === x.paso + 1 && html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>`}</li>`)}</ol></section>`}
-    <${Entendido} e=${x} />
+    <${Entendido} e=${direccion ? { ...x, excepto: [] } : x} />
     ${cabe('confirmar') && html`<div class="regla-activa"><${Boton} tipo="tinta" icono="hecho" ancho disabled=${probando} onClick=${confirma}>${t('prueba.confirma')}<//></div>`}
     ${cabe('probar') && !prueba && !cabe('activar') && html`<div class="regla-activa"><${Boton} tipo=${x.estado === 'activa' ? 'linea' : 'tinta'} ancho disabled=${probando} onClick=${laPrueba}>${t(x.estado === 'activa' ? 'regla.ver_casos' : 'regla.prueba')}<//></div>`}
     ${cabe('activar') && html`<div class="regla-activa">${x.puede && !prueba ? html`<${Boton} tipo="tinta" ancho disabled=${probando} onClick=${laPrueba}>${t('regla.prueba')}<//>` : html`${prueba?.vara && !x.prohibe && html`<${Vara} de=${prueba.vara} />`}<${Boton} tipo="tinta" icono="hecho" ancho onClick=${activa}>${t(x.estado === 'parada' ? 'regla.vuelve' : 'regla.activa')}<//>`}</div>`}
     ${prueba && !casos.length && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
-    ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} accion=${(c) => cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
+    ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} anonimo=${direccion} accion=${(c) => !direccion && cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
     ${cabe('parar') && html`<div class="regla-para"><${Boton} icono="para" ancho onClick=${para}>${t('regla.para')}<//></div>`}
     ${x.oficina && !direccion && html`<p class="nota-pie">${t('regla.de_oficina')}</p>`}
     <${Vendra} ids=${['tiempos', 'ensaya', 'reanuda']} />

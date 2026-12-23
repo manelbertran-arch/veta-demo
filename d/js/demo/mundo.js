@@ -81,6 +81,9 @@ export function creaMundo() {
       [-44, '12:00', 'c', '¿Cuánto creéis que puede valer un piso en la calle Escorial?'],
       [-43, '09:40', 'a', 'Buenos días, Ramon. Te he mandado el dossier. ¿Lo miramos juntos?'],
     ],
+    toni: [
+      [-1, '18:22', 'c', 'Hola, he visto el local de Sants. ¿Qué piden de alquiler? ¿Se puede ver esta semana?'],
+    ],
   };
   const mensajes = {};
   for (const [chat, filas] of Object.entries(chats))
@@ -94,7 +97,7 @@ export function creaMundo() {
   };
 
   // ── Los clientes ──────────────────────────────────────────────────────────────────────────
-  const persona = (id, nombre, foto, quien_es, extra = {}) => ({ id, nombre, foto, quien_es, se: [], ...extra });
+  const persona = (id, nombre, foto, quien_es, extra = {}) => ({ id, nombre, foto, quien_es, se: [], lleva: 'laura', ...extra });
   const clientes = {
     marta: persona('marta', 'Marta Puig', 'marta', L('Quiere vender un piso en la calle Verdi', 'Vol vendre un pis al carrer Verdi', 'Wants to sell a flat on Verdi street'), {
       necesita: L('Quiere vender y nadie le ha contestado', 'Vol vendre i ningú no li ha contestat', 'Wants to sell and no one has replied'),
@@ -131,6 +134,7 @@ export function creaMundo() {
     emma: persona('emma', 'Emma Clarke', null, L('Vuelve a ver el piso de Poblenou', 'Torna a veure el pis del Poblenou', 'Seeing the Poblenou flat again'), { piso: { nombre: 'Poblenou', foto: 'poblenou' } }),
     joan: persona('joan', 'Joan Serra', 'joan', L('Lo dejó por trabajo', 'Ho va deixar per feina', 'Paused because of work')),
     ramon: persona('ramon', 'Ramon Vila', 'ramon', L('Preguntó por un piso en Escorial', 'Va preguntar per un pis a Escorial', 'Asked about a flat on Escorial')),
+    toni: persona('toni', 'Toni Ribas', null, L('Preguntó por el local de Sants', 'Va preguntar pel local de Sants', 'Asked about the shop in Sants'), { lleva: null }),
   };
 
   // ── Hoy: lo que ya está preparado ─────────────────────────────────────────────────────────
@@ -177,7 +181,7 @@ export function creaMundo() {
       cuando: L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'),
       comprueba: L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already'),
       hace: L('Te deja escrito el mensaje al día siguiente', 'Et deixa escrit el missatge l’endemà', 'Leaves the message written the next day'),
-      excepto: [], casos: [caso('marta', 5), caso('carme', 1), caso('ramon', 1), caso('pere', 1)],
+      excepto: [], casos: [caso('carme', 1), caso('ramon', 1), caso('marta', 5), caso('pere', 1)],
     },
     {
       regla: 'silencio', frase: 'Si alguien no me contesta en una semana, recuérdamelo.', dictada: el(-74, '09:12'), por: 'Laura',
@@ -237,7 +241,7 @@ export function creaMundo() {
   ];
   const decisiones = [
     {
-      asunto: 'toni', tipo: 'contacto_sin_dueno', nombre: 'Toni Ribas', nadie_la_lleva: true, lleva: null, desde: el(-1, '18:22'),
+      asunto: 'toni', tipo: 'contacto_sin_dueno', nombre: 'Toni Ribas', nadie_la_lleva: true, lleva: null, desde: el(-1, '18:22'), cita: cita('toni', 1),
       linea: L('Preguntó por el local de Sants y nadie le ha contestado', 'Va preguntar pel local de Sants i ningú no li ha contestat', 'Asked about the shop in Sants and no one has replied'),
       propuesta: { persona: 'marc', nombre: 'Marc Vidal', porque: L('Ya lleva los locales de Sants', 'Ja porta els locals de Sants', 'He already handles the shops in Sants') },
     },
@@ -256,20 +260,11 @@ export function creaMundo() {
       ],
     },
   ];
-  const abiertos = {
-    laura: hoy.map((x) => ({ asunto: x.id, nombre: x.nombre, linea: x.motivo, desde: x.cita.fecha })),
-    marc: [
-      { asunto: 'roser', nombre: 'Roser Pla', linea: L('Espera hora para una segunda visita', 'Espera hora per a una segona visita', 'Waiting for a second visit time'), desde: el(-2, '17:10') },
-      { asunto: 'oriol', nombre: 'Oriol Sants', linea: L('Falta el certificado energético', 'Falta el certificat energètic', 'Energy certificate missing'), desde: el(-6, '10:30') },
-    ],
-    anna: [{ asunto: 'ivan', nombre: 'Iván Prats', linea: L('Preguntó por los gastos de comunidad', 'Va preguntar per les despeses de comunitat', 'Asked about the building fees'), desde: el(-1, '12:45') }],
-    david: [],
-  };
   const oficina = {
     absorbido: L('64 cosas se han hecho sin que nadie las tocara', '64 coses s’han fet sense que ningú les toqués', '64 things got done without anyone touching them'),
     bloqueado: L('Tres pisos no pueden salir: faltan dos cédulas y un certificado', 'Tres pisos no poden sortir: falten dues cèdules i un certificat', 'Three flats can’t go live: two permits and a certificate missing'),
     aprendido: L('Dos reglas nuevas. Una la ha pedido más de una persona', 'Dues regles noves. Una l’ha demanada més d’una persona', 'Two new rules. More than one person asked for one of them'),
   };
 
-  return { clientes, mensajes, hoy, hechas, vigilo, reglas, aprendido, ensename, semanas, semanasOficina, visitas, equipo, decisiones, abiertos, oficina, dictadas: {}, avisos: 0 };
+  return { clientes, mensajes, hoy, hechas, vigilo, reglas, aprendido, ensename, semanas, semanasOficina, visitas, equipo, decisiones, oficina, dictadas: {}, avisos: 0 };
 }

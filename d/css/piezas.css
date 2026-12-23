@@ -198,3 +198,9 @@
 .cita.cita-grande{font:500 21px/1.32 var(--letra);padding:16px 19px 13px;max-width:100%}
 .cita-grande small{font-weight:400;margin-top:9px}
 .en-corto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* El titular recibe el foco al cambiar de tarjeta, para que se lea; no es un control. */
+[data-titular]:focus{outline:0}
+/* Las frases en las que se apoya una decisión. */
+.pruebas{display:grid;gap:8px;margin:12px 0 4px}
+.pruebas .cita{font-size:16px}

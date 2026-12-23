@@ -33,9 +33,8 @@ export default {
   'decide.esperan_n': ['propone', '{M} clientes no los lleva nadie.', '{M} clients no els porta ningú.', '{M} clients have nobody looking after them.'],
   'decide.sin_dueno': ['propone', 'No lo lleva nadie', 'No el porta ningú', 'Nobody is looking after them'],
   'decide.fin.nota': ['propone', 'Si un cliente se queda sin nadie, lo verás aquí.', 'Si un client es queda sense ningú, el veuràs aquí.', 'If a client is left without anyone, you’ll see it here.'],
-  'equipo.nota': ['persona', 'Quién es quién en la oficina.', 'Qui és qui a l’oficina.', 'Who is who in the office.'],
-  'cuenta.te_ve.si': ['persona', 'En la web, puede abrir la ficha de cualquier cliente.', 'Al web, pot obrir la fitxa de qualsevol client.', 'On the web, they can open any client’s page.'],
+  'cuenta.te_ve.si': ['persona', 'En la web, puede abrir la ficha de cualquier cliente. Si decide sobre una regla, ve las frases que la explican.', 'Al web, pot obrir la fitxa de qualsevol client. Si decideix sobre una regla, veu les frases que l’expliquen.', 'On the web, they can open any client’s page. When they decide on a rule, they see the phrases behind it.'],
   'cuenta.te_ve.no': ['persona', 'En la app no ve tus chats ni ninguna cifra sobre ti.', 'A l’app no veu els teus xats ni cap xifra sobre tu.', 'In the app they see neither your chats nor any number about you.'],
   'cuenta.ves.si': ['persona', 'Ves tus clientes y los que no lleva nadie. En la web, la ficha de cualquiera.', 'Veus els teus clients i els que no porta ningú. Al web, la fitxa de qualsevol.', 'You see your clients and the ones nobody looks after. On the web, any client’s page.'],
-  'cuenta.ves.no': ['persona', 'En la app no ves los chats de otra persona ni nada por persona.', 'A l’app no veus els xats d’una altra persona ni res per persona.', 'In the app you don’t see anyone else’s chats, or anything per person.'],
+  'cuenta.ves.no': ['persona', 'En la app no abres los chats de otra persona. Si decides sobre una regla, ves las frases que la explican.', 'A l’app no obres els xats d’una altra persona. Si decideixes sobre una regla, veus les frases que l’expliquen.', 'In the app you don’t open other people’s chats. When you decide on a rule, you see the phrases behind it.'],
 };

@@ -1,0 +1,293 @@
+// Lo que tiene que verse y notarse en un móvil, medido en el navegador: `node d/pruebas/diseno.mjs`.
+// Cada apartado se puede lanzar solo: `… diseno.mjs 1 4`.
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { abreCasa } from './casa.mjs';
+import textos from '../js/idiomas/textos.js';
+
+const pide = createRequire(import.meta.url);
+let playwright;
+try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('npm root -g').toString().trim()}/playwright`); }
+
+const T = (k) => textos[k][0];
+const casa = await abreCasa();
+const nav = await playwright.chromium.launch();
+const VERSIONES = [['completa', ''], ['funcional', 'funcional/']];
+const CORTAS = [[390, 664], [360, 640]];
+const SOLO = process.argv.slice(2);
+let fallos = 0;
+
+async function abre(base, { papel = 'agente', tamano = CORTAS[0], tema = 'light' } = {}) {
+  const ctx = await nav.newContext({ viewport: { width: tamano[0], height: tamano[1] }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: tema, reducedMotion: 'reduce', locale: 'es-ES' });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(6000);
+  p.on('pageerror', (e) => { fallos += 1; console.log(`  ✗ error en la página: ${e.message}`); });
+  await p.goto(casa.url + base);
+  await p.locator('.puerta').nth(papel === 'direccion' ? 1 : 0).click();
+  await p.waitForSelector('.piedra, .vacio');
+  await p.waitForTimeout(250);
+  const va = async (hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(350); };
+  return { p, ctx, va };
+}
+
+async function apartado(n, titulo, hace) {
+  if (SOLO.length && !SOLO.includes(String(n))) return;
+  const malas = [];
+  const cierto = (si, que) => { if (!si) malas.push(que); };
+  try { await hace(cierto); } catch (e) { malas.push(e.message.split('\n').slice(0, 4).join(' ¦ ')); }
+  if (malas.length) { fallos += malas.length; console.log(`✗ ${n}. ${titulo}`); [...new Set(malas)].slice(0, 12).forEach((x) => console.log(`    ${x}`)); }
+  else console.log(`✓ ${n}. ${titulo}`);
+}
+
+/** Cuántas líneas del mensaje se leen de verdad (nada encima, dentro de la pantalla) y si el botón está libre. */
+const LEIBLE = (dentro) => {
+  const texto = document.querySelector(`${dentro} .piedra-borrador`);
+  const boton = document.querySelector(`${dentro} .piedra-accion .boton`);
+  if (!texto || !boton) return null;
+  const caja = texto.getBoundingClientRect();
+  const alto = parseFloat(getComputedStyle(texto).lineHeight);
+  const total = Math.round(caja.height / alto);
+  const es = (x, y, e) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+  let leidas = 0;
+  for (let i = 0; i < total; i++) {
+    const y = caja.top + alto * i;
+    if ([y + 4, y + alto - 4].every((yy) => yy < innerHeight && [caja.left + 6, caja.left + caja.width * 0.5, caja.right - 12].every((x) => es(x, yy, texto)))) leidas += 1;
+  }
+  const b = boton.getBoundingClientRect();
+  const libre = [[b.left + b.width / 2, b.top + 4], [b.left + b.width / 2, b.bottom - 4], [b.left + 24, b.top + b.height / 2], [b.right - 24, b.top + b.height / 2]].every(([x, y]) => es(x, y, boton));
+  const choca = [...document.querySelectorAll('.menu-pastilla, .menu-micro')].some((m) => { const r = m.getBoundingClientRect(); return r.top < b.bottom && r.bottom > b.top && r.left < b.right && r.right > b.left; });
+  return { total, leidas, libre: libre && !choca };
+};
+
+await apartado(1, 'con poca altura se leen cuatro líneas del mensaje, y el botón libre', async (cierto) => {
+  for (const [version, base] of VERSIONES) for (const tamano of CORTAS) {
+    const { p, ctx, va } = await abre(base, { tamano });
+    const donde = `${version} ${tamano.join('×')}`;
+    const mira = async (nombre, dentro) => {
+      const m = await p.evaluate(LEIBLE, dentro);
+      cierto(m, `${donde} ${nombre}: no hay mensaje`);
+      if (!m) return;
+      cierto(m.leidas >= Math.min(4, m.total), `${donde} ${nombre}: se leen ${m.leidas} líneas de ${m.total}`);
+      cierto(m.libre, `${donde} ${nombre}: el botón queda tapado`);
+    };
+    await mira('Hoy', '.hoy-ahora');
+    for (const quien of ['marta', 'elena', 'pere']) {
+      await va(`cliente-${quien}`);
+      await p.evaluate(() => scrollTo(0, 0));
+      await p.waitForSelector('.ficha-toca .piedra-borrador');
+      await mira(`ficha de ${quien}`, '.ficha-toca');
+    }
+    await ctx.close();
+  }
+});
+
+await apartado(2, 'al cerrar una tarjeta, la siguiente se ve entera por arriba y con el foco en su titular', async (cierto) => {
+  for (const [version, base] of VERSIONES) for (const gesto of ['piedra.manana', 'piedra.hecho', 'piedra.mal']) {
+    const { p, ctx } = await abre(base);
+    const antes = await p.locator('.hoy-ahora .piedra-quien strong').textContent();
+    if (gesto === 'piedra.mal') { await p.click('.hoy-ahora .piedra-mas'); await p.locator('.opciones button', { hasText: T(gesto) }).click(); }
+    // En la funcional «Hoy no» se llama «Apartar»: se pulsa por su sitio, el penúltimo.
+    else if (gesto === 'piedra.manana') await p.locator('.hoy-ahora .piedra-otros button:nth-last-child(2)').click();
+    else await p.locator('.hoy-ahora .piedra-otros button', { hasText: T(gesto) }).click();
+    await p.waitForFunction((a) => document.querySelector('.hoy-ahora .piedra-quien strong')?.textContent !== a, antes);
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(() => {
+      const nombre = document.querySelector('.hoy-ahora .piedra-quien strong');
+      const titular = document.querySelector('.hoy-ahora h2, .hoy-ahora .piedra-porque');
+      const visible = (e) => { const c = e.getBoundingClientRect(); const h = document.elementFromPoint(c.left + 6, c.top + c.height / 2); return c.top >= 0 && c.bottom <= innerHeight && !!h && (h === e || e.contains(h)); };
+      return { nombre: visible(nombre), titular: visible(titular), foco: document.activeElement === titular, donde: Math.round(titular.getBoundingClientRect().top) };
+    });
+    const d = `${version} «${T(gesto)}»`;
+    cierto(r.nombre, `${d}: el nombre no está a la vista`);
+    cierto(r.titular, `${d}: el titular no está a la vista (a ${r.donde} px)`);
+    cierto(r.foco, `${d}: el foco no está en el titular`);
+    await ctx.close();
+  }
+});
+
+await apartado(3, 'dirección: sin chats ajenos, sin aprendido ajeno, sin equipo, y la regla con sus casos', async (cierto) => {
+  const AGENTE = ['Marta Puig', 'Elena Vives', 'Pere Soler', 'Jordi Ferrer', 'Laia Casas', 'Joan Serra'];
+  for (const [version, base] of VERSIONES) {
+    const { p, ctx, va } = await abre(base, { papel: 'direccion' });
+    const limpia = async (donde) => {
+      const texto = await p.locator('#contenido').innerText();
+      cierto(!texto.includes(T('cita.verla')), `${version} ${donde}: sale «${T('cita.verla')}»`);
+      cierto(!texto.includes(T('aprendido.titulo')), `${version} ${donde}: sale «${T('aprendido.titulo')}»`);
+    };
+    const menu = (await p.locator('.menu-pastilla button span').allInnerTexts()).join(' · ');
+    cierto(menu === 'Hoy · Clientes · Veta', `${version}: el menú dice «${menu}»`);
+    await limpia('Hoy');
+
+    // Cada decisión, una a una; la de subir una regla lleva sus casos encima del botón.
+    let subidas = 0;
+    const filas = await p.locator('.hoy-lista .tramo .fila-toca').count();
+    for (let i = -1; i < filas; i++) {
+      if (i >= 0) { await p.locator('.hoy-lista .tramo .fila-toca').nth(i).click(); await p.waitForTimeout(400); }
+      await limpia(`Hoy, decisión ${i + 2}`);
+      if (await p.locator('.hoy-ahora .escalon').count()) {
+        subidas += 1;
+        const c = await p.evaluate(() => {
+          const boton = document.querySelector('.hoy-ahora .piedra-accion .boton');
+          return [...document.querySelectorAll('.hoy-ahora .cita')].filter((x) => x.compareDocumentPosition(boton) & Node.DOCUMENT_POSITION_FOLLOWING && /«|\S{8}/.test(x.textContent) && x.querySelector('small')?.textContent.trim()).length;
+        });
+        cierto(c >= 2, `${version}: «${T('decide.sube')}» tiene ${c} casos con frase y fecha encima`);
+      }
+    }
+    if (version === 'completa') cierto(subidas === 1, `${version}: no sale la decisión de subir la regla`);
+
+    await va('veta');
+    await limpia('Veta');
+    const reglas = await p.locator('.regla-fila button').count();
+    for (let i = 0; i < reglas; i++) {
+      await va('veta');
+      await p.locator('.regla-fila button').nth(i).click();
+      await p.waitForSelector('.regla-frase');
+      if (await p.locator('.regla-activa .boton').count()) { await p.locator('.regla-activa .boton').first().click(); await p.waitForTimeout(250); }
+      await limpia(`regla ${i + 1}`);
+      cierto(!(await p.locator('.casos .caso-quien').count()), `${version} regla ${i + 1}: los casos dicen de quién son`);
+    }
+
+    await va('clientes');
+    const nombres = await p.locator('.clientes .fila strong').allInnerTexts();
+    cierto(nombres.includes('Toni Ribas'), `${version}: en Clientes no sale quien no lleva nadie`);
+    for (const n of nombres) cierto(!AGENTE.includes(n), `${version}: en Clientes de dirección sale ${n}, que lo lleva otra persona`);
+
+    await va('cuenta');
+    cierto((await p.locator('#contenido').innerText()).includes('frases que la explican'), `${version}: Cuenta no dice qué frases se ven`);
+    for (const x of ['equipo', 'persona-marc']) { await va(x); cierto(await p.locator('.pagina.hoy').count(), `${version}: #${x} sigue enseñando algo por persona`); }
+
+    await ctx.close();
+
+    // Los nombres salen solo al dar un cliente a alguien: en orden alfabético y sin cifras.
+    const otra = await abre(base, { papel: 'direccion' });
+    await otra.p.locator('.hoy-ahora .piedra-accion .boton, .hoy-ahora .piedra-otros button').filter({ hasText: new RegExp(`${T('decide.elige')}|${T('decide.otra')}`) }).first().click();
+    await otra.p.waitForSelector('.opciones');
+    const quienes = await otra.p.locator('.opciones strong').allInnerTexts();
+    cierto(quienes.length >= 2 && quienes.join() === [...quienes].sort((a, b) => a.localeCompare(b)).join(), `${version}: los nombres salen como ${quienes.join(', ')}`);
+    cierto(!/\d/.test((await otra.p.locator('.opciones').innerText())), `${version}: hay cifras junto a los nombres`);
+    await otra.ctx.close();
+  }
+});
+
+await apartado(4, 'lo que pregunta Veta: la idea entra ya dictada y sus casos dicen lo que afirma', async (cierto) => {
+  for (const [version, base] of VERSIONES) {
+    const { p, ctx, va } = await abre(base);
+    await va('veta');
+    const ideas = await p.locator('.pregunta-ideas button').count();
+    cierto(ideas > 0, `${version}: la pregunta no trae ideas`);
+    if (version === 'completa') {
+      await p.click('.pregunta .enlace');
+      const casos = await p.locator('.pregunta .casos .cita').allInnerTexts();
+      cierto(casos.length === 3, `${version}: la pregunta habla de tres personas y enseña ${casos.length}`);
+      for (const c of casos) cierto(/again|volver a ver|verlo otra vez|tornar a veure|tornar-lo a veure|segunda visita|segona visita/i.test(c), `${version}: este caso no pide volver a ver nada: ${c.split('\n')[0]}`);
+    }
+    for (let i = 0; i < ideas; i++) {
+      await va('veta');
+      const idea = await p.locator('.pregunta-ideas button').nth(i).innerText();
+      await p.locator('.pregunta-ideas button').nth(i).click();
+      const bien = await p.waitForSelector('.fase-dicho', { timeout: 3000 }).then(() => p.locator('.habla-caso h2').first().innerText()).catch(() => 'nada dictado');
+      cierto(bien === T('habla.entendido') || bien === T('habla.limite'), `${version}: «${idea}» acaba en «${bien}»`);
+      await va('hoy');
+    }
+    await ctx.close();
+  }
+});
+
+await apartado(5, 'preguntar en Clientes no afirma de más ni dice que no hay nadie', async (cierto) => {
+  for (const [version, base] of VERSIONES) {
+    const { p, ctx, va } = await abre(base);
+    await va('clientes');
+    await p.fill('#busca', 'quién busca piso en Gràcia');
+    await p.waitForTimeout(200);
+    cierto(!(await p.locator('.clientes .vacio').count()), `${version}: mientras preguntas dice «${T('clientes.nadie')}»`);
+    await p.press('#busca', 'Enter');
+    await p.waitForSelector('.respuesta h2');
+    const titular = await p.locator('.respuesta h2').innerText();
+    const casos = await p.locator('.respuesta .casos li').allInnerTexts();
+    const todas = casos.every((c) => /busc/i.test(c) && /gr[aà]cia/i.test(c));
+    cierto(todas || /lo más parecido/i.test(titular) || (!casos.length && !/\d|persona/i.test(titular)), `${version}: dice «${titular}» y ${casos.filter((c) => !/gr[aà]cia/i.test(c)).length} de ${casos.length} frases ni nombran Gràcia`);
+    await ctx.close();
+  }
+});
+
+await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
+  for (const [version, base] of VERSIONES) for (const tamano of [[390, 844], [360, 640]]) {
+    const { p, ctx, va } = await abre(base, { tamano });
+    const letra = () => p.locator('.hoy-ahora .piedra-borrador').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const normal = await letra();
+    await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await p.waitForTimeout(200);
+    cierto((await letra()) >= normal * 1.8, `${version}: la letra no sigue el tamaño elegido en el teléfono (${normal} → ${await letra()})`);
+    await va('veta');
+    const regla = await p.locator('.regla-fila button').first().count();
+    if (regla) await p.locator('.regla-fila button').first().click();
+    const conRegla = regla ? await p.evaluate(() => location.hash.slice(1)) : null;
+    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', version === 'funcional' ? 'falta' : null].filter(Boolean)) {
+      await va(x);
+      const malas = await p.evaluate(() => {
+        const r = [];
+        const ancho = innerWidth;
+        if (document.documentElement.scrollWidth > ancho) r.push(`desborda a lo ancho (${document.documentElement.scrollWidth} px)`);
+        for (const e of document.querySelectorAll('h1, h2, h3, button, .menu span, .cita, .piedra-borrador, p, strong, em, dt, dd, label, time')) {
+          const c = e.getBoundingClientRect();
+          if (!c.width || !e.checkVisibility() || e.closest('.ensancha, .avisos, .salta, svg')) continue;
+          const nombre = `${e.tagName.toLowerCase()} «${e.textContent.trim().slice(0, 30)}»`;
+          if (c.right > ancho + 1 || c.left < -1) r.push(`se sale de la pantalla: ${nombre}`);
+          const s = getComputedStyle(e);
+          if (s.textOverflow !== 'ellipsis' && !s.webkitLineClamp?.match(/\d/) && !e.matches('button.cita, .redondo') && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && s.display !== 'inline') r.push(`no cabe a lo ancho: ${nombre}`);
+        }
+        for (const b of document.querySelectorAll('.menu-pastilla button')) {
+          const c = b.getBoundingClientRect();
+          const pastilla = b.parentElement.getBoundingClientRect();
+          for (const h of b.children) { const d = h.getBoundingClientRect(); if (d.top < Math.max(c.top, pastilla.top) - 1 || d.bottom > Math.min(c.bottom, pastilla.bottom) + 1 || d.left < c.left - 1 || d.right > c.right + 1) r.push(`el menú corta «${b.textContent.trim()}»`); }
+        }
+        return r;
+      });
+      for (const m of malas) cierto(false, `${version} ${tamano[0]} #${x}: ${m}`);
+    }
+    await ctx.close();
+  }
+});
+
+await apartado(7, 'el foco va al título de cada pantalla y el aviso no estorba', async (cierto) => {
+  const choca = () => {
+    const a = document.querySelector('.aviso');
+    if (!a) return 'no hay aviso';
+    const x = a.getBoundingClientRect();
+    return [...document.querySelectorAll('.piedra-accion .boton')].some((b) => { const y = b.getBoundingClientRect(); return y.top < x.bottom && y.bottom > x.top; }) ? 'encima' : 'libre';
+  };
+  for (const [version, base] of VERSIONES) for (const tamano of CORTAS) {
+    const { p, ctx, va } = await abre(base, { tamano });
+    for (const x of ['clientes', 'cliente-marta', 'veta', 'cuenta', 'chat-elena-elena5', 'cliente-elena', 'hoy']) {
+      await va(x);
+      const foco = await p.evaluate(() => `${document.activeElement.tagName}`);
+      cierto(foco === 'H1' || (x.startsWith('chat') && foco !== 'BODY'), `${version} #${x}: el foco está en ${foco}`);
+    }
+    // El aviso, en cualquier punto de la ficha en que esté el botón, no le cae encima.
+    await va('cliente-marta');
+    await p.waitForSelector('.ficha-toca .piedra-accion');
+    await p.click('.ficha-toca .piedra-mas');
+    await p.locator('.opciones button', { hasText: T('piedra.copiar') }).click();
+    await p.waitForSelector('.aviso');
+    for (const hueco of [null, 96, 150, 210, 300]) {
+      if (hueco !== null) await p.evaluate((h) => { const b = document.querySelector('.ficha-toca .piedra-accion .boton'); scrollBy(0, b.getBoundingClientRect().bottom - (innerHeight - h)); }, hueco);
+      await p.waitForTimeout(120);
+      const r = await p.evaluate(choca);
+      cierto(r === 'libre', `${version} ${tamano.join('×')} ficha, botón a ${hueco ?? '—'} px del borde: aviso ${r}`);
+    }
+    await va('veta');
+    cierto(!(await p.locator('.aviso').count()), `${version}: el aviso sigue ahí al cambiar de pantalla`);
+    await va('hoy');
+    await p.locator('.hoy-ahora .piedra-otros button', { hasText: T('piedra.hecho') }).click();
+    await p.waitForSelector('.aviso');
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(choca);
+    cierto(r === 'libre', `${version} ${tamano.join('×')} Hoy, tras «${T('piedra.hecho')}»: aviso ${r}`);
+    await ctx.close();
+  }
+});
+
+await nav.close();
+casa.cierra();
+console.log(fallos ? `\n✗ ${fallos} cosas mal` : '\nTodo bien.');
+process.exit(fallos ? 1 : 0);

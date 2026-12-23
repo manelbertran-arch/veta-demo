@@ -230,7 +230,7 @@ const RUTAS = [
     r.paso = c.paso;
     return entera(r, s);
   }],
-  ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? m.aprendido.slice(0, 1) : m.aprendido, sin_entender: m.sinEntender })],
+  ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? [] : m.aprendido, sin_entender: m.sinEntender })],
   ['GET', 'ensename', (_, __, s) => ({ preguntas: deDireccion(s) ? [] : m.ensename })],
   ['GET', 'semana', () => m.semana],
   ['PUT', 'cuenta/nombre', (_, c) => ({ nombre: c.nombre.trim() })],

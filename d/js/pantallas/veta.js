@@ -19,11 +19,11 @@ export const Pasos = ({ paso }) => html`<span class="pasos" aria-label=${t('regl
 export const FilaRegla = ({ r }) => html`<li class=${`regla-fila${r.estado === 'parada' ? ' parada' : ''}`}><button type="button" onClick=${() => ve('regla', r.regla)}>
   <strong>${r.frase}</strong><em>${r.estado === 'parada' ? t('regla.parada') : r.estado === 'por_confirmar' ? t('regla.por_confirmar') : r.estado !== 'activa' ? t('regla.sin_activar') : r.prohibe ? t('regla.limite') : html`<${Pasos} paso=${r.paso} />${t(`paso.${r.paso}`)}`}${r.veces ? ` · ${tn('regla.veces', r.veces)}` : ''}</em><${Icono} de="sigue" tam="18" /></button></li>`;
 
-function Pregunta({ p }) {
+function Pregunta({ p, anonimo }) {
   const [ver, pon] = useState(false);
   return html`<section class="pregunta"><h2>${p.texto}</h2>
     <button type="button" class="enlace" aria-expanded=${ver} onClick=${() => pon(!ver)}>${tn('ensename.casos', p.casos.length)}<${Icono} de="baja" tam="16" /></button>
-    ${ver && html`<${Casos} casos=${p.casos} />`}
+    ${ver && html`<${Casos} casos=${p.casos} anonimo=${anonimo} />`}
     <div class="pregunta-ideas">${(p.ideas || []).map((i) => html`<button type="button" key=${i} onClick=${() => ve('habla', 'ensename', p.clase)}>${i}</button>`)}</div>
     <${Boton} tipo="tinta" icono="micro" ancho onClick=${() => ve('habla', 'ensename', p.clase)}>${t('ensename.dime')}<//></section>`;
 }
@@ -32,6 +32,7 @@ export function Veta() {
   const oficina = usaEstado().sesion?.yo.papel === 'direccion';
   const semana = usaDatos(puede('ensancha') || puede('avisos_semana') ? 'semana' : null);
   const reglas = usaDatos(puede('ordenes') ? 'reglas' : null);
+  // Lo aprendido sale de las correcciones de cada agente: a dirección no se le enseña.
   const aprendido = usaDatos(puede('aprendido') ? 'aprendido' : null);
   const ensename = usaDatos(puede('ensena') ? 'ensename' : null);
   const s = semana.datos;
@@ -45,18 +46,18 @@ export function Veta() {
       <p>${ultima.sin_ti > ss[0].sin_ti ? t('semana.antes', { n: ss[0].sin_ti, semanas: ss.length }) : t('semana.igual')}</p>
       <${Ensancha} semanas=${ss} rotuloTu=${t(oficina ? 'semana.equipo' : 'semana.tu')} rotuloVeta=${t(oficina ? 'semana.solas' : 'semana.veta')} /></section>`
       : html`<section class="losa losa-pronto"><h2>${t('semana.pronto')}</h2><p>${s?.motivo || t('semana.pronto.nota')}</p></section>`}
-    ${ensename.datos?.preguntas?.[0] && html`<${Pregunta} key=${ensename.datos.preguntas[0].clase} p=${ensename.datos.preguntas[0]} />`}
+    ${ensename.datos?.preguntas?.[0] && html`<${Pregunta} key=${ensename.datos.preguntas[0].clase} p=${ensename.datos.preguntas[0]} anonimo=${oficina} />`}
     ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><${Hilo} semilla="ya-hago" grosor=${3.4} /><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
       : html`<${Grupo} titulo=${t('reglas.titulo')} nota=${t('reglas.nota')}>
       ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}
       ${puede('orden') && html`<${Boton} icono="micro" ancho onClick=${() => ve('habla')}>${t('reglas.nueva')}<//>`}<//>`}
-    ${!!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x) => html`<li key=${x.id}><div><strong>${x.texto}</strong>
+    ${!oficina && !!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x) => html`<li key=${x.id}><div><strong>${x.texto}</strong>
         ${x.cita ? html`<${Cita} cita=${x.cita} />` : x.desde && html`<em>${t('aprendido.desde', { dia: fechaLarga(x.desde) })}</em>`}</div>
         ${x.id && html`<button type="button" class="enlace" onClick=${() => olvida(x)}>${t('aprendido.olvida')}</button>`}</li>`)}</ul><//>`}
     ${!!sinEntender.length && html`<${Grupo} titulo=${t('sin_entender.titulo')} nota=${t('sin_entender.nota')}><ul class="aprendido">${sinEntender.map((x, i) => html`<li key=${i}><div><strong>«${x.frase}»</strong><em>${fechaLarga(x.fecha)}</em></div></li>`)}</ul><//>`}
     <div class="veta-vendra"><${Vendra} ids=${['ordenes', 'prueba', 'para', 'escalon', 'ensaya', 'reanuda']} titulo=${t('vendra.ordenes')} />
-      <${Vendra} ids=${['aprendido', 'ensena', 'aprende', 'olvida']} titulo=${t('aprendido.titulo')} />
+      ${!oficina && html`<${Vendra} ids=${['aprendido', 'ensena', 'aprende', 'olvida']} titulo=${t('aprendido.titulo')} />`}
       <${Vendra} ids=${['avisos_semana', 'ensancha', 'sola']} titulo=${t('vendra.semana')} /></div>
   </div>`;
 }

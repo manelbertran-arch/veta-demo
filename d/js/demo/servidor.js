@@ -28,6 +28,16 @@ const enIdioma = (x, i) =>
   x === null || typeof x !== 'object' ? x : Array.isArray(x) ? x.map((y) => enIdioma(y, i)) : x.__l ? x.__l[i] : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, enIdioma(v, i)]));
 const copia = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 
+// Laura ve su cartera; dirección, la suya y lo que no lleva nadie. Nunca lo de otra persona.
+const deDireccion = (s) => s.sesion?.yo.papel === 'direccion';
+const seVe = (c, s) => c.lleva === (deDireccion(s) ? 'montse' : 'laura') || (deDireccion(s) && c.lleva === null);
+const suyos = (s) => Object.values(m.clientes).filter((c) => seVe(c, s));
+const suMundo = (s) => ({ ...m, clientes: Object.fromEntries(suyos(s).map((c) => [c.id, c])) });
+const suyo = (id, s) => {
+  const c = m.clientes[id];
+  if (!c || !seVe(c, s)) throw noExiste();
+  return c;
+};
 const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, msg) => ({ texto: msg.texto, fecha: msg.fecha, mensaje: msg.id, chat, de: msg.de });
 const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i) => ({ ...x, orden: i + 1 }));
@@ -35,9 +45,10 @@ const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i
 const filaCliente = (c) => {
   const toca = pendientes().find((x) => x.id === c.id);
   const u = ultimo(c.id);
+  const nadie = c.lleva === null && u.de === 'contacto';
   return {
-    cliente: c.id, nombre: c.nombre, quien_es: c.quien_es, estado: toca ? 'te_toca' : null, motivo: toca ? c.necesita : null,
-    sin_contestar: u.de === 'contacto' && !!toca, cita: toca?.cita ?? null, sin_contestar_cita: null, chats: [c.id], ultimo: u.fecha,
+    cliente: c.id, nombre: c.nombre, quien_es: c.quien_es, estado: toca || nadie ? 'te_toca' : null, motivo: toca ? c.necesita : null,
+    sin_contestar: u.de === 'contacto' && (!!toca || nadie), cita: toca?.cita ?? (nadie ? cita(c.id, u) : null), sin_contestar_cita: null, chats: [c.id], ultimo: u.fecha,
   };
 };
 const regla = (r, larga) => {
@@ -102,24 +113,22 @@ const RUTAS = [
   }],
 
   // Clientes
-  ['GET', 'clientes', (_, __, ___, q) => {
+  ['GET', 'clientes', (_, __, sesion, q) => {
     const s = llano(q.get('q') || '');
-    const filas = Object.values(m.clientes).map(filaCliente).filter((f) => !s || llano(f.nombre).includes(s) || llano(Object.values(f.quien_es.__l).join(' ')).includes(s) || m.mensajes[f.cliente].some((x) => llano(x.texto).includes(s)));
+    const filas = suyos(sesion).map(filaCliente).filter((f) => !s || llano(f.nombre).includes(s) || llano(Object.values(f.quien_es.__l).join(' ')).includes(s) || m.mensajes[f.cliente].some((x) => llano(x.texto).includes(s)));
     filas.sort((a, b) => (b.estado ? 1 : 0) - (a.estado ? 1 : 0) || b.ultimo.localeCompare(a.ultimo));
     return { cuentas: null, clientes: filas, siguiente: null, tope_superado: false, clientes_sin_mirar: 0 };
   }],
-  ['GET', 'clientes/:id', ({ id }) => {
-    const c = m.clientes[id];
-    if (!c) throw noExiste();
+  ['GET', 'clientes/:id', ({ id }, _, s) => {
+    const c = suyo(id, s);
     const u = ultimo(id);
     return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: c.quien_es, toca: pendientes().find((x) => x.id === id) ?? null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: cita(id, u), chats: [id], se: c.se };
   }],
-  ['GET', 'chats/:id', ({ id }) => {
-    if (!m.clientes[id]) throw noExiste();
-    return { chat: id, nombre: m.clientes[id].nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha };
+  ['GET', 'chats/:id', ({ id }, _, s) => {
+    return { chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha };
   }],
-  ['GET', 'chats/:id/mensajes', ({ id }, _, __, q) => {
-    if (!m.mensajes[id]) throw noExiste();
+  ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
+    suyo(id, s);
     const marca = q.get('alrededor');
     return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...x, marcado: x.id === marca })), anterior: null, siguiente: null };
   }],
@@ -146,7 +155,7 @@ const RUTAS = [
     if (!d) throw noExiste();
     d.estado = 'confirmada';
     const casos = [];
-    for (const c of Object.values(m.clientes)) {
+    for (const c of Object.values(m.clientes).filter((c) => c.lleva === 'laura')) {
       const x = [...m.mensajes[c.id]].reverse().find((y) => y.de === 'contacto' && FAMILIAS[d.entendido.familia]?.test(llano(y.texto)));
       if (x) casos.push({ cliente: c.id, nombre: c.nombre, cita: cita(c.id, x) });
     }
@@ -185,12 +194,12 @@ const RUTAS = [
     m.decisiones = m.decisiones.filter((d) => d.regla !== id);
     return regla(r, true);
   }],
-  ['GET', 'aprendido', () => ({ aprendido: m.aprendido, sin_entender: m.sinEntender || [] })],
+  ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? [] : m.aprendido, sin_entender: m.sinEntender || [] })],
   ['POST', 'aprendido/:id/olvidar', ({ id }) => {
     m.aprendido = m.aprendido.filter((x) => x.id !== id);
     return { id, estado: 'olvidado' };
   }],
-  ['GET', 'ensename', () => ({ preguntas: m.ensename })],
+  ['GET', 'ensename', (_, __, s) => ({ preguntas: deDireccion(s) ? [] : m.ensename })],
   ['GET', 'semana', (_, __, s) => {
     const dir = s.sesion?.yo.papel === 'direccion';
     const filas = (dir ? m.semanasOficina : m.semanas).map(([contigo, sin_ti], i, t) => ({ desde: el(-7 * (t.length - i), '00:00'), contigo, sin_ti }));
@@ -201,15 +210,15 @@ const RUTAS = [
 
   // Hablar
   // Mira lo que has dicho y no guarda nada. `como` es la corrección de la persona.
-  ['POST', 'habla', (_, c) => {
+  ['POST', 'habla', (_, c, s) => {
     const i = c.como || intencion(c.texto);
-    const visita = i === 'visita' ? acta(c.texto, m) : null;
+    const visita = i === 'visita' ? acta(c.texto, suMundo(s)) : null;
     if (visita && !visita.cliente && c.cliente) Object.assign(visita, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
-    return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? recordatorio(c.texto, m) : null };
+    return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? recordatorio(c.texto, suMundo(s)) : null };
   }],
-  ['POST', 'preguntas', (_, c) => responde(c.texto, m)],
-  ['POST', 'visitas', (_, c) => {
-    const a = acta(c.dictado, m);
+  ['POST', 'preguntas', (_, c, s) => responde(c.texto, suMundo(s))],
+  ['POST', 'visitas', (_, c, s) => {
+    const a = acta(c.dictado, suMundo(s));
     if (!a.cliente && c.cliente) Object.assign(a, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
     const v = { id: `vis${m.visitas.length + 1}`, fecha: ahora(), ...a, inmueble: c.inmueble || a.inmueble };
     m.visitas.unshift(v);
@@ -218,8 +227,8 @@ const RUTAS = [
     return { ...v, vigiladas: a.cliente ? a.promesas.length : 0 };
   }],
   ['GET', 'visitas', (_, __, ___, q) => ({ visitas: m.visitas.filter((v) => !q.get('cliente') || v.cliente === q.get('cliente')) })],
-  ['POST', 'tareas', (_, c) => {
-    const r = recordatorio(c.texto, m);
+  ['POST', 'tareas', (_, c, s) => {
+    const r = recordatorio(c.texto, suMundo(s));
     m.vigilo.unshift({ id: `t${m.vigilo.length}`, clase: 'recordatorio', de: 'yo', cliente: r.cliente, nombre: r.nombre, linea: r.texto, cuando: r.cuando, vencida: false, cita: null, puede: ['cumplida', 'ya_no_aplica'] });
     return r;
   }],
@@ -234,22 +243,10 @@ const RUTAS = [
     const d = m.decisiones.find((x) => x.asunto === id);
     if (!d) throw noExiste();
     m.decisiones = m.decisiones.filter((x) => x !== d);
-    if (d.tipo === 'contacto_sin_dueno') m.abiertos[c.a]?.push({ asunto: id, nombre: d.nombre, linea: d.linea, desde: d.desde });
+    if (d.tipo === 'contacto_sin_dueno' && m.clientes[id]) m.clientes[id].lleva = c.a;
     return { asunto: id, estado: 'asignado' };
   }],
   ['GET', 'equipo', () => ({ personas: m.equipo.map((p) => ({ persona: p.persona, nombre: p.nombre, zona: p.zona })) })],
-  ['GET', 'equipo/:id', ({ id }) => {
-    const p = m.equipo.find((x) => x.persona === id);
-    if (!p) throw noExiste();
-    return { persona: id, nombre: p.nombre, zona: p.zona, asuntos: m.abiertos[id].map((a) => ({ ...a, puede: ['pasar'] })) };
-  }],
-  ['POST', 'equipo/:id/pasar', ({ id }, c) => {
-    const a = m.abiertos[id]?.find((x) => x.asunto === c.asunto);
-    if (!a) throw noExiste();
-    m.abiertos[id] = m.abiertos[id].filter((x) => x !== a);
-    m.abiertos[c.a].push(a);
-    return { asunto: c.asunto, estado: 'asignado' };
-  }],
 ];
 function cambiaRegla(id, estado) {
   const r = m.reglas.find((x) => x.regla === id);

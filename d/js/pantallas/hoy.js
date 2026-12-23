@@ -2,7 +2,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, saludo, breve, dia, hora } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto } from '../nucleo/datos.js';
-import { usaEstado } from '../nucleo/estado.js';
+import { usaEstado, quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Boton, Cita, Fila, Cargando, Tropiezo, primero } from '../piezas/comunes.js';
 import { puede } from '../nucleo/version.js';
@@ -12,6 +12,13 @@ import { Hilo } from '../piezas/veta.js';
 
 const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
 let elegida = null;
+
+/** La tarjeta que toca, a la vista y con el foco en su titular: nunca se envía sin ver a quién. */
+export const alTitular = () => requestAnimationFrame(() => {
+  const caja = document.querySelector('.hoy-ahora');
+  caja?.scrollIntoView({ behavior: quieto() ? 'auto' : 'smooth', block: 'start' });
+  caja?.querySelector('[data-titular]')?.focus({ preventScroll: true });
+});
 
 /** Lo que vigila Veta: se abre en el sitio, con su frase, y se cierra con un toque. */
 export function Vigilado({ x, conHilo = true }) {
@@ -53,14 +60,14 @@ export function Hoy() {
   const elige = (id) => {
     elegida = id;
     repinta();
-    requestAnimationFrame(() => document.querySelector('.hoy-ahora')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    alTitular();
   };
 
   return html`<div class="pagina hoy">
     <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${tn('hoy.esperan', quedan.length)} />
     <div class="hoy-ahora">${primera
-      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
-      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2>${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
+      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
+      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
       ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}</ul></section>`}
       ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} semilla="vigilo" modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}

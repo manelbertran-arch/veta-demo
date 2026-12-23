@@ -25,7 +25,7 @@ export function Cita({ cita, mia, piedra, sinIr, autor, clase: propia = '' }) {
   const suya = cita.de ? cita.de === 'agente' : mia;
   if (cita.oculta || cita.texto == null)
     return html`<p class="cita-oculta"><${Icono} de="candado" tam="16" /> ${t('cita.oculta')}</p>`;
-  const texto = cita.texto.replace(/^«\s*|\s*»$/g, '');
+  const texto = html`<span class="cita-texto">${cita.texto.replace(/^«\s*|\s*»$/g, '')}</span>`;
   const pie = html`<small>${autor ? `${autor} · ` : ''}${fechaDeCita(cita.fecha)}</small>`;
   const clase = `cita${suya ? ' cita-mia' : ''}${piedra ? ' cita-piedra' : ''} ${propia}`;
   if (sinIr || !cita.chat || !cita.mensaje) return html`<blockquote class=${clase}>${texto}${pie}</blockquote>`;

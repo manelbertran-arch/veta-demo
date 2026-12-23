@@ -2,7 +2,7 @@
 import { html, useState, useMemo, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, breve, diasHasta } from '../nucleo/texto.js';
 import { usaDatos, pide } from '../nucleo/datos.js';
-import { puede, FUNCIONAL } from '../nucleo/version.js';
+import { puede } from '../nucleo/version.js';
 import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Fila, Cargando, Tropiezo } from '../piezas/comunes.js';
@@ -32,7 +32,7 @@ export function Clientes({ activo }) {
   const filas = lista.datos?.clientes || [];
   const deDireccion = usaEstado().sesion?.yo.papel === 'direccion';
   // Para dirección, lo que no lleva nadie va aparte: no está «al día», es que nadie lo mira.
-  const sueltos = usaDatos(FUNCIONAL && deDireccion ? 'decisiones' : null).datos?.decisiones;
+  const sueltos = usaDatos(deDireccion ? 'decisiones' : null).datos?.decisiones;
   const s = llano(q.trim());
   const grupos = useMemo(() => {
     const g = { sin_nadie: [], necesitan: [], dia: [], parados: [] };
@@ -65,7 +65,7 @@ export function Clientes({ activo }) {
   const grupo = (clave, cs) => !!cs.length && html`<section class="grupo"><header><h2>${t(`clientes.${clave}`)}</h2></header>
     <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${lineaDe(c)} dato=${c.ultimo && breve(c.ultimo)} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
 
-  return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} nota=${FUNCIONAL && deDireccion && t('clientes.direccion')} />
+  return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} nota=${deDireccion && t('clientes.direccion')} />
     <form class="busca" role="search" onSubmit=${pregunta}><${Icono} de="busca" tam="22" />
       <input id="busca" ref=${campo} type="search" enterkeyhint="search" autocomplete="off" aria-label=${t('clientes.busca')} placeholder=${t('clientes.busca')} value=${q}
         onInput=${(e) => { ponQ(e.target.value); ponRespuesta(null); }} />

@@ -5,8 +5,9 @@ import { ve } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Cita } from './comunes.js';
 
-export const Casos = ({ casos, accion }) => html`<ul class="casos">${casos.map((c, i) => html`<li key=${i}>
-  ${(c.cliente || c.nombre) && html`<button type="button" class="caso-quien" disabled=${!c.cliente} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="34" /><strong>${c.nombre || t('sin_nombre')}</strong>${c.cliente && html`<${Icono} de="sigue" tam="16" />`}</button>`}
-  ${c.texto && html`<p>${c.texto}</p>`}<${Cita} cita=${c.cita} />${c.cita === null && html`<p class="nota-pie izquierda">${t('respuesta.sin_frase')}</p>`}${accion?.(c)}</li>`)}</ul>`;
+// `anonimo`: la frase y su fecha, sin decir de quién es ni abrir su chat.
+export const Casos = ({ casos, accion, anonimo }) => html`<ul class="casos">${casos.map((c, i) => html`<li key=${i}>
+  ${!anonimo && (c.cliente || c.nombre) && html`<button type="button" class="caso-quien" disabled=${!c.cliente} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="34" /><strong>${c.nombre || t('sin_nombre')}</strong>${c.cliente && html`<${Icono} de="sigue" tam="16" />`}</button>`}
+  ${c.texto && html`<p>${c.texto}</p>`}<${Cita} cita=${c.cita} sinIr=${anonimo} />${c.cita === null && html`<p class="nota-pie izquierda">${t('respuesta.sin_frase')}</p>`}${accion?.(c)}</li>`)}</ul>`;
 
 export const Respuesta = ({ datos }) => html`<section class="respuesta"><h2>${datos.titular}</h2><${Casos} casos=${datos.respuestas} />${datos.nota && html`<p class="nota-pie">${datos.nota}</p>`}</section>`;

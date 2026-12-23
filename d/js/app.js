@@ -16,18 +16,19 @@ import { Regla } from './pantallas/regla.js';
 import { Habla } from './pantallas/habla.js';
 import { Cuenta } from './pantallas/cuenta.js';
 import { Falta } from './pantallas/falta.js';
-import { HoyDireccion, Equipo, Persona } from './pantallas/direccion.js';
+import { HoyDireccion } from './pantallas/direccion.js';
 
 const deClientes = { clientes: Clientes, cliente: Ficha, chat: Chat };
 const comunes = { veta: Veta, regla: Regla, habla: Habla, cuenta: Cuenta, ...(FUNCIONAL ? { falta: Falta } : {}) };
 const PANTALLAS = {
   agente: { hoy: Hoy, ...deClientes, ...comunes },
-  // Hoy el servidor deja a dirección abrir lo suyo y lo que no lleva nadie; en la visión, no ve los chats de nadie.
-  direccion: { hoy: HoyDireccion, ...(FUNCIONAL ? deClientes : {}), ...(puede('equipo') ? { equipo: Equipo } : {}), ...(puede('persona') ? { persona: Persona } : {}), ...comunes },
+  // Dirección abre lo suyo y lo que no lleva nadie. No hay pantallas por persona.
+  direccion: { hoy: HoyDireccion, ...deClientes, ...comunes },
 };
-const MENU = { agente: [['hoy', 'hoy'], ['clientes', 'clientes'], ['veta', null]], direccion: [['hoy', 'hoy'], ...(FUNCIONAL || !puede('equipo') ? [['clientes', 'clientes']] : []), ...(puede('equipo') ? [['equipo', 'equipo']] : []), ['veta', null]] };
-const PADRE = { cliente: 'clientes', chat: 'clientes', persona: 'equipo', regla: 'veta', cuenta: 'hoy', falta: 'veta' };
-const LISTAS = { cliente: Clientes, chat: Clientes, clientes: Clientes, persona: Equipo, equipo: Equipo };
+const PESTANAS = [['hoy', 'hoy'], ['clientes', 'clientes'], ['veta', null]];
+const MENU = { agente: PESTANAS, direccion: PESTANAS };
+const PADRE = { cliente: 'clientes', chat: 'clientes', regla: 'veta', cuenta: 'hoy', falta: 'veta' };
+const LISTAS = { cliente: Clientes, chat: Clientes, clientes: Clientes };
 
 function usaAncha() {
   const q = useRef(window.matchMedia('(min-width:980px)'));
