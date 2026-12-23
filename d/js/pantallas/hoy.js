@@ -47,7 +47,8 @@ export function Hoy() {
   const quedan = hoy.datos.tarjetas.filter((x) => !ocultas.has(x.id));
   const primera = quedan.find((x) => x.id === elegida) || quedan[0];
   const resto = quedan.filter((x) => x !== primera);
-  const cosas = vigilo.datos?.cosas || [];
+  const enTarjeta = new Set(hoy.datos.tarjetas.map((x) => x.cita?.mensaje).filter(Boolean)); // lo de una tarjeta no se repite abajo
+  const cosas = (vigilo.datos?.cosas || []).filter((x) => !enTarjeta.has(x.cita?.mensaje));
   const hechas = hecho.datos?.hechas || [];
   const elige = (id) => {
     elegida = id;

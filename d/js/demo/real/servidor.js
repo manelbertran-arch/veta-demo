@@ -131,6 +131,16 @@ const RUTAS = [
     const u = ultimo(id);
     return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: tarjetas(s).find((x) => x.id === id) ?? null, ...solo(f, 'sin_contestar', 'sin_contestar_cita'), ultimo: { ...cita(id, u), de: u.de }, chats: [id] };
   }],
+  ['GET', 'clientes/:id/historia', ({ id }, _, s) => {
+    const c = suyo(id, s);
+    const [x] = m.mensajes[id];
+    const hechos = [
+      { tipo: 'mensaje', fecha: x.fecha, titulo: 'Primer mensaje de la relación', de: x.de, detalle: null, cita: cita(id, x) },
+      ...m.vigilo.filter((v) => v.cliente === id && v.clase === 'promesa' && v.cita.mensaje).map((v) => ({ tipo: 'promesa', fecha: v.cita.fecha, titulo: 'Promesa del equipo', de: null, detalle: null, cita: v.cita })),
+      ...m.visitas.filter((v) => v.cliente === id).map((v) => ({ tipo: 'visita', fecha: v.fecha, titulo: v.ocurrida === 'no' ? 'Visita que no se hizo' : 'Visita', de: null, detalle: v.inmueble, cita: null })),
+    ].sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return { cliente: id, nombre: c.nombre, hechos, sin_fecha: 0 };
+  }],
   ['GET', 'chats/:id', ({ id }, _, s) => ({ chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha })],
   ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
     suyo(id, s);

@@ -50,7 +50,7 @@ export function Veta() {
       : html`<${Grupo} titulo=${t('reglas.titulo')} nota=${t('reglas.nota')}>
       ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}
-      <${Boton} icono="micro" ancho onClick=${() => ve('habla')}>${t('reglas.nueva')}<//><//>`}
+      ${puede('orden') && html`<${Boton} icono="micro" ancho onClick=${() => ve('habla')}>${t('reglas.nueva')}<//>`}<//>`}
     ${!!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x) => html`<li key=${x.id}><div><strong>${x.texto}</strong>
         ${x.cita ? html`<${Cita} cita=${x.cita} />` : x.desde && html`<em>${t('aprendido.desde', { dia: fechaLarga(x.desde) })}</em>`}</div>
         ${x.id && html`<button type="button" class="enlace" onClick=${() => olvida(x)}>${t('aprendido.olvida')}</button>`}</li>`)}</ul><//>`}

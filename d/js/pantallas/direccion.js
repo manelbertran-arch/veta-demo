@@ -21,7 +21,8 @@ const eligePersona = (titulo, personas, alElegir, salvo) => abreHoja({
 function Decision({ d, personas, alCerrar, alAbrir }) {
   const [cerrando, pon] = useState(false);
   // Si la decisión no trae su frase, está en la ficha del cliente: sin frase no se afirma nada.
-  const ficha = usaDatos(FUNCIONAL && !d.cita && d.tipo === 'contacto_sin_dueno' ? `clientes/${encodeURIComponent(d.asunto)}` : null).datos;
+  const suCliente = d.cliente === undefined ? d.asunto : d.cliente; // el asunto no siempre es la clave del cliente
+  const ficha = usaDatos(FUNCIONAL && !d.cita && d.tipo === 'contacto_sin_dueno' && suCliente ? `clientes/${encodeURIComponent(suCliente)}` : null).datos;
   const suya = d.cita || ficha?.sin_contestar_cita || (ficha?.ultimo?.de === 'contacto' ? ficha.ultimo : null);
   const chat = ficha?.chats?.[0];
   const [reparto, ponReparto] = useState(d.reparto || []);

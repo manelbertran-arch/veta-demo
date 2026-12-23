@@ -31,7 +31,26 @@ const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea
 
 const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: v.resumen?.fricciones || [], promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
-const deRegla = (r) => ({ ...r, probada: r.prueba === 'probada' ? true : null, excepto: r.excepto || [] });
+// De una regla solo se ofrece lo que hoy se puede mandar, y si una parte llega como código suyo y no como frase, se calla.
+const PIDE = { confirmar: ['orden'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], subir: ['escalon'] };
+const enCristiano = (s) => (s && !/[_{}]|^—$/.test(s) ? s : null);
+const deRegla = (r) => ({
+  ...r, probada: r.prueba === 'probada' ? true : null, excepto: r.excepto || [],
+  cuando: enCristiano(r.cuando), comprueba: enCristiano(r.comprueba), hace: enCristiano(r.hace),
+  puede: r.puede && r.puede.filter((g) => PIDE[g]?.every((capacidad) => puede(capacidad))),
+});
+// De la historia solo entra lo que es un hecho: visitas, lo prometido y el primer mensaje. Sus señales, estados y
+// resultados son lecturas del servidor (y un resultado puede llevar euros que nadie ha escrito).
+const VISITAS = { Visita: 'si', 'Visita que no se hizo': 'no', 'Acta de visita': 'sin_constancia' };
+const historia = (d) => {
+  const dichos = ['mensaje', 'promesa', 'promesa_cumplida'] // el último gana: cumplida manda sobre prometida
+    .flatMap((tipo) => d.hechos.filter((h) => h.tipo === tipo && h.cita))
+    .map((h) => [h.cita.mensaje, { tipo: h.tipo, cita: cita(h.cita, h.tipo === 'mensaje' ? h.de || 'contacto' : 'agente') }]);
+  return {
+    dichos: [...new Map(dichos).values()],
+    visitas: d.hechos.filter((h) => h.tipo === 'visita').map((h) => ({ fecha: h.fecha, inmueble: h.detalle, ocurrida: VISITAS[h.titulo] || 'sin_constancia', valorado: [], frena: [] })),
+  };
+};
 const tema = (clase) => (hay(`tema.${clase}`) ? t(`tema.${clase}`) : null);
 const frase = (tipo) => (hay(`cuando.${tipo}`) ? t(`cuando.${tipo}`) : null);
 const aprendido = (x) => ({
@@ -40,6 +59,16 @@ const aprendido = (x) => ({
 });
 const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
 const decision = (d) => ({ ...d, linea: [d.linea && t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ') });
+// El `asunto` de una decisión es otra clave, no la del cliente: su ficha se reconoce por el nombre y la hora exacta de
+// lo que quedó sin contestar, y solo si casa uno. Si no, `cliente` queda vacío y no se pide nada.
+const quienEs = (d, clientes) => {
+  const suyos = clientes.filter((c) => d.nombre && c.nombre === d.nombre && c.sin_contestar_cita?.fecha === d.desde);
+  return suyos.length === 1 ? suyos[0].cliente : null;
+};
+const decisiones = async (_, pide) => {
+  const [d, c] = await Promise.all([pide('GET', 'decisiones'), pide('GET', 'clientes').catch(() => null)]);
+  return { ...d, decisiones: d.decisiones.map((x) => (x.tipo === 'contacto_sin_dueno' ? { ...decision(x), cliente: quienEs(x, c?.clientes || []) } : decision(x))) };
+};
 /** Antes de activar, el servidor pide decir qué se espera. Se propone algo a la vista y la persona lo cambia. */
 const vara = (total) => {
   const veces = Math.min(10, Math.max(1, total));
@@ -66,7 +95,8 @@ const PUERTAS = [
   ['GET', 'clientes/:id', 'ficha', (d) => ({ ...d, quien_es: null, toca: tarjeta(d.toca), sin_contestar_cita: cita(d.sin_contestar_cita), ultimo: cita(d.ultimo) })],
   ['GET', 'chats/:id', 'chat'],
   ['GET', 'chats/:id/mensajes', 'chat', (d) => ({ ...d, mensajes: d.mensajes.map((m) => ({ ...m, texto: m.texto && sinComillas(m.texto) })) })],
-  ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) })],
+  ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) }), null, decisiones],
+  ['GET', 'clientes/:id/historia', 'historia', historia],
 
   // Lo que ya sabe hacer por dentro. Cuando el servidor abra la puerta, basta con cambiar su estado en la lista.
   ['GET', 'vigilo', 'vigilo', (d) => ({ ...d, cosas: d.cosas.map(cosa) })],

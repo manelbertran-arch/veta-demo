@@ -14,6 +14,7 @@ let playwright;
 try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('npm root -g').toString().trim()}/playwright`); }
 
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
+  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET semana', 'PUT cuenta/nombre',
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
@@ -165,8 +166,8 @@ if (toca('idiomas')) await Promise.all(['es', 'ca', 'en'].map((idioma, i) => sin
   cierto(lineas.length === FALTAN.length, `${donde}: en #falta salen ${lineas.length}, no ${FALTAN.length}`);
   for (const x of FALTAN) cierto(lineas.some(([id, que, falta]) => id === x.id && que === x.que[i] && falta), `${donde}: no sale ${x.id}`);
   await p.evaluate(() => { location.hash = 'hoy'; });
-  await p.click('[data-falta=vigilo]');
-  await p.waitForSelector('#falta-vigilo.senalada');
+  await p.click('[data-falta=hechas]');
+  await p.waitForSelector('#falta-hechas.senalada');
   await ve('falta-entiendeZ5fsola');
   cierto(await p.locator('#falta-entiende_sola.senalada').isVisible(), `${donde}: la marca no lleva a su línea`);
   await ctx.close();
@@ -223,7 +224,7 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   for (const x of puertas) cierto((await p.locator(`.cosa-conectar[data-capacidad="${x.id}"]`).count()) === (x.abierta ? 0 : 1), `con ?todo, ${x.id} no está donde toca en #falta`);
   bien(`con ?todo se abren ${puertas.filter((x) => x.abierta).length} de ${puertas.length}; siguen por venir ${puertas.filter((x) => !x.abierta).map((x) => x.id).join(', ')}`);
   for (const x of ['hoy', 'clientes', 'cliente-jordi', 'veta', 'habla', 'cuenta', 'falta']) { await ve(x); await abreTodo(p); await mira(`#${x} abierta`); }
-  await ve('hoy'); await p.click('.vigila .fila-toca'); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
+  await ve('hoy'); await p.locator('.vigila .fila-toca').last().click(); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
   await ve('clientes'); await p.fill('#busca', '¿Quién habla de la hipoteca?'); await p.click('.pregunta-a-veta'); await p.waitForSelector('.respuesta .cita'); await mira('respuesta');
   await ve('habla'); await p.click('.habla-tipos button'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await mira('visita');
   await p.click('.habla-acciones .boton-oro'); await p.waitForSelector('.fase-hecho'); await mira('visita guardada');

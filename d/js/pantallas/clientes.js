@@ -36,7 +36,7 @@ export function Clientes({ activo }) {
   const s = llano(q.trim());
   const grupos = useMemo(() => {
     const g = { sin_nadie: [], necesitan: [], dia: [], parados: [] };
-    const deNadie = new Set((sueltos || []).map((d) => d.asunto));
+    const deNadie = new Set((sueltos || []).map((d) => d.cliente ?? d.asunto));
     for (const c of filas) {
       if (s && !llano(`${c.nombre} ${typeof c.quien_es === 'string' ? c.quien_es : ''}`).includes(s)) continue;
       if (deNadie.has(c.cliente)) g.sin_nadie.push(c);

@@ -32,6 +32,8 @@ export function Regla({ id }) {
   // Qué se le puede hacer ahora: si el servidor lo dice, manda él.
   const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { probar: x.estado !== 'activa' && !probada, activar: x.estado !== 'activa' && probada, excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
   const casos = prueba?.casos || x.casos || [];
+  // Sin esto, una orden que no está en marcha y sin botones parecería que ya actúa.
+  const parada = x.estado !== 'activa' && t(x.estado === 'parada' ? 'regla.parada' : x.estado === 'por_confirmar' ? 'regla.por_confirmar' : 'regla.sin_activar');
   const intenta = async (hace) => {
     pon(true);
     try { await hace(); refresca('reglas'); } catch (e) { avisa(porQue(e), { tono: 'mal' }); }
@@ -48,7 +50,7 @@ export function Regla({ id }) {
   } });
   const sube = () => gesto({ texto: t('regla.subida'), manda: () => pide('POST', `reglas/${encodeURIComponent(id)}/peldano`, { paso: x.paso + 1 }) });
   return html`<div class="pagina regla"><${Barra} padre="veta" titulo="" />
-    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p></header>
+    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong></p>`}</header>
     ${x.paso && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
       ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && html`<em>${t(direccion ? 'regla.siguiente' : 'regla.siguiente.pide')}</em>`}</span>
       ${cabe('subir') && n === x.paso + 1 && html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>`}</li>`)}</ol></section>`}
