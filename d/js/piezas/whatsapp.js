@@ -7,7 +7,7 @@ import { quieto } from '../nucleo/estado.js';
 import { Avatar } from './comunes.js';
 
 export function ChatDeMentira({ nombre, chat, texto, alCerrar, alEnviar }) {
-  const { datos } = usaDatos(`chats/${chat}/mensajes`);
+  const { datos } = usaDatos(`chats/${encodeURIComponent(chat)}/mensajes`);
   const [salio, ponSalio] = useState(false);
   const fin = useRef(null);
   const caja = useRef(null);

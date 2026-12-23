@@ -1,0 +1,19 @@
+{
+  "name": "Veta · versión funcional",
+  "short_name": "Veta funcional",
+  "description": "Solo lo que Veta ya hace hoy.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B0A08",
+  "theme_color": "#0B0A08",
+  "icons": [
+    {"src": "../assets/icono-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "../assets/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Lo que todavía no hago", "url": "./#falta"},
+    {"name": "Clientes", "url": "./#clientes"}
+  ]
+}

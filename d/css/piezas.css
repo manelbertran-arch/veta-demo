@@ -170,3 +170,28 @@
 @keyframes late{50%{box-shadow:0 0 0 9px rgba(29,127,75,.18)}}
 .wa-nota{text-align:center;font-size:13.5px;color:#5C5547;padding:2px 20px calc(12px + var(--inf))}
 @media (min-width:760px){.wa{place-items:center}.wa-caja{height:min(760px,92vh);border-radius:30px;overflow:hidden}.hoja-fondo{align-items:center}.hoja{border-radius:30px;animation-name:entra}}
+
+/* ── Lo que vendrá: siempre en puntos ────────────────────────────────────────────────────── */
+.vendra{position:relative;margin-top:30px;padding:2px 0 2px 30px}
+.vendra .hilo{width:24px}
+.vendra.hondo{padding-left:59px}.vendra.hondo .hilo{width:46px}
+.vendra h2{padding-bottom:2px}
+.vendra>small,.vendra-aqui{color:var(--oro-letra);font-size:14.5px;font-weight:600}
+.vendra>small{display:block}
+.vendra li button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:7px 0;color:var(--tinta-2);font-size:16px;line-height:1.36}
+.vendra li span{flex:1}
+.vendra li .icono{flex:none;color:var(--tinta-3)}
+.vendra .enlace{color:var(--tinta-2)}
+.vendra-aqui{display:inline-flex;align-items:center;gap:9px;min-height:44px;text-align:left;line-height:1.3}
+.vendra-aqui svg{flex:none}
+.piedra .vendra-aqui{color:var(--p-tinta-3);--oro:var(--p-oro);font-weight:500;margin-top:6px}
+.vendra.en-piedra{--oro:var(--p-oro);--oro-letra:var(--p-oro);--tinta-2:var(--p-tinta-2);--tinta-3:var(--p-tinta-3);margin-top:14px}
+.hoja .vendra{margin-top:14px}
+.por-venir{position:relative;overflow:hidden}
+.por-venir svg{position:absolute;inset:0;overflow:visible}
+[data-tema=papel] .por-venir .oro-2{stop-color:#EBCB8C}[data-tema=papel] .por-venir .oro-4{stop-color:#D9AE62}
+[data-tema=papel] .losa .por-venir .oro-2{stop-color:#FFF0C9}[data-tema=papel] .losa .por-venir .oro-4{stop-color:#F2D59B}
+.piedra-porque{color:var(--p-tinta-2);font-size:17px;margin:12px 0 9px}
+.cita.cita-grande{font:500 21px/1.32 var(--letra);padding:16px 19px 13px;max-width:100%}
+.cita-grande small{font-weight:400;margin-top:9px}
+.en-corto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

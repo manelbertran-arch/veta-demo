@@ -1,17 +1,18 @@
 // La puerta. En la demostración se elige quién eres; conectada, se entra con el correo.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, IDIOMAS } from '../nucleo/texto.js';
-import { CONECTADA, pide, refresca, olvidaTodo } from '../nucleo/datos.js';
+import { t, porQue, IDIOMAS } from '../nucleo/texto.js';
+import { CONECTADA, FUNCIONAL, OTRA } from '../nucleo/version.js';
+import { pide, refresca, olvidaTodo } from '../nucleo/datos.js';
 import { cambia, usaEstado } from '../nucleo/estado.js';
 import { Icono, Marca } from '../nucleo/iconos.js';
-import { Avatar, Boton } from '../piezas/comunes.js';
+import { Avatar } from '../piezas/comunes.js';
 import { Hilo } from '../piezas/veta.js';
 
 const abre = async (cuerpo) => {
   olvidaTodo();
   const s = await pide('POST', 'sesion', cuerpo);
   cambia({ sesion: s });
-  location.replace('#hoy');
+  if (location.hash.length < 2) location.replace('#hoy'); // quien llega con un enlace, sigue hasta él
   refresca();
 };
 function Acceso() {
@@ -26,7 +27,7 @@ function Acceso() {
     try {
       await abre({ correo: d.correo, contrasena: d.contrasena, ...(d.codigo ? { codigo_2fa: d.codigo } : {}) });
     } catch (x) {
-      ponFallo(x.codigo === 'sin_red' ? t('error.sin_red.nota') : x.message);
+      ponFallo(x.codigo === 'sin_sesion' ? t('entrada.no_entra') : porQue(x));
       pon(false);
     }
   };
@@ -49,6 +50,6 @@ export function Entrada() {
     <div class="entrada-pie">${CONECTADA ? html`<${Acceso} />` : html`
       ${puerta('agente', 'Laura Martí', t('entrada.agente'), t('entrada.agente.nota'))}
       ${puerta('direccion', 'Montse Ribas', t('entrada.direccion'), t('entrada.direccion.nota'))}
-      <p>${t('entrada.demo')}</p>`}</div></main>`;
+      <p>${t('entrada.demo')}</p>`}
+      <p class="entrada-version"><b>${t(FUNCIONAL ? 'version.funcional' : 'version.completa')}</b><span>${t(FUNCIONAL ? 'version.funcional.breve' : 'version.completa.breve')}</span>${OTRA && html`<a href=${OTRA}>${t(FUNCIONAL ? 'version.a_completa' : 'version.a_funcional')}<${Icono} de="fuera" tam="16" /></a>`}</p></div></main>`;
 }
-export { Boton };

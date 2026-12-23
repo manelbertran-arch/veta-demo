@@ -89,7 +89,7 @@ const RUTAS = [
     return { id, alcance: c.alcance, registrado: true };
   }],
   ['GET', 'veta-hoy', () => ({ cerradas: m.hechas.length, vigiladas: m.vigilo.length })],
-  ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp Business', hace: 4 }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],
+  ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp Business', hace: new Date(Date.now() - 4 * 60000).toISOString() }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],
 
   // Vigilo
   ['GET', 'vigilo', () => ({ actualizado: ahora(), cosas: [...m.vigilo].sort((a, b) => (a.cuando || '9').localeCompare(b.cuando || '9')), sin_cita: 0 })],

@@ -1,21 +1,23 @@
 // Un cliente: lo que toca ahora, lo que conviene saber antes de llamar y lo que ha pasado.
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, dia, hora } from '../nucleo/texto.js';
+import { puede, RAIZ } from '../nucleo/version.js';
 import { usaDatos, demostracion, refresca } from '../nucleo/datos.js';
 import { ve, avisa } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
-import { Piedra, motivoDe } from '../piezas/piedra.js';
+import { Piedra } from '../piezas/piedra.js';
+import { Vendra, VendraAqui } from '../piezas/vendra.js';
 import { Hilo } from '../piezas/veta.js';
 import { Vigilado } from './hoy.js';
 
 const iso = (x) => x || '';
 
 export function Ficha({ id }) {
-  const f = usaDatos(`clientes/${id}`);
-  const vigilo = usaDatos('vigilo');
-  const visitas = usaDatos(`visitas?cliente=${id}`);
-  const hilo = usaDatos(f.datos ? `chats/${f.datos.chats?.[0] || id}/mensajes?limite=30` : null);
+  const f = usaDatos(`clientes/${encodeURIComponent(id)}`);
+  const vigilo = usaDatos(puede('vigilo') ? 'vigilo' : null);
+  const visitas = usaDatos(puede('visita') ? `visitas?cliente=${encodeURIComponent(id)}` : null);
+  const hilo = usaDatos(f.datos ? `chats/${encodeURIComponent(f.datos.chats?.[0] || id)}/mensajes?limite=30` : null);
   const [toda, ponToda] = useState(false);
   const [cerrada, ponCerrada] = useState(null);
 
@@ -30,7 +32,7 @@ export function Ficha({ id }) {
   const se = c.se || [];
   const mensajes = hilo.datos?.mensajes || [];
   const ultimoSuyo = [...mensajes].reverse().find((m) => m.de === 'contacto' && m.texto);
-  const piso = demostracion()?.pisoDe(id);
+  const piso = demostracion()?.pisoDe?.(id);
   const toca = c.toca && c.toca.id !== cerrada ? c.toca : null;
 
   // Antes de llamar: tres cosas como mucho, y cada una con su frase detrás.
@@ -43,27 +45,30 @@ export function Ficha({ id }) {
     ...(visitas.datos?.visitas || []).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
     ...mensajes.filter((m) => m.texto).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m })),
   ].sort((a, b) => iso(b.fecha).localeCompare(iso(a.fecha)));
-  const cuantos = toda ? hechos.length : 5;
+  const entera = puede('historia');
+  const cuantos = toda ? hechos.length : entera ? 5 : 3;
 
   return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />
-    <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es && html`<p>${c.quien_es}</p>`}</div></header>
-    <nav class="ficha-gestos" aria-label=${t('ficha.gestos')}>
+    <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>
+    <nav class=${`ficha-gestos${puede('llama') ? '' : puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
       <button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>
-      <button type="button" onClick=${() => (demostracion() ? avisa(t('ficha.llamar.demo')) : ve('chat', chat))}><${Icono} de="llama" /><span>${t('ficha.llamar')}</span></button>
-      <button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button></nav>
+      ${puede('llama') && html`<button type="button" onClick=${() => avisa(t('ficha.llamar.demo'))}><${Icono} de="llama" /><span>${t('ficha.llamar')}</span></button>`}
+      ${puede('visita') && html`<button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button>`}</nav>
 
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
-    ${piso && html`<figure class="ficha-piso"><img src=${`assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
-    ${!!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
+    ${piso && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
+    ${!toca && !puede('antes_de_llamar') && c.sin_contestar_cita && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${c.sin_contestar_cita} /><//>`}
+    ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
     ${!!cosas.length && html`<${Grupo} titulo=${t('vigilo.titulo')}><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} conHilo=${false} />`)}</ul><//>`}
-    ${!!hechos.length && html`<section class="tramo historia"><h2>${t('ficha.historia')}</h2><${Hilo} semilla=${`h${id}`} grosor=${2.2} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
+    ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} semilla=${`h${id}`} grosor=${2.2} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
       const nuevo = i === 0 || fechaLarga(h.fecha) !== fechaLarga(hechos[i - 1].fecha);
       return html`<li key=${i} class=${nuevo ? 'dia-nuevo' : ''}>${nuevo && html`<time>${dia(h.fecha)}</time>`}
         ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${t('ficha.visita', { piso: h.v.inmueble || '' })}</strong>
             ${[...h.v.valorado.map((x) => ['bien', x]), ...h.v.frena.map((x) => ['frena', x])].map(([k, x]) => html`<p key=${x}><em>${t(`visita.${k}`)}</em><span>${x}</span></p>`)}</div>`
           : html`<button type="button" class=${`dicho${h.m.de === 'agente' ? ' dicho-mio' : ''}`} onClick=${() => ve('chat', chat, h.m.id)}><span>${h.m.de === 'agente' ? t('ficha.tu') : quien}</span>${h.m.texto}<small>${hora(h.fecha)}</small></button>`}</li>`;
-    })}</ol>${hechos.length > 5 && html`<div class="historia-mas"><${Boton} onClick=${() => ponToda(!toda)}>${toda ? t('ficha.menos') : tn('ficha.toda', hechos.length)}<//></div>`}</section>`}
+    })}</ol>${entera && hechos.length > 5 && html`<div class="historia-mas"><${Boton} onClick=${() => ponToda(!toda)}>${toda ? t('ficha.menos') : tn('ficha.toda', hechos.length)}<//></div>`}</section>`}
     ${ultimoSuyo ? null : !hechos.length && hilo.datos && html`<p class="nota-pie">${t('ficha.sin_mensajes')}</p>`}
+    <${Vendra} ids=${['antes_de_llamar', 'llama', 'historia', 'papeles']} clase="hondo" />
   </div>`;
 }
 /** Una cosa sabida: se toca y enseña de dónde sale. */
@@ -72,4 +77,3 @@ function Sabe({ x }) {
   return html`<li><button type="button" aria-expanded=${abierto} onClick=${() => pon(!abierto)}><span>${x.texto}</span><${Icono} de="baja" tam="18" /></button>
     ${abierto && html`<div class="sabe-cita"><${Cita} cita=${x.cita} mia=${x.mia} /></div>`}</li>`;
 }
-export { motivoDe };

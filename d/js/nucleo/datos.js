@@ -1,11 +1,12 @@
-// Una sola puerta para los datos. La demostración y el servidor real contestan con la MISMA forma
-// (el contrato `/api/v1`), así que ninguna pantalla sabe de dónde vienen.
+// Una sola puerta para los datos. Vengan de donde vengan, las pantallas los reciben con la misma forma:
+// la completa la da su propia demostración; la funcional pasa siempre por `real.js`, con servidor de mentira o de verdad.
 import { useState, useEffect } from '../vendor/preact-htm.js';
 import { estado, cambia, hazConMargen, avisa, toque } from './estado.js';
-import { t } from './texto.js';
+import { porQue } from './texto.js';
+import { CONECTADA, FUNCIONAL } from './version.js';
+import { puerta } from './real.js';
 
-const consulta = new URLSearchParams(location.search);
-export const CONECTADA = !consulta.has('demo') && (location.pathname.startsWith('/v/') || consulta.has('api'));
+export { CONECTADA };
 const BASE = '/api/v1/';
 
 export class Fallo extends Error {
@@ -17,11 +18,29 @@ export class Fallo extends Error {
 
 let demo = null;
 export async function prepara() {
-  if (!CONECTADA) demo = await import('../demo/servidor.js');
+  if (!CONECTADA) demo = await import(FUNCIONAL ? '../demo/real/servidor.js' : '../demo/servidor.js');
 }
 export const demostracion = () => demo;
 
+/** Lo que se le ha pedido al servidor: lo miran las pruebas. */
+export const pedidas = new Set();
+const apunta = (metodo, ruta) => pedidas.add(`${metodo} ${ruta.split('?')[0]}`);
+const abierta = (metodo, ruta) => {
+  const p = puerta(metodo, ruta);
+  if (!p) throw new Fallo({ codigo: 'todavia_no', mensaje: `${metodo} ${ruta}` });
+  return p;
+};
+
+/** Pide algo y lo devuelve como lo esperan las pantallas. */
 export async function pide(metodo, ruta, cuerpo) {
+  if (!FUNCIONAL) return alServidor(metodo, ruta, cuerpo);
+  const p = abierta(metodo, ruta);
+  if (p.hace) return p.hace(cuerpo, alServidor);
+  return p.lee(await alServidor(metodo, ruta, p.envia ? p.envia(cuerpo || {}) : cuerpo));
+}
+
+async function alServidor(metodo, ruta, cuerpo) {
+  apunta(metodo, ruta);
   if (demo) return demo.atiende(metodo, ruta, cuerpo, estado);
   let r;
   try {
@@ -59,7 +78,9 @@ function carga(ruta) {
   if (demo) {
     // La demostración contesta en el acto: ninguna pantalla parpadea.
     try {
-      memoria.set(ruta, { datos: demo.atiende('GET', ruta, null, estado) });
+      const lee = FUNCIONAL ? abierta('GET', ruta).lee : (x) => x;
+      apunta('GET', ruta);
+      memoria.set(ruta, { datos: lee(demo.atiende('GET', ruta, null, estado)) });
     } catch (error) {
       memoria.set(ruta, { error });
     }
@@ -115,7 +136,7 @@ export function gesto({ texto, manda, alHacer, alDeshacer }) {
     hazConMargen({ texto, deshacer: vuelta });
     manda().then(() => refresca()).catch((e) => {
       vuelta();
-      avisa(e.message || t('error.titulo'), { tono: 'mal' });
+      avisa(porQue(e), { tono: 'mal' });
     });
     refresca();
     return;
@@ -125,7 +146,7 @@ export function gesto({ texto, manda, alHacer, alDeshacer }) {
     hacer: () => manda().then(() => refresca()).catch((e) => {
       alDeshacer?.();
       refresca();
-      avisa(e.message || t('error.titulo'), { tono: 'mal' });
+      avisa(porQue(e), { tono: 'mal' });
     }),
     deshacer: alDeshacer,
   });

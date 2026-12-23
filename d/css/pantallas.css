@@ -213,7 +213,6 @@
 .habla-piso{font-weight:500;padding:2px 0;border-bottom:1.5px dashed var(--p-raya)}
 .habla-piso:focus-visible{outline:0;border-bottom:1.5px solid var(--p-oro);border-radius:0}
 .habla-hecho{margin:auto 0}
-.fase-hecho~.avisos,.fase-dicho~.avisos,.fase-casos~.avisos{bottom:calc(104px + var(--inf))}
 .no-es-eso{margin-top:26px}
 .no-es-eso p{color:var(--p-tinta-3);font-size:15px;margin-bottom:8px}
 .no-es-eso div{display:flex;flex-wrap:wrap;gap:8px}
@@ -301,3 +300,76 @@
 @media (max-width:359px){.pagina{padding-inline:15px}.piedra-otros button{font-size:14.5px;padding:0 6px}.entendido>div{grid-template-columns:1fr;gap:2px}}
 @media (prefers-reduced-transparency:reduce){.menu-pastilla{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--capa)}}
 @media (forced-colors:active){.menu-pastilla [aria-current]{outline:2px solid}.pasos .si{background:Highlight}}
+
+/* ── Las dos versiones y lo que todavía no hace ──────────────────────────────────────────── */
+.menu-micro-puntos{box-shadow:0 14px 30px -12px rgba(0,0,0,.55);outline:2.4px dotted #D9AE62;outline-offset:-5px}
+.ficha-gestos.uno{grid-template-columns:1fr}.ficha-gestos.dos{grid-template-columns:1fr 1fr}
+.ficha-gestos.uno button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0;border-radius:27px;font-size:16.5px}
+.hecho-dicho{padding-top:22px;min-height:46px;line-height:1.35}
+.losa{--oro:var(--p-oro)}
+.losa-cuentas .por-venir{margin:12px -20px 14px 0}
+.losa-cuentas .falta-cuantas{color:var(--p-oro);margin-bottom:20px}
+.losa-cuentas>p{margin-bottom:18px}
+.losa-cuentas .piedra-nota{margin:10px 0 0}
+.veta-hace ul{padding-left:59px}
+.veta-hace li{padding:9px 0;line-height:1.4}
+.veta-vendra>.vendra{margin-top:38px}
+.version{margin-top:8px;padding:20px 20px 10px;border-radius:26px;background:var(--capa);box-shadow:inset 0 0 0 1px var(--raya)}
+.version h2{font-size:21px}
+.version p{color:var(--tinta-2);font-size:16px;margin-top:4px}
+.version .por-venir{margin:10px 0 4px}
+.version .enlace{margin-right:22px}
+.enlace{text-decoration:none}
+a.boton{text-decoration:none}
+.entrada-version{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px}
+.entrada-version b{color:var(--p-tinta);font-weight:600}
+.entrada-version a{display:inline-flex;align-items:center;gap:5px;min-height:44px;color:var(--p-oro);font-weight:600;text-decoration:none}
+
+.falta-cara h1{margin-top:4px}
+.falta-cara p{color:var(--tinta-2);font-size:17.5px;margin-top:10px}
+.falta-zonas{padding-top:22px}
+.falta-zona{border-bottom:1px solid var(--raya)}
+.falta-zona>button{display:grid;grid-template-columns:1fr 20px;align-items:center;gap:2px 12px;width:100%;padding:20px 0 14px}
+.falta-zona>button>span{grid-column:1/3;color:var(--tinta-2);font-size:16px}
+.falta-zona>button>.icono{color:var(--tinta-3);transition:transform .3s var(--curva)}
+.falta-zona>button[aria-expanded=true]>.icono{transform:rotate(180deg)}
+.falta-zona .por-venir{grid-column:1/3;margin-top:4px}
+.falta-dentro{padding-bottom:16px;animation:entra .34s var(--curva)}
+.falta-tramo{position:relative;padding:4px 0 18px 34px}
+.falta-tramo .hilo{width:24px;top:8px;bottom:8px}
+.falta-tramo h3{font:600 15px/1.35 var(--letra);letter-spacing:0;color:var(--oro-letra);padding-bottom:4px}
+.cosa{position:relative;padding:9px 0}
+.cosa>i{position:absolute;left:-29px;top:15px;width:13px;height:13px;border-radius:50%;background:var(--fondo);box-shadow:inset 0 0 0 2.5px var(--oro)}
+.cosa-hecha>i{background:var(--oro);box-shadow:0 0 0 3px var(--fondo)}
+.cosa-conectar>i{background:radial-gradient(var(--oro) 0 28%,var(--fondo) 34%);box-shadow:inset 0 0 0 2px var(--oro)}
+.cosa-construir>i{box-shadow:none;border:2.2px dotted var(--oro)}
+.cosa p{line-height:1.42}
+.cosa em{display:block;font-style:normal;color:var(--tinta-2);font-size:15.5px;line-height:1.4;margin-top:3px}
+.cosa.senalada{margin:0 -12px;padding-inline:12px;border-radius:20px;background:var(--oro-velo)}
+.cosa.senalada>i{left:-17px}
+
+.habla-pronto .por-venir{flex:none;margin:14px -22px 6px}
+.vendra.suelta{margin-top:6px}.vendra.suelta>small{display:none}
+.habla a.boton-oro{flex:1.35}
+.habla-tipos{display:grid;gap:10px;margin-top:22px}
+.habla-tipos button{padding:16px 18px;border-radius:24px;background:var(--p-capa);box-shadow:inset 0 0 0 1px var(--p-raya)}
+.habla-tipos strong{display:block;font:500 21px/1.2 var(--titular)}
+.habla-tipos em{display:block;font-style:normal;color:var(--p-tinta-2);font-size:15.5px;line-height:1.38;margin-top:5px}
+.habla .elige{margin-top:20px}
+.habla .elige button[aria-checked=true]{background:var(--p-tinta);color:#171614}
+.habla .avisos{position:static;padding:8px 16px 0}
+.habla .avisos:empty{display:none}
+.vara{margin:22px 0 14px;padding:18px 20px;border-radius:24px;background:var(--capa);box-shadow:inset 0 0 0 1px var(--raya)}
+.vara p{line-height:2.9;margin-top:4px}
+.vara input{width:56px;height:44px;border-radius:14px;text-align:center;background:var(--capa-2);font-weight:600;appearance:textfield;-moz-appearance:textfield}
+.vara input::-webkit-inner-spin-button{appearance:none}
+
+@media (min-width:980px){
+  .falta{max-width:1120px;display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);column-gap:64px;align-items:start}
+  .falta>.barra,.falta>.falta-cara{grid-column:1/3}
+  .falta-losa{position:sticky;top:26px}
+  .falta-zonas{padding-top:4px}
+  .veta>.veta-hace{grid-column:2;grid-row:2/span 3;padding-top:20px}
+  .veta>.veta-vendra{grid-column:1}
+  .habla-acciones{padding-bottom:32px}
+}

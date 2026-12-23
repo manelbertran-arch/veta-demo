@@ -7,15 +7,15 @@ import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Cargando, Tropiezo } from '../piezas/comunes.js';
 
 export function Chat({ id, mensaje }) {
-  const cab = usaDatos(`chats/${id}`);
-  const hilo = usaDatos(`chats/${id}/mensajes?limite=60${mensaje ? `&alrededor=${mensaje}` : ''}`);
+  const cab = usaDatos(`chats/${encodeURIComponent(id)}`);
+  const hilo = usaDatos(`chats/${encodeURIComponent(id)}/mensajes?limite=60${mensaje ? `&alrededor=${encodeURIComponent(mensaje)}` : ''}`);
   const marca = useRef(null);
   const fin = useRef(null);
   const listo = !!hilo.datos;
   useEffect(() => { if (listo) (marca.current || fin.current)?.scrollIntoView({ block: marca.current ? 'center' : 'end' }); }, [listo, mensaje]);
   const ms = hilo.datos?.mensajes || [];
   const rotulo = (m) => (m.borrado ? t('chat.borrado') : m.omitido && !m.texto ? t('chat.omitido') : m.texto);
-  return html`<div class="pagina chat"><${Barra} padre=${`cliente-${id}`} titulo=${html`<button type="button" class="chat-quien" onClick=${() => ve('cliente', id)}><${Avatar} nombre=${cab.datos?.nombre} tam="34" />${cab.datos?.nombre || t('sin_nombre')}</button>`} />
+  return html`<div class="pagina chat"><${Barra} padre="cliente" de=${id} titulo=${html`<button type="button" class="chat-quien" onClick=${() => ve('cliente', id)}><${Avatar} nombre=${cab.datos?.nombre} tam="34" />${cab.datos?.nombre || t('sin_nombre')}</button>`} />
     ${hilo.cargando ? html`<${Cargando} filas="5" />` : hilo.error && !ms.length ? html`<${Tropiezo} ...${hilo} />` : html`<ol class="hilo-chat">${ms.map((m, i) => {
       const nuevo = i === 0 || fechaLarga(m.fecha) !== fechaLarga(ms[i - 1].fecha);
       const aqui = m.id === mensaje || m.marcado;

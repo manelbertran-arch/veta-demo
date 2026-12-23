@@ -1,8 +1,9 @@
 // Las piezas que comparten todas las pantallas.
 import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icono } from '../nucleo/iconos.js';
-import { t, fechaDeCita } from '../nucleo/texto.js';
+import { t, fechaDeCita, porQue } from '../nucleo/texto.js';
 import { demostracion } from '../nucleo/datos.js';
+import { RAIZ } from '../nucleo/version.js';
 import { estado, usaEstado, ve, vuelve, deshaz, cierraHoja } from '../nucleo/estado.js';
 
 export const primero = (nombre) => (nombre || '').split(' ')[0];
@@ -11,7 +12,7 @@ const iniciales = (n) => n.split(' ').filter((p) => /^\p{L}/u.test(p)).slice(0, 
 export function Avatar({ nombre, tam = 46, vigila }) {
   const foto = nombre && demostracion()?.fotoDe(nombre);
   return html`<span class=${`avatar${vigila ? ' avatar-vigila' : ''}`} style=${{ '--t': `${tam}px` }} aria-hidden="true">
-    ${foto ? html`<img src=${foto} alt="" width=${tam} height=${tam} />` : nombre ? html`<b>${iniciales(nombre)}</b>` : html`<${Icono} de="clientes" tam=${tam * 0.5} />`}
+    ${foto ? html`<img src=${RAIZ + foto} alt="" width=${tam} height=${tam} />` : nombre ? html`<b>${iniciales(nombre)}</b>` : html`<${Icono} de="clientes" tam=${tam * 0.5} />`}
   </span>`;
 }
 
@@ -19,14 +20,14 @@ export const Boton = ({ tipo = 'linea', icono, ancho, clase = '', children, ...r
   ${icono && html`<${Icono} de=${icono} tam="20" />`}<span>${children}</span></button>`;
 
 /** Lo que alguien escribió, en su burbuja y con su fecha. Nunca se confunde con lo que dice Veta. */
-export function Cita({ cita, mia, piedra, sinIr, autor }) {
+export function Cita({ cita, mia, piedra, sinIr, autor, clase: propia = '' }) {
   if (!cita) return null;
   const suya = cita.de ? cita.de === 'agente' : mia;
   if (cita.oculta || cita.texto == null)
     return html`<p class="cita-oculta"><${Icono} de="candado" tam="16" /> ${t('cita.oculta')}</p>`;
   const texto = cita.texto.replace(/^«\s*|\s*»$/g, '');
   const pie = html`<small>${autor ? `${autor} · ` : ''}${fechaDeCita(cita.fecha)}</small>`;
-  const clase = `cita${suya ? ' cita-mia' : ''}${piedra ? ' cita-piedra' : ''}`;
+  const clase = `cita${suya ? ' cita-mia' : ''}${piedra ? ' cita-piedra' : ''} ${propia}`;
   if (sinIr || !cita.chat || !cita.mensaje) return html`<blockquote class=${clase}>${texto}${pie}</blockquote>`;
   return html`<button type="button" class=${clase} onClick=${() => ve('chat', cita.chat, cita.mensaje)}>
     ${texto}<small>${autor ? `${autor} · ` : ''}${fechaDeCita(cita.fecha)} <i>${t('cita.verla')}</i></small></button>`;
@@ -42,9 +43,9 @@ export const Fila = ({ nombre, titulo, texto, dato, tono, onClick, vigila, foto 
     ${dato && html`<time class=${tono ? `tono-${tono}` : ''}>${dato}</time>`}
   </button>${children}</li>`;
 
-export function Barra({ padre, titulo, children }) {
+export function Barra({ padre, de, titulo, children }) {
   return html`<div class="barra">
-    <button type="button" class="redondo" onClick=${() => vuelve(padre)} aria-label=${t('atras')}><${Icono} de="atras" /></button>
+    <button type="button" class="redondo" onClick=${() => vuelve(padre, de)} aria-label=${t('atras')}><${Icono} de="atras" /></button>
     <span class="barra-titulo">${titulo}</span><span class="barra-derecha">${children}</span></div>`;
 }
 export function Cabecera({ titulo, nota }) {
@@ -58,7 +59,7 @@ export const Cargando = ({ filas = 3 }) => html`<div class="esperando" aria-busy
 
 export function Tropiezo({ error, recarga }) {
   const sinRed = error?.codigo === 'sin_red';
-  return html`<div class="vacio"><h2>${t(sinRed ? 'error.sin_red' : 'error.titulo')}</h2><p>${sinRed ? t('error.sin_red.nota') : error?.message || t('error.nota')}</p>
+  return html`<div class="vacio"><h2>${t(sinRed ? 'error.sin_red' : 'error.titulo')}</h2><p>${porQue(error)}</p>
     <${Boton} tipo="tinta" onClick=${recarga}>${t('error.otra_vez')}<//></div>`;
 }
 export const Vacio = ({ titulo, children }) => html`<div class="vacio"><h2>${titulo}</h2>${children}</div>`;

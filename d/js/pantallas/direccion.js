@@ -2,11 +2,13 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, saludo, breve } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto } from '../nucleo/datos.js';
+import { puede, FUNCIONAL } from '../nucleo/version.js';
 import { usaEstado, ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Barra, Boton, Cita, Cargando, Fila, Grupo, Opciones, Tropiezo, primero } from '../piezas/comunes.js';
 import { Losa } from '../piezas/piedra.js';
 import { Hilo } from '../piezas/veta.js';
+import { Vendra } from '../piezas/vendra.js';
 import { Pasos } from './veta.js';
 
 const ocultas = new Set();
@@ -18,36 +20,42 @@ const eligePersona = (titulo, personas, alElegir, salvo) => abreHoja({
 
 function Decision({ d, personas, alCerrar, alAbrir }) {
   const [cerrando, pon] = useState(false);
+  // Si la decisión no trae su frase, está en la ficha del cliente: sin frase no se afirma nada.
+  const ficha = usaDatos(FUNCIONAL && !d.cita && d.tipo === 'contacto_sin_dueno' ? `clientes/${encodeURIComponent(d.asunto)}` : null).datos;
+  const suya = d.cita || ficha?.sin_contestar_cita || (ficha?.ultimo?.de === 'contacto' ? ficha.ultimo : null);
+  const chat = ficha?.chats?.[0];
   const [reparto, ponReparto] = useState(d.reparto || []);
   const nombreDe = (id) => primero(personas.find((p) => p.persona === id)?.nombre);
   const termina = (texto, manda) => {
     pon(true);
     setTimeout(() => { alCerrar(d.asunto); gesto({ texto, manda, alDeshacer: () => alAbrir(d.asunto) }); }, quieto() ? 0 : 460);
   };
-  const asigna = (p) => termina(t('decide.dado', { nombre: primero(d.nombre) || t('sin_nombre'), a: primero(p.nombre) }), () => pide('POST', `decisiones/${d.asunto}/asignar`, { a: p.persona }));
-  const deja = () => termina(t('decide.dejado'), () => pide('POST', `decisiones/${d.asunto}/dejar`));
+  const asigna = (p) => termina(t('decide.dado', { nombre: primero(d.nombre) || t('sin_nombre'), a: primero(p.nombre) }), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { a: p.persona }));
+  const deja = () => termina(t('decide.dejado'), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/dejar`));
 
   const partes = {
     contacto_sin_dueno: () => ({
-      arriba: html`<div class="piedra-quien"><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre || t('sin_nombre')}</strong></div><h2>${t('decide.sin_dueno')}</h2><p class="piedra-linea">${d.linea || t('decide.sin_dueno.nota')}</p>${d.cita && html`<${Cita} cita=${d.cita} piedra=${true} sinIr=${true} />`}`,
+      arriba: html`<div class="piedra-quien"><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre || t('sin_nombre')}</strong></div>${FUNCIONAL && suya ? html`<p class="piedra-porque">${t('decide.sin_dueno')}</p><${Cita} cita=${suya} piedra=${true} clase="cita-grande" />` : html`<h2>${t('decide.sin_dueno')}</h2><p class="piedra-linea">${d.linea || t('decide.sin_dueno.nota')}</p>${d.cita && html`<${Cita} cita=${d.cita} piedra=${true} sinIr=${true} />`}`}`,
       abajo: d.propuesta
         ? html`<p class="piedra-rotulo">${t('decide.propongo')}</p><div class="propuesta"><${Avatar} nombre=${d.propuesta.nombre} tam="46" /><span><strong>${d.propuesta.nombre}</strong><em>${d.propuesta.porque}</em></span></div>
           <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => asigna(d.propuesta)}>${t('decide.daselo', { nombre: primero(d.propuesta.nombre) })}<//></div>
           <div class="piedra-otros centro"><button type="button" onClick=${() => eligePersona(t('decide.quien'), personas, asigna, d.propuesta.persona)}>${t('decide.otra')}</button></div>`
-        : html`<div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => eligePersona(t('decide.quien'), personas, asigna)}>${t('decide.elige')}<//></div>`,
+        : html`${FUNCIONAL && suya && d.linea && html`<p class="piedra-borrador">${d.linea}</p>`}<div class="piedra-accion">${puede('reparte') ? html`<${Boton} tipo="oro" ancho onClick=${() => eligePersona(t('decide.quien'), personas, asigna)}>${t('decide.elige')}<//>`
+            : html`<${Boton} tipo="oro" icono="chat" ancho disabled=${!chat} onClick=${() => ve('chat', chat)}>${t('decide.lee')}<//>`}</div>
+          <${Vendra} ids=${['reparte', 'propone']} clase="en-piedra" />`,
     }),
     regla_sube: () => ({
       arriba: html`<p class="piedra-rotulo">${t('decide.regla')}</p><h2 class="regla-en-piedra">«${d.nombre.replace(/[.]$/, '')}»</h2>`,
       abajo: html`<p class="piedra-borrador">${d.linea}.</p>
         <ol class="escalon"><li><${Pasos} paso=${d.paso - 1} />${t('decide.ahora', { paso: t(`paso.${d.paso - 1}`) })}</li><li class="nuevo"><${Pasos} paso=${d.paso} />${t('decide.pasaria', { paso: t(`paso.${d.paso}`) })}<em>${t(`paso.${d.paso}.nota`)}</em></li></ol>
-        <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => termina(t('regla.subida'), () => pide('POST', `reglas/${d.regla}/peldano`, { paso: d.paso }))}>${t('decide.sube')}<//></div>
+        <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => termina(t('regla.subida'), () => pide('POST', `reglas/${encodeURIComponent(d.regla)}/peldano`, { paso: d.paso }))}>${t('decide.sube')}<//></div>
         <div class="piedra-otros centro"><button type="button" onClick=${() => ve('regla', d.regla)}>${t('decide.casos')}</button><button type="button" onClick=${deja}>${t('decide.deja')}</button></div>`,
     }),
     baja: () => ({
       arriba: html`<div class="piedra-quien"><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre}</strong></div><h2>${d.linea}</h2>`,
       abajo: html`<p class="piedra-rotulo">${t('decide.reparto')}</p><ul class="reparto">${reparto.map((r, i) => html`<li key=${r.cliente}><button type="button" onClick=${() => eligePersona(t('decide.quien_lleva', { nombre: primero(r.nombre) }), personas, (p) => ponReparto(reparto.map((x, k) => (k === i ? { ...x, a: p.persona, porque: null } : x))), r.a)}>
           <span><strong>${r.nombre}</strong>${r.porque && html`<em>${r.porque}</em>`}</span><b>${nombreDe(r.a)}<${Icono} de="baja" tam="16" /></b></button></li>`)}</ul>
-        <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => termina(t('decide.repartido'), () => pide('POST', `decisiones/${d.asunto}/asignar`, { reparto: reparto.map(({ cliente, a }) => ({ cliente, a })) }))}>${t('decide.reparte')}<//></div>`,
+        <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => termina(t('decide.repartido'), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { reparto: reparto.map(({ cliente, a }) => ({ cliente, a })) }))}>${t('decide.reparte')}<//></div>`,
     }),
   };
   const p = (partes[d.tipo] || partes.contacto_sin_dueno)();
@@ -59,8 +67,8 @@ export function HoyDireccion() {
   const [, pinta] = useState(0);
   const repinta = () => pinta((n) => n + 1);
   const dec = usaDatos('decisiones');
-  const eq = usaDatos('equipo');
-  const semana = usaDatos('semana');
+  const eq = usaDatos(puede('equipo') ? 'equipo' : null);
+  const semana = usaDatos(puede('semana_oficina') ? 'semana' : null);
   const s = semana.datos;
   if (dec.cargando) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Cargando} /></div>`;
   if (!dec.datos) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Tropiezo} ...${dec} /></div>`;
@@ -76,25 +84,26 @@ export function HoyDireccion() {
     <div class="hoy-lista">
       ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea} dato=${d.desde && breve(d.desde)} onClick=${() => { elegida = d.asunto; repinta(); scrollTo({ top: 0, behavior: 'smooth' }); }} />`)}</ul></section>`}
       ${!!lineas.length && html`<${Grupo} titulo=${t('decide.semana')} clase="semana-lineas"><ul>${lineas.map(([i, x]) => html`<li key=${i}><${Icono} de=${i} tam="22" /><p>${x}.</p></li>`)}</ul><//>`}
+      <${Vendra} ids=${['pide_subir', 'baja']} titulo=${t('vendra.decide')} clase="hondo" /><${Vendra} ids=${['equipo', 'persona']} titulo=${t('equipo.titulo')} clase="hondo" /><${Vendra} ids=${['semana_oficina']} titulo=${t('decide.semana')} clase="hondo" />
     </div></div>`;
 }
 
 export function Equipo({ activo }) {
   const eq = usaDatos('equipo');
   return html`<div class=${`pagina equipo${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('equipo.titulo')} nota=${t('equipo.nota')} />
-    ${eq.cargando ? html`<${Cargando} filas="4" />` : !eq.datos ? html`<${Tropiezo} ...${eq} />` : eq.datos.personas.length ? html`<ul class="lista-suelta">${eq.datos.personas.map((p) => html`<${Fila} key=${p.persona} nombre=${p.nombre} titulo=${p.nombre || t('equipo.sin_nombre')} texto=${p.soy_yo ? t('equipo.tu') : p.zona} onClick=${() => ve('persona', p.persona)}><//>`)}</ul>`
+    ${eq.cargando ? html`<${Cargando} filas="4" />` : !eq.datos ? html`<${Tropiezo} ...${eq} />` : eq.datos.personas.length ? html`<ul class="lista-suelta">${eq.datos.personas.map((p) => html`<${Fila} key=${p.persona} nombre=${p.nombre} titulo=${p.nombre || t('equipo.sin_nombre')} texto=${p.soy_yo ? t('equipo.tu') : p.zona} onClick=${puede('persona') ? () => ve('persona', p.persona) : null}><//>`)}</ul>${!!eq.datos.sin_nombre && html`<p class="nota-pie izquierda">${tn('decide.sin_nombre', eq.datos.sin_nombre)}</p>`}<${Vendra} ids=${['persona', 'baja']} clase="hondo" />`
       : html`<div class="vacio"><h2>${t('equipo.vacio')}</h2></div>`}</div>`;
 }
 
 export function Persona({ id }) {
-  const p = usaDatos(`equipo/${id}`);
+  const p = usaDatos(`equipo/${encodeURIComponent(id)}`);
   const eq = usaDatos('equipo');
   if (p.cargando) return html`<div class="pagina"><${Barra} padre="equipo" /><${Cargando} /></div>`;
   if (!p.datos) return html`<div class="pagina"><${Barra} padre="equipo" /><${Tropiezo} ...${p} /></div>`;
   const x = p.datos;
   const pasa = (a) => eligePersona(t('decide.quien_lleva', { nombre: primero(a.nombre) || t('sin_nombre') }), eq.datos?.personas || [], (q) => gesto({
     texto: t('decide.dado', { nombre: primero(a.nombre) || t('sin_nombre'), a: primero(q.nombre) }),
-    manda: () => pide('POST', `equipo/${id}/pasar`, { asunto: a.asunto, a: q.persona }),
+    manda: () => pide('POST', `equipo/${encodeURIComponent(id)}/pasar`, { asunto: a.asunto, a: q.persona }),
   }), id);
   return html`<div class="pagina persona"><${Barra} padre="equipo" titulo="" />
     <header class="ficha-cara"><${Avatar} nombre=${x.nombre} tam="76" /><div><h1>${x.nombre || t('equipo.sin_nombre')}</h1>${x.zona && html`<p>${x.zona}</p>`}</div></header>

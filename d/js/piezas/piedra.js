@@ -1,24 +1,16 @@
 // La piedra: el asunto que toca ahora. Arriba, lo que dijo el cliente. La grieta de oro. Abajo, lo que Veta ha escrito.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t } from '../nucleo/texto.js';
+import { t, porQue } from '../nucleo/texto.js';
 import { Icono } from '../nucleo/iconos.js';
-import { pide, gesto, refresca, demostracion, CONECTADA } from '../nucleo/datos.js';
+import { pide, gesto, refresca, demostracion } from '../nucleo/datos.js';
 import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
 import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
 import { Grieta } from './veta.js';
 import { ChatDeMentira } from './whatsapp.js';
+import { Vendra, VendraAqui } from './vendra.js';
 
-// Las seis frases cerradas del servidor, dichas como las diría Veta. Lo que no conozco, no lo afirmo.
-const FRASES = {
-  'Promesa vencida sin cumplir': 'motivo.promesa',
-  'Señal fresca (últimos 7 días)': 'motivo.fresca',
-  'Relación enfriándose': 'motivo.enfria',
-  Seguimiento: 'motivo.sigue',
-  'Te lo recomendó otra persona': 'motivo.recomienda',
-  'Señal recién detectada': 'motivo.nueva',
-};
-export const motivoDe = (x) => (!CONECTADA ? x.motivo : !x.cita ? t('motivo.sin_cita') : FRASES[x.motivo] ? t(FRASES[x.motivo]) : x.motivo || t('motivo.sigue'));
-const esPromesa = (x) => x.motivo === 'Promesa vencida sin cumplir';
+/** Un asunto en una línea: qué pasa si Veta sabe decirlo; si no, lo que dijo el cliente, tal cual. */
+export const lineaDe = (x) => x.motivo || (x.cita?.texto ? html`<span class="en-corto">${x.cita.de === 'agente' && html`${t('ficha.tu')}: `}«${x.cita.texto}»</span>` : x.quien_es || x.porque || null);
 
 /** La losa sola: la usan el asunto del agente, las decisiones de dirección y el final del día. */
 export function Losa({ semilla, arriba, abajo, clase = '', cerrando, alto }) {
@@ -58,20 +50,20 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       gesto({ texto: aviso, manda, alDeshacer: () => alAbrir(tarjeta.id) });
     }, quieto() ? 0 : 460);
   };
-  const estado = (valor, aviso) => termina(t(aviso, { nombre: quien }), () => pide('POST', `hoy/${tarjeta.id}/estado`, { estado: valor }));
+  const estado = (valor, aviso) => termina(t(aviso, { nombre: quien }), () => pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/estado`, { estado: valor }));
 
   const guarda = async () => {
     const nuevo = campo.current.value.trim();
     if (!nuevo || nuevo === texto) return ponFase('lista');
     ponOcupada(true);
     try {
-      const r = await pide('POST', `hoy/${tarjeta.id}/borrador`, { texto: nuevo, sello: sello.current });
+      const r = await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/borrador`, { texto: nuevo, sello: sello.current });
       sello.current = r.borrador_sello;
       ponTexto(nuevo);
       ponCambiado(true);
       ponFase('lista');
     } catch (e) {
-      avisa(e.message, { tono: 'mal' });
+      avisa(porQue(e), { tono: 'mal' });
       if (e.codigo === 'conflicto') refresca('hoy');
     }
     ponOcupada(false);
@@ -88,7 +80,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
     const ventana = window.open('', 'veta_wa');
     ponOcupada(true);
     try {
-      const { abrir, vale } = await pide('POST', `hoy/${tarjeta.id}/wa-link`, { sello: sello.current });
+      const { abrir, vale } = await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/wa-link`, { sello: sello.current });
       const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir, target: ventana ? 'veta_wa' : '_self' });
       f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'vale', value: vale }));
       document.body.append(f);
@@ -97,15 +89,15 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       ponFase('vuelta');
     } catch (e) {
       ventana?.close();
-      avisa(e.message, { tono: 'mal', segundos: 5 });
-      if (e.motivo === 'borrador_cambiado' || e.motivo === 'ya_resuelta') refresca('hoy');
+      avisa(porQue(e), { tono: 'mal', segundos: 5 });
+      if (['borrador_cambiado', 'ya_resuelta'].includes(e.motivo)) refresca('hoy');
     }
     ponOcupada(false);
   };
 
   const enviado = (alcance) => termina(t('piedra.enviado', { nombre: quien }), async () => {
-    await pide('POST', `hoy/${tarjeta.id}/enviado`);
-    if (alcance) await pide('POST', `hoy/${tarjeta.id}/aprender`, { alcance });
+    await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/enviado`);
+    if (alcance) await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/aprender`, { alcance });
   });
 
   const mas = () => abreHoja({
@@ -115,14 +107,16 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       { icono: 'hecho', titulo: t('piedra.muerto'), nota: t('piedra.muerto.nota'), hace: () => estado('no-hace-falta', 'piedra.muerto.hecho') },
       { icono: 'copia', titulo: t('piedra.copiar'), hace: async () => avisa(t((await copiaTexto(texto)) ? 'piedra.copiado' : 'piedra.no_copia')) },
       chat && { icono: 'clientes', titulo: t('piedra.ver', { nombre: quien || t('sin_nombre') }), hace: () => ve('cliente', chat) },
-    ]} />`,
+    ]} /><${Vendra} ids=${['envio', 'manana']} />`,
   });
 
   const arriba = html`
     <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>
       <${Avatar} nombre=${nombre} tam="44" /><strong>${nombre || t('sin_nombre')}</strong>${chat && html`<${Icono} de="sigue" tam="18" />`}</button>
-    <h2>${motivoDe(tarjeta)}</h2>
-    ${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} mia=${esPromesa(tarjeta)} piedra=${true} />`}`;
+    ${tarjeta.motivo ? html`<h2>${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
+      : tarjeta.cita ? html`<p class="piedra-porque">${tarjeta.porque}</p><${Cita} cita=${tarjeta.cita} piedra=${true} clase=${(tarjeta.cita.texto || '').length < 170 ? 'cita-grande' : ''} />`
+      : html`<h2>${tarjeta.porque}</h2>`}
+    <${VendraAqui} id="titular" />`;
 
   const cuerpo = {
     lista: html`<p class="piedra-rotulo">${t(tarjeta.tipo === 'recordatorio' ? 'piedra.nota' : cambiado ? 'piedra.tuyo' : 'piedra.escrito')}</p>
@@ -151,6 +145,6 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
   const vista = fase === 'whatsapp' ? 'lista' : fase === 'cierra' ? (cambiado ? 'aprende' : 'lista') : fase;
   return html`<${Losa} semilla=${tarjeta.id} cerrando=${fase === 'cierra'} arriba=${arriba}
       abajo=${html`<div class="piedra-fase" key=${vista}>${cuerpo[vista]}</div>`} />
-    ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${tarjeta.id} texto=${texto}
+    ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${chat || tarjeta.id} texto=${texto}
       alCerrar=${() => ponFase('lista')} alEnviar=${() => { toque(14); ponFase('vuelta'); }} />`}`;
 }

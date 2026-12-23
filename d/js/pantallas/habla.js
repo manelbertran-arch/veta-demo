@@ -1,13 +1,15 @@
 // Habla: una orden, una pregunta, una visita o un recordatorio. Veta dice qué ha entendido antes de guardar nada.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t, tn, elDia, hora } from '../nucleo/texto.js';
-import { pide, usaDatos, gesto, refresca, CONECTADA } from '../nucleo/datos.js';
+import { t, tn, elDia, hora, porQue } from '../nucleo/texto.js';
+import { pide, usaDatos, gesto, refresca } from '../nucleo/datos.js';
+import { CONECTADA, OTRA, puede } from '../nucleo/version.js';
 import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Boton, primero } from '../piezas/comunes.js';
+import { Aviso, Boton, Elige, primero } from '../piezas/comunes.js';
 import { Onda } from '../piezas/onda.js';
 import { Casos, Respuesta } from '../piezas/respuesta.js';
-import { Entendido } from './regla.js';
+import { Vendra, VetaPorVenir } from '../piezas/vendra.js';
+import { Entendido, Vara } from './regla.js';
 
 // El navegador manda la voz a un tercero para reconocerla: vale para datos inventados, nunca con clientes de verdad.
 const Oido = CONECTADA ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -39,7 +41,19 @@ function usaVoz({ idioma, alOir, alAcabar, alFallar }) {
   return { empieza, para };
 }
 
-export function Habla({ id, extra }) {
+const DE_HABLA = ['visita', 'orden', 'recordatorio', 'voz', 'entiende_sola', 'tiempos', 'ordenes_idiomas'];
+export const Habla = (x) => (puede('orden') ? html`<${Conversa} ...${x} />` : html`<${Pronto} />`);
+
+/** Mientras no sepa escuchar, lo dice, cuenta qué hará y lleva a verlo. */
+function Pronto() {
+  return html`<main class="habla habla-pronto" data-fase="pronto"><header><button type="button" class="redondo" onClick=${() => vuelve('hoy')} aria-label=${t('cerrar')}><${Icono} de="cierra" /></button></header>
+    <div class="habla-cuerpo"><h1>${t('habla.pronto')}</h1><p class="habla-nota">${t('habla.pronto.nota')}</p><${VetaPorVenir} semilla="pronto" parte=${0} alto=${70} />
+      ${DE_HABLA.map((c) => html`<${Vendra} key=${c} ids=${[c]} clase="suelta" />`)}</div>
+    <${Aviso} /><div class="habla-acciones">${OTRA ? html`<${Boton} tipo="piedra" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//><a class="boton boton-oro" href=${`${OTRA}#habla`}><span>${t('habla.pronto.completa')}</span></a>`
+      : html`<${Boton} tipo="oro" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
+}
+
+function Conversa({ id, extra }) {
   const { idioma, sesion } = usaEstado();
   const direccion = sesion?.yo.papel === 'direccion';
   const clase = id === 'ensename' ? extra : null;
@@ -51,6 +65,10 @@ export function Habla({ id, extra }) {
   const [texto, ponTexto] = useState('');
   const [turno, ponTurno] = useState(null);
   const [nota, ponNota] = useState(null);
+  // Hasta que sepa distinguirlo sola, primero se le dice qué es.
+  const sola = puede('entiende_sola');
+  const [tipo, ponTipo] = useState(sola ? null : clase || direccion ? 'orden' : cliente ? 'visita' : null);
+  const eligeAntes = !sola && !tipo;
   const campo = useRef(null);
   const arriba = useRef(null);
 
@@ -74,7 +92,7 @@ export function Habla({ id, extra }) {
     c.style.height = `${Math.min(c.scrollHeight, 150)}px`;
   }, [texto, fase]);
 
-  const descarta = () => turno?.orden && pide('POST', `reglas/dictadas/${turno.orden.orden}/descartar`).catch(() => {});
+  const descarta = () => turno?.orden && pide('POST', `reglas/dictadas/${encodeURIComponent(turno.orden.orden)}/descartar`).catch(() => {});
   const denuevo = (conTexto = '') => { ponTurno(null); ponNota(null); ponTexto(conTexto); ponFase('espera'); };
 
   /** Mira lo que has dicho. `como` es la corrección de la persona: manda más que lo que adivine Veta. */
@@ -86,7 +104,7 @@ export function Habla({ id, extra }) {
     ponFase('piensa');
     const espera = new Promise((r) => setTimeout(r, CONECTADA ? 0 : 700));
     try {
-      const h = await pide('POST', 'habla', { texto: limpia, ...(como || clase ? { como: como || 'orden' } : {}), ...(cliente ? { cliente } : {}) });
+      const h = await pide('POST', 'habla', { texto: limpia, ...(como || clase || tipo ? { como: como || tipo || 'orden' } : {}), ...(cliente ? { cliente } : {}) });
       const x = { frase: limpia, ...h };
       if (x.intencion === 'orden')
         try { x.orden = await pide('POST', 'reglas/dictar', { texto: limpia, ...(clase ? { clase } : {}) }); }
@@ -101,23 +119,23 @@ export function Habla({ id, extra }) {
       if (x.intencion === 'no_se_hacer') refresca('aprendido');
     } catch (e) {
       ponFase('espera');
-      ponNota(e.codigo === 'sin_red' ? t('error.sin_red.nota') : e.message || t('error.nota'));
+      ponNota(porQue(e));
     }
   }
-  const corrige = (como) => { descarta(); entiende(turno.frase, como); };
+  const corrige = (como) => { descarta(); if (!sola) ponTipo(como); entiende(turno.frase, como); };
 
   const confirma = async () => {
     ponFase('piensa');
     try {
-      const { regla } = await pide('POST', `reglas/dictadas/${turno.orden.orden}/confirmar`);
-      const p = await pide('POST', `reglas/${regla}/probar`);
+      const { regla } = await pide('POST', `reglas/dictadas/${encodeURIComponent(turno.orden.orden)}/confirmar`);
+      const p = await pide('POST', `reglas/${encodeURIComponent(regla)}/probar`);
       ponTurno({ ...turno, regla, prueba: p });
       ponFase('casos');
       refresca('reglas', 'ensename');
-    } catch (e) { ponFase('dicho'); avisa(e.message, { tono: 'mal' }); }
+    } catch (e) { ponFase('dicho'); avisa(porQue(e), { tono: 'mal' }); }
   };
   const termina = (clave, ir, datos) => { ponTurno({ ...turno, listo: t(clave, datos), ir }); ponFase('hecho'); toque(14); };
-  const activa = () => { gesto({ texto: t('regla.activada'), manda: () => pide('POST', `reglas/${turno.regla}/activar`, {}), alDeshacer: () => ponFase('casos') }); termina(turno.orden.prohibe ? 'habla.limite.listo' : 'habla.orden.lista', ['regla', turno.regla]); };
+  const activa = () => { gesto({ texto: t('regla.activada'), manda: () => pide('POST', `reglas/${encodeURIComponent(turno.regla)}/activar`, turno.prueba.vara || {}), alDeshacer: () => ponFase('casos') }); termina(turno.orden.prohibe ? 'habla.limite.listo' : 'habla.orden.lista', ['regla', turno.regla]); };
   const guardaVisita = () => {
     const v = turno.visita;
     gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ...(v.cliente || cliente ? { cliente: v.cliente || cliente } : {}) }), alDeshacer: () => ponFase('dicho') });
@@ -129,7 +147,7 @@ export function Habla({ id, extra }) {
   };
 
   const NoEsEso = ({ salvo }) => html`<div class="no-es-eso"><p>${t('habla.no_es_eso')}</p><div>${[['orden', 'habla.es_orden'], ['pregunta', 'habla.es_pregunta'], ['visita', 'habla.es_visita'], ['recordatorio', 'habla.es_recuerdo']]
-    .filter(([k]) => k !== salvo && !(direccion && (k === 'visita' || k === 'pregunta'))).map(([k, c]) => html`<button type="button" key=${k} onClick=${() => corrige(k)}>${t(c)}</button>`)}
+    .filter(([k]) => k !== salvo && (k !== 'recordatorio' || puede('recordatorio')) && !(direccion && (k === 'visita' || k === 'pregunta'))).map(([k, c]) => html`<button type="button" key=${k} onClick=${() => corrige(k)}>${t(c)}</button>`)}
     <button type="button" onClick=${() => { descarta(); denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div></div>`;
   const Dicho = () => html`<p class="habla-frase">«${turno.frase}»</p>`;
 
@@ -159,7 +177,8 @@ export function Habla({ id, extra }) {
     : fase === 'casos' ? [[t('habla.activa'), activa, 'hecho'], [t('habla.ahora_no'), () => termina('habla.guardada', ['regla', turno.regla])]]
     : fase === 'hecho' ? [turno.ir && [t(`habla.ver.${turno.ir[0]}`), () => ve(...turno.ir)], otra] : null;
 
-  const ejemplos = leccion ? leccion.ideas || [] : direccion ? [t('habla.ej.limite'), t('habla.ej.orden'), t('habla.ej.recuerdo')]
+  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.pregunta'), t('habla.ej.pregunta.2')], orden: [t('habla.ej.orden.ya')] };
+  const ejemplos = !sola && !leccion ? DE_TIPO[tipo] || [] : leccion ? leccion.ideas || [] : direccion ? [t('habla.ej.limite'), t('habla.ej.orden'), t('habla.ej.recuerdo')]
     : cliente ? [t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }), t('habla.ej.pregunta_de', { nombre: primero(ficha.datos?.nombre) })]
     : [t('habla.ej.orden'), t('habla.ej.pregunta'), t('habla.ej.visita'), t('habla.ej.recuerdo')];
   const quieta = fase === 'espera' || fase === 'oye' || fase === 'piensa';
@@ -167,22 +186,26 @@ export function Habla({ id, extra }) {
   return html`<main class=${`habla fase-${fase}`} data-fase=${fase}>
     <header><button type="button" class="redondo" onClick=${() => vuelve('hoy')} aria-label=${t('cerrar')}><${Icono} de="cierra" /></button></header>
     <div class="habla-cuerpo" ref=${arriba} aria-live="polite">
-      ${quieta && html`<h1>${fase === 'oye' ? t('habla.te_oigo') : fase === 'piensa' ? t('habla.pienso') : leccion ? leccion.texto : cliente ? t('habla.de', { nombre: primero(ficha.datos?.nombre) }) : t('habla.titulo')}</h1>
-        ${fase === 'espera' && html`<p class="habla-nota">${nota || t(leccion ? 'habla.ensename.nota' : direccion ? 'habla.nota.direccion' : 'habla.nota_corta')}</p>`}`}
+      ${quieta && html`<h1>${fase === 'oye' ? t('habla.te_oigo') : fase === 'piensa' ? t('habla.pienso') : leccion ? leccion.texto : cliente ? t('habla.de', { nombre: primero(ficha.datos?.nombre) }) : !sola && tipo ? t(`habla.${tipo}.titulo`) : t('habla.titulo')}</h1>
+        ${fase === 'espera' && html`<p class="habla-nota">${nota || t(!sola && tipo && !leccion ? `habla.abre.${tipo}.nota` : leccion ? 'habla.ensename.nota' : direccion ? 'habla.nota.direccion' : 'habla.nota_corta')}</p>`}`}
       ${fase === 'dicho' && html`<section class="habla-caso" key="dicho">${dicho[turno.intencion]?.() ?? dicho.nota()}</section>`}
       ${fase === 'casos' && html`<section class="habla-caso" key="casos"><h2>${turno.orden.prohibe ? t('habla.casos.limite') : tn('habla.casos', turno.prueba.total)}</h2>
         <p class="habla-nota">${turno.orden.prohibe ? t('habla.casos.limite.nota') : t(turno.prueba.total ? 'habla.casos.nota' : 'habla.casos.ninguno')}</p>
-        <${Casos} casos=${turno.prueba.casos.slice(0, 4)} /></section>`}
+        <${Casos} casos=${turno.prueba.casos.slice(0, 4)} />${turno.prueba.vara && !turno.orden.prohibe && html`<${Vara} de=${turno.prueba.vara} />`}</section>`}
       ${fase === 'hecho' && html`<section class="habla-caso habla-hecho" key="hecho"><h1>${turno.listo}</h1></section>`}
-      ${quieta && html`<${Onda} modo=${fase} />`}
+      ${fase === 'espera' && eligeAntes && html`<div class="habla-tipos">${['visita', 'pregunta', 'orden'].map((k) => html`<button type="button" key=${k} onClick=${() => { ponTipo(k); setTimeout(() => campo.current?.focus(), 60); }}><strong>${t(`habla.abre.${k}`)}</strong><em>${t(`habla.abre.${k}.nota`)}</em></button>`)}</div>
+        <${Vendra} ids=${['recordatorio', 'entiende_sola', 'voz', 'tiempos', 'ordenes_idiomas']} />`}
+      ${fase === 'espera' && !sola && tipo && !leccion && !direccion && html`<${Elige} rotulo=${t('habla.tipo')} valor=${tipo} de=${['visita', 'pregunta', 'orden'].map((k) => [k, t(`habla.tipo.${k}`)])} alElegir=${ponTipo} />`}
+      ${quieta && !eligeAntes && html`<${Onda} modo=${fase} />`}
       ${fase === 'oye' && html`<p class="habla-oido">${texto || ' '}</p>`}
       ${fase === 'piensa' && html`<p class="habla-oido">${texto}</p>`}
       ${fase === 'espera' && !!ejemplos.length && html`<div class="habla-ejemplos"><p>${t('habla.ejemplos')}</p>${ejemplos.map((x) => html`<button type="button" key=${x} onClick=${() => entiende(x)}>${x}</button>`)}</div>`}
     </div>
+    <${Aviso} />
     ${acciones && html`<div class="habla-acciones" key=${`${fase}${turno.intencion}`}>
       ${acciones[1] && html`<${Boton} tipo="piedra" ancho onClick=${acciones[1][1]}>${acciones[1][0]}<//>`}
       ${acciones[0] && html`<${Boton} tipo="oro" icono=${acciones[0][2]} ancho onClick=${acciones[0][1]}>${acciones[0][0]}<//>`}</div>`}
-    ${(fase === 'espera' || fase === 'oye') && html`<form class="habla-pie" onSubmit=${(e) => { e.preventDefault(); fase === 'oye' ? voz.para() : entiende(texto); }}>
+    ${(fase === 'espera' || fase === 'oye') && !eligeAntes && html`<form class="habla-pie" onSubmit=${(e) => { e.preventDefault(); fase === 'oye' ? voz.para() : entiende(texto); }}>
       ${fase === 'espera' && html`<textarea id="habla" ref=${campo} rows="1" maxlength="2000" enterkeyhint="send" aria-label=${t('habla.escribe')} placeholder=${t('habla.escribe')} value=${texto}
         onInput=${(e) => ponTexto(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); entiende(texto); } }} />`}
       ${texto.trim() && fase === 'espera' ? html`<button type="submit" class="habla-boton" aria-label=${t('habla.manda')}><${Icono} de="sube" tam="26" /></button>`

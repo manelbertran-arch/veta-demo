@@ -1,7 +1,9 @@
 // Las palabras de Veta, en tres idiomas, y las fechas tal como las dice una persona.
 // Lo que escribe un cliente no pasa por aquí: es la prueba y se enseña como lo escribió.
 import textos from '../idiomas/textos.js';
+import mientras from '../idiomas/mientras.js';
 import { estado } from './estado.js';
+import { puede } from './version.js';
 
 export const IDIOMAS = [
   ['es', 'Castellano'],
@@ -16,7 +18,8 @@ const rellena = (frase, datos) => frase.replace(/\{(\w+)\}/g, (_, k) => datos?.[
 
 /** Una frase por su clave. Si falta, se ve la clave: mejor feo que callado (y un test lo caza). */
 export function t(clave, datos) {
-  const f = textos[clave];
+  const [sin, ...antes] = mientras[clave] || [];
+  const f = sin && !puede(sin) ? antes : textos[clave];
   return f ? rellena(f[pos[estado.idioma]], datos) : clave;
 }
 export const hay = (clave) => !!textos[clave];
@@ -27,17 +30,30 @@ export function tn(clave, n, datos) {
 }
 /** Por qué ha fallado, en el idioma de la persona. El mensaje del servidor es castellano: solo vale como último recurso. */
 export function porQue(e) {
-  for (const k of [e?.motivo, e?.codigo]) if (k && hay(`error.${k}`)) return k === 'sin_red' ? t('error.sin_red.nota') : t(`error.${k}`);
+  for (const k of [e?.motivo, e?.codigo]) if (k && hay(`error.${k}`)) return t(k === 'sin_red' ? 'error.sin_red.nota' : `error.${k}`);
   return (estado.idioma === 'es' && e?.message) || t('error.nota');
 }
 /** Lo que alguien escribió llega entre « » para que no se confunda; la burbuja ya lo dice. */
 export const sinComillas = (s) => (s || '').replace(/^«\s*|\s*»$/g, '');
 const LETRA = {
-  es: ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'],
-  ca: ['cap', 'una', 'dues', 'tres', 'quatre', 'cinc', 'sis', 'set', 'vuit', 'nou', 'deu'],
-  en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+  es: ['ninguna', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve',
+    'veinte', 'veintiuna', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'],
+  ca: ['cap', 'una', 'dues', 'tres', 'quatre', 'cinc', 'sis', 'set', 'vuit', 'nou', 'deu', 'onze', 'dotze', 'tretze', 'catorze', 'quinze', 'setze', 'disset', 'divuit', 'dinou'],
+  en: ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'],
 };
-export const enLetra = (n) => mayus(LETRA[estado.idioma][n] ?? String(n));
+const DECENA = {
+  es: ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'],
+  ca: ['', '', 'vint', 'trenta', 'quaranta', 'cinquanta', 'seixanta', 'setanta', 'vuitanta', 'noranta'],
+  en: ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'],
+};
+/** Hasta noventa y nueve, en letra y en femenino («cosas»). De ahí en adelante, la cifra. */
+export function enLetra(n) {
+  const i = estado.idioma;
+  if (LETRA[i][n]) return mayus(LETRA[i][n]);
+  if (!(n > 0 && n < 100)) return String(n);
+  const [d, u] = [DECENA[i][Math.floor(n / 10)], LETRA[i][n % 10]];
+  return mayus(n % 10 ? d + { es: ' y ', ca: n < 30 ? '-i-' : '-', en: '-' }[i] + u : d);
+}
 export const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ── Fechas, siempre en hora de Madrid ───────────────────────────────────────────────────────

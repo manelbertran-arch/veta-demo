@@ -1,11 +1,14 @@
 // Clientes: una lista en tres grupos y un campo que busca y también responde.
-import { html, useState, useMemo, useRef } from '../vendor/preact-htm.js';
+import { html, useState, useMemo, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, breve, diasHasta } from '../nucleo/texto.js';
-import { usaDatos, pide, CONECTADA } from '../nucleo/datos.js';
-import { ve } from '../nucleo/estado.js';
+import { usaDatos, pide } from '../nucleo/datos.js';
+import { puede, FUNCIONAL } from '../nucleo/version.js';
+import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Cabecera, Fila, Cargando, Tropiezo, Boton } from '../piezas/comunes.js';
+import { Cabecera, Fila, Cargando, Tropiezo } from '../piezas/comunes.js';
 import { Respuesta } from '../piezas/respuesta.js';
+import { lineaDe } from '../piezas/piedra.js';
+import { Vendra } from '../piezas/vendra.js';
 
 const llano = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pareceUnaPregunta = (s) => /\?|^(¿|qui[eé]n|qui |cu[aá]n|quan|qu[eéè] |d[oó]nde|who|what|when|how)/i.test(s.trim());
@@ -16,8 +19,18 @@ export function Clientes({ activo }) {
   const [respuesta, ponRespuesta] = useState(null);
   const [buscando, ponBuscando] = useState(false);
   const campo = useRef(null);
-  const lista = usaDatos('clientes?limite=50');
+  const [enServidor, ponEnServidor] = useState('');
+  const todos = usaDatos('clientes?limite=50');
+  // Si no caben todos, quien busca es el servidor, en cuanto la persona para de escribir.
+  const hayMas = !!(todos.datos?.siguiente || todos.datos?.tope_superado);
+  useEffect(() => {
+    const reloj = setTimeout(() => ponEnServidor(hayMas ? q.trim() : ''), 250);
+    return () => clearTimeout(reloj);
+  }, [q, hayMas]);
+  const busca = usaDatos(enServidor ? `clientes?limite=50&q=${encodeURIComponent(enServidor)}` : null);
+  const lista = enServidor ? busca : todos;
   const filas = lista.datos?.clientes || [];
+  const deDireccion = usaEstado().sesion?.yo.papel === 'direccion';
   const s = llano(q.trim());
   const grupos = useMemo(() => {
     const g = { necesitan: [], dia: [], parados: [] };
@@ -35,6 +48,7 @@ export function Clientes({ activo }) {
     e?.preventDefault();
     if (!q.trim()) return;
     campo.current?.blur();
+    if (!puede('pregunta')) return;
     ponBuscando(true);
     try {
       ponRespuesta({ texto: q.trim(), datos: await pide('POST', 'preguntas', { texto: q.trim() }) });
@@ -44,23 +58,22 @@ export function Clientes({ activo }) {
     ponBuscando(false);
   };
   const limpia = () => { ponQ(''); ponRespuesta(null); campo.current?.focus(); };
-  const linea = (c) => (CONECTADA ? (c.sin_contestar ? t('clientes.sin_contestar') : c.estado ? t('clientes.preparado') : null) : c.motivo || c.quien_es);
   const grupo = (clave, cs) => !!cs.length && html`<section class="grupo"><header><h2>${t(`clientes.${clave}`)}</h2></header>
-    <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${linea(c)} dato=${c.ultimo && breve(c.ultimo)} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
+    <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${lineaDe(c)} dato=${c.ultimo && breve(c.ultimo)} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
 
-  return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} />
+  return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} nota=${FUNCIONAL && deDireccion && t('clientes.direccion')} />
     <form class="busca" role="search" onSubmit=${pregunta}><${Icono} de="busca" tam="22" />
       <input id="busca" ref=${campo} type="search" enterkeyhint="search" autocomplete="off" aria-label=${t('clientes.busca')} placeholder=${t('clientes.busca')} value=${q}
         onInput=${(e) => { ponQ(e.target.value); ponRespuesta(null); }} />
       ${q && html`<button type="button" class="busca-limpia" onClick=${limpia} aria-label=${t('clientes.limpia')}><${Icono} de="cierra" tam="20" /></button>`}</form>
-    ${s && !respuesta && (pareceUnaPregunta(q) || nada) && html`<button type="button" class="pregunta-a-veta" disabled=${buscando} onClick=${pregunta}><${Icono} de="pregunta" tam="22" /><span>${t('clientes.pregunta', { q: q.trim() })}</span><${Icono} de="sigue" tam="18" /></button>`}
+    ${s && puede('pregunta') && !respuesta && (pareceUnaPregunta(q) || nada) && html`<button type="button" class="pregunta-a-veta" disabled=${buscando} onClick=${pregunta}><${Icono} de="pregunta" tam="22" /><span>${t('clientes.pregunta', { q: q.trim() })}</span><${Icono} de="sigue" tam="18" /></button>`}
     ${respuesta ? (respuesta.error ? html`<${Tropiezo} error=${respuesta.error} recarga=${pregunta} />` : html`<${Respuesta} datos=${respuesta.datos} />`)
       : lista.cargando ? html`<${Cargando} filas="6" />`
       : lista.error && !filas.length ? html`<${Tropiezo} ...${lista} />`
       : html`${grupo('necesitan', grupos.necesitan)}${grupo('dia', grupos.dia)}${grupo('parados', grupos.parados)}
           ${nada && html`<div class="vacio"><h2>${t('clientes.nadie')}</h2></div>`}
           ${!s && !filas.length && html`<div class="vacio"><h2>${t('clientes.vacio')}</h2><p>${t('clientes.vacio.nota')}</p></div>`}
-          ${lista.datos?.siguiente && html`<p class="nota-pie">${t('clientes.mas')}</p>`}`}
+          ${lista.datos?.siguiente && html`<p class="nota-pie">${t('clientes.mas')}</p>`}
+          <${Vendra} ids=${['pregunta', 'encaja']} clase="hondo" />`}
   </div>`;
 }
-export { Boton };

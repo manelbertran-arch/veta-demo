@@ -1,0 +1,107 @@
+// El único sitio que conoce el servidor de verdad: sus rutas, sus códigos, sus frases cerradas y sus nulos.
+// Traduce entre su contrato y el de la app, así que las pantallas son las mismas en las dos versiones.
+// Cada puerta dice de qué capacidad es: si esa capacidad no está abierta, la petición no llega a salir.
+import { t, dia, elDia, hora, sinComillas, hay } from './texto.js';
+import { puede } from './version.js';
+
+// ── Lo que dice, dicho como lo diría Veta. Lo que no conozco, no lo afirmo. ──────────────────
+const PROMESA = 'Promesa vencida sin cumplir';
+const MOTIVOS = {
+  [PROMESA]: 'motivo.promesa',
+  'Señal fresca (últimos 7 días)': 'motivo.fresca',
+  'Relación enfriándose': 'motivo.enfria',
+  Seguimiento: 'motivo.sigue',
+  'Te lo recomendó otra persona': 'motivo.recomienda',
+  'Señal recién detectada': 'motivo.nueva',
+};
+const quienLoDijo = (motivo) => (motivo === PROMESA ? 'agente' : 'contacto');
+const cita = (c, de = 'contacto') => (c ? { ...c, texto: c.texto == null ? null : sinComillas(c.texto), de: c.de || de } : null);
+const tarjeta = (x) => x && {
+  ...x, motivo: null, porque: t(x.cita ? MOTIVOS[x.motivo] || 'motivo.sigue' : 'motivo.sin_cita'), borrador: x.borrador || '', cita: cita(x.cita, quienLoDijo(x.motivo)),
+};
+const fila = (c) => ({ ...c, motivo: null, quien_es: null, cita: cita(c.cita || c.sin_contestar_cita, c.cita ? quienLoDijo(c.motivo) : 'contacto') });
+
+const enDias = (n) => (n == null ? null : new Date(Date.now() + n * 86400000).toISOString());
+const LINEAS = {
+  promesa: (x) => (x.cuando ? t(x.vencida ? 'vigilo.promesa.vencida' : 'vigilo.promesa.para', { dia: elDia(x.cuando) }) : t('vigilo.promesa')),
+  espera: (x) => (x.dias == null ? t('vigilo.espera.sin') : t(`vigilo.espera_${x.dias < 2 ? x.dias : 'n'}`, { m: x.dias })),
+  plazo: (x) => (x.cuando ? t('vigilo.plazo', { dia: elDia(x.cuando) }) : t('vigilo.plazo.sin')),
+};
+const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
+
+const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: v.resumen?.fricciones || [], promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
+const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
+const deRegla = (r) => ({ ...r, probada: r.prueba === 'probada' ? true : null, excepto: r.excepto || [] });
+const tema = (clase) => (hay(`tema.${clase}`) ? t(`tema.${clase}`) : null);
+const frase = (tipo) => (hay(`cuando.${tipo}`) ? t(`cuando.${tipo}`) : null);
+const aprendido = (x) => ({
+  id: null, desde: x.desde,
+  ...(x.clase === 'correccion' ? { texto: t('aprendido.correccion'), cita: x.texto && { texto: sinComillas(x.texto), fecha: x.desde, de: 'agente' } } : { texto: frase(x.tipo) && t(x.sube ? 'aprendido.sube' : 'aprendido.baja', { cuando: frase(x.tipo) }) }),
+});
+const pregunta = (p) => ({ ...p, texto: t(`ensename.pasa_${p.clientes === 1 ? '1' : 'n'}`, { m: p.clientes, tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
+const decision = (d) => ({ ...d, linea: [d.linea && t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ') });
+/** Antes de activar, el servidor pide decir qué se espera. Se propone algo a la vista y la persona lo cambia. */
+const vara = (total) => {
+  const veces = Math.min(10, Math.max(1, total));
+  return { denominador_previsto: 10, disparos_esperados: veces, aciertos_minimos: Math.max(1, veces - 1), falsos_positivos_max: 1 };
+};
+
+// ── Las puertas: [método, ruta, capacidad, cómo se lee, cómo se pide] ─────────────────────────
+const igual = (x) => x;
+const PUERTAS = [
+  ['POST', 'sesion', 'entra'],
+  ['POST', 'sesion/salir', 'entra'],
+  ['GET', 'yo', 'entra'],
+
+  ['GET', 'hoy', 'tareas', (d) => ({ ...d, tarjetas: d.tarjetas.map(tarjeta) })],
+  ['POST', 'hoy/:id/borrador', 'borrador'],
+  ['POST', 'hoy/:id/wa-link', 'whatsapp'],
+  ['POST', 'hoy/:id/enviado', 'whatsapp'],
+  ['POST', 'hoy/:id/aprender', 'whatsapp'],
+  ['POST', 'hoy/:id/estado', 'cierra'],
+  ['GET', 'veta-hoy', 'cierra'],
+  ['GET', 'leido', 'entra'],
+
+  ['GET', 'clientes', 'clientes', (d) => ({ ...d, clientes: d.clientes.map(fila) })],
+  ['GET', 'clientes/:id', 'ficha', (d) => ({ ...d, quien_es: null, toca: tarjeta(d.toca), sin_contestar_cita: cita(d.sin_contestar_cita), ultimo: cita(d.ultimo) })],
+  ['GET', 'chats/:id', 'chat'],
+  ['GET', 'chats/:id/mensajes', 'chat', (d) => ({ ...d, mensajes: d.mensajes.map((m) => ({ ...m, texto: m.texto && sinComillas(m.texto) })) })],
+  ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) })],
+
+  // Lo que ya sabe hacer por dentro. Cuando el servidor abra la puerta, basta con cambiar su estado en la lista.
+  ['GET', 'vigilo', 'vigilo', (d) => ({ ...d, cosas: d.cosas.map(cosa) })],
+  ['POST', 'vigilo/:id/cerrar', 'vigilo', igual, (c) => ({ ...c, motivo: c.motivo || t('vigilo.hecho') })],
+  ['POST', 'preguntas', 'pregunta', (d) => ({ ...d, respuestas: d.respuestas.map(caso) })],
+  // No hay una ruta que mire lo que has dicho: se le dice qué es y, si es una visita, la lee sin guardarla.
+  ['POST', 'habla', 'orden', igual, null, async (c, pide) => ({
+    intencion: c.como, texto: c.texto, recordatorio: null,
+    visita: c.como === 'visita' ? { inmueble: null, cliente: c.cliente || null, nombre: null, ...visita(await pide('POST', 'visitas/leer', { dictado: c.texto })) } : null,
+  })],
+  ['GET', 'visitas', 'visita', (d) => ({ ...d, visitas: d.visitas.map(visita) })],
+  ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', ...c })],
+  ['POST', 'reglas/dictar', 'orden', ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: { ...e, excepto: e.excepto || [] } })],
+  ['POST', 'reglas/dictadas/:id/confirmar', 'orden', deRegla],
+  ['POST', 'reglas/dictadas/:id/descartar', 'orden'],
+  ['GET', 'reglas', 'ordenes'],
+  ['GET', 'reglas/:id', 'ordenes', deRegla],
+  ['POST', 'reglas/:id/confirmar', 'orden', deRegla],
+  ['POST', 'reglas/:id/probar', 'prueba', (d) => ({ ...d, casos: d.casos.map(caso), vara: vara(d.total) })],
+  ['POST', 'reglas/:id/activar', 'orden', deRegla],
+  ['POST', 'reglas/:id/excepcion', 'para', deRegla],
+  ['POST', 'reglas/:id/parar', 'para', deRegla],
+  ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
+  ['GET', 'aprendido', 'aprendido', (d) => ({ ...d, aprendido: d.aprendido.map(aprendido).filter((x) => x.texto) })],
+  ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta) })],
+  ['GET', 'semana', 'avisos_semana', (d) => ({ semanas: [], avisos: d.motivo ? null : d.avisos })],
+  ['POST', 'decisiones/:id/asignar', 'reparte'],
+  ['GET', 'equipo', 'equipo'],
+  ['PUT', 'cuenta/nombre', 'nombre'],
+].map(([metodo, molde, capacidad, lee = igual, envia = null, hace = null]) => ({ metodo, trozos: molde.split('/'), capacidad, lee, envia, hace }));
+const casa = (trozos, ruta) => trozos.length === ruta.length && trozos.every((x, i) => x[0] === ':' || x === ruta[i]);
+
+/** La puerta de una petición, o `null` si hoy no está abierta. */
+export function puerta(metodo, camino) {
+  const ruta = camino.split('?')[0].split('/');
+  const p = PUERTAS.filter((x) => x.metodo === metodo && casa(x.trozos, ruta)).sort((a, b) => a.trozos.join().includes(':') - b.trozos.join().includes(':'))[0];
+  return p && puede(p.capacidad) ? p : null;
+}

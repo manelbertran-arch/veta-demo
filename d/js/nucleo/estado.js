@@ -1,8 +1,9 @@
 // El estado que comparte toda la app: preferencias, sesión, ruta, avisos y hojas.
 import { useState, useEffect } from '../vendor/preact-htm.js';
+import { CONECTADA } from './version.js';
 
 const CLAVE_PREF = 'veta_d_pref';
-const CLAVE_SESION = 'veta_d_sesion'; // solo sessionStorage: el token nunca queda en el teléfono
+const CLAVE_SESION = CONECTADA ? 'veta_v_sesion' : 'veta_d_sesion'; // solo sessionStorage: el token nunca queda en el teléfono
 
 const lee = (caja, clave) => {
   try {
@@ -77,23 +78,35 @@ oscuro.addEventListener?.('change', pintaTema);
 new MutationObserver(pintaTema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 // ── Rutas: `#nombre` o `#nombre-id` ─────────────────────────────────────────────────────────
+// Quien aloja la página solo deja pasar letras, cifras y guiones, y el guion separa las partes.
+// Todo lo demás viaja como Z y dos cifras por octeto, así que un identificador puede llevar `_`, `/` o lo que quiera.
+const cifra = (s) => String(s).replace(/[^A-Za-z0-9]|Z/gu, (c) => [...new TextEncoder().encode(c)].map((o) => `Z${o.toString(16).padStart(2, '0')}`).join(''));
+const descifra = (s) => {
+  try {
+    return s && decodeURIComponent(s.replace(/Z([0-9a-f]{2})/g, '%$1'));
+  } catch {
+    return null;
+  }
+};
+/** La dirección de una pantalla: `ancla('cliente', id)` → `#cliente-…`. */
+export const ancla = (nombre, id, extra) => `#${[nombre, ...[id, extra].filter(Boolean).map(cifra)].join('-')}`;
 export function ruta() {
-  const [nombre, ...resto] = decodeURIComponent(location.hash.slice(1)).split('-');
-  return { nombre: nombre || 'hoy', id: resto[0] || null, extra: resto[1] || null };
+  const [nombre, id, extra] = location.hash.slice(1).split('-');
+  return { nombre: nombre || 'hoy', id: descifra(id) || null, extra: descifra(extra) || null };
 }
 let pasos = 0;
 export function ve(nombre, id, extra) {
-  const nueva = `#${[nombre, id, extra].filter(Boolean).join('-')}`;
+  const nueva = ancla(nombre, id, extra);
   if (nueva === (location.hash || '#hoy')) return;
   pasos += 1;
   location.hash = nueva;
 }
 /** Atrás de verdad si venimos de dentro; si no, al sitio del que cuelga la pantalla. */
-export function vuelve(padre = 'hoy') {
+export function vuelve(padre = 'hoy', id) {
   if (pasos > 0) {
     pasos -= 1;
     history.back();
-  } else location.replace(`#${padre}`);
+  } else location.replace(ancla(padre, id));
 }
 export function usaRuta() {
   const [r, pon] = useState(ruta);
