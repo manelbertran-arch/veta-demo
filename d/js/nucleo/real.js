@@ -29,7 +29,7 @@ const LINEAS = {
 };
 const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
 
-const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: v.resumen?.fricciones || [], promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
+const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
 // De una respuesta se enseña lo escrito. Sus rótulos llegan en jerga suya: se dicen como los diría Veta, y lo que no
 // conozco se calla. La búsqueda libre trae lo que más se parece, no siempre lo preguntado: se dice así. Y de tus órdenes

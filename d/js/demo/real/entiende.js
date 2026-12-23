@@ -112,6 +112,9 @@ export function queDia(texto) {
   for (let n = 1; n < 8; n++) if (new Date(el(n, '12:00')).getUTCDay() === i) return n;
   return null;
 }
+/** Lo que le frena, sin el «pero» con que venía enganchado. */
+const sinPero = (s) => { const x = s.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+
 /** Lo que se lleva de lo que has dictado, sin guardar nada. */
 export function lee(dictado) {
   const frases = dictado.split(/(?<=[.!?])\s+|,\s+(?=pero|però|but)/i).map((x) => x.trim()).filter(Boolean);
@@ -121,7 +124,7 @@ export function lee(dictado) {
   for (const f of frases) {
     const s = llano(f);
     if (/(le mando|le enviar|le mandar|he quedado|le llamo|li envio|li enviar|he quedat|li truc|i ll send|i will send|i ll call|promised)/.test(s)) promesas.push({ texto: f, dias: queDia(f), fecha_ambigua: false });
-    else if (/(no le|le frena|le preocupa|falta|pero|no li|el frena|la frena|li preocupa|\bbut\b|worrie|missing|echa de menos|troba a faltar)/.test(s)) fricciones.push(f);
+    else if (/(no le|le frena|le preocupa|falta|pero|no li|el frena|la frena|li preocupa|\bbut\b|worrie|missing|echa de menos|troba a faltar)/.test(s)) fricciones.push(sinPero(f));
     else if (/(gusta|gustado|encanta|agrada|agradat|encanten|loved|liked|likes)/.test(s)) valorado.push(f);
   }
   return { resumen: { valorado, fricciones, interes: null }, promesas };

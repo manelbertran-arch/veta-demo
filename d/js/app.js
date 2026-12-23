@@ -2,7 +2,7 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from './vendor/preact-htm.js';
 import { prepara } from './nucleo/datos.js';
 import { FUNCIONAL, puede } from './nucleo/version.js';
-import { estado, usaEstado, usaRuta, ve, vuelve, pintaTema } from './nucleo/estado.js';
+import { estado, usaEstado, usaRuta, ve, vuelve, pintaTema, recogeAviso } from './nucleo/estado.js';
 import { t } from './nucleo/texto.js';
 import { Icono, Marca } from './nucleo/iconos.js';
 import { Aviso, Hoja } from './piezas/comunes.js';
@@ -67,6 +67,27 @@ function App() {
     const f = () => alturas.set(clave, scrollY);
     addEventListener('scroll', f, { passive: true });
     return () => removeEventListener('scroll', f);
+  }, [clave, !!sesion]);
+
+  // Al entrar en una pantalla, el foco va a su título (también si aún está cargando) y el aviso anterior se va.
+  const previa = useRef(clave);
+  useEffect(() => {
+    if (!sesion) return undefined;
+    // De una regla a su versión nueva el aviso es lo que explica el salto: se queda.
+    if (previa.current !== clave && !(previa.current.startsWith('regla-') && nombre === 'regla')) recogeAviso();
+    previa.current = clave;
+    const enfoca = () => {
+      const h = document.querySelector('.panel-ficha h1') || document.querySelector('main h1');
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); return true; }
+      // El chat no lleva título propio: se enfoca el contenido, y un lector empieza por arriba.
+      if (nombre !== 'chat') return false;
+      document.getElementById('contenido')?.focus({ preventScroll: true });
+      return true;
+    };
+    if (enfoca()) return undefined;
+    const mira = new MutationObserver(() => { if (enfoca()) mira.disconnect(); });
+    mira.observe(document.getElementById('app'), { childList: true, subtree: true });
+    return () => mira.disconnect();
   }, [clave, !!sesion]);
 
   useEffect(() => {

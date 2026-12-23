@@ -1,5 +1,5 @@
 // Las piezas que comparten todas las pantallas.
-import { html, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { Icono } from '../nucleo/iconos.js';
 import { t, fechaDeCita, porQue } from '../nucleo/texto.js';
 import { demostracion } from '../nucleo/datos.js';
@@ -67,7 +67,27 @@ export const Vacio = ({ titulo, children }) => html`<div class="vacio"><h2>${tit
 /** El aviso de abajo. Con «Deshacer» mientras se puede. */
 export function Aviso() {
   const { aviso } = usaEstado();
-  return html`<div class="avisos" role="status" aria-live="polite">${aviso && html`<div class="aviso" key=${aviso.id}>
+  const caja = useRef(null);
+  // Si donde va a salir está el botón principal, se pone encima de él, y le sigue al desplazar.
+  useLayoutEffect(() => {
+    if (!aviso) return undefined;
+    const pon = () => {
+      const c = caja.current;
+      const a = c?.firstElementChild;
+      if (!a) return;
+      c.style.bottom = '';
+      if (getComputedStyle(c).position !== 'fixed') return;
+      const bajo = innerHeight - parseFloat(getComputedStyle(c).bottom);
+      const tapa = [...document.querySelectorAll('.piedra-accion .boton')].map((b) => b.getBoundingClientRect())
+        .filter((b) => b.width && b.top < bajo && b.bottom > bajo - a.offsetHeight);
+      if (tapa.length) c.style.bottom = `${innerHeight - Math.min(...tapa.map((b) => b.top)) + 10}px`;
+    };
+    pon();
+    const reloj = setInterval(pon, 150);
+    addEventListener('scroll', pon, { passive: true });
+    return () => { clearInterval(reloj); removeEventListener('scroll', pon); };
+  }, [aviso?.id]);
+  return html`<div class="avisos" ref=${caja} role="status" aria-live="polite">${aviso && html`<div class="aviso" key=${aviso.id}>
     <span>${aviso.texto}</span>${aviso.deshacer && html`<button type="button" onClick=${deshaz}>${t('deshacer')}</button>`}</div>`}</div>`;
 }
 

@@ -69,6 +69,7 @@ function Conversa({ id, extra }) {
   const [texto, ponTexto] = useState('');
   const [turno, ponTurno] = useState(null);
   const [nota, ponNota] = useState(null);
+  const [otros, ponOtros] = useState(false); // «No es eso» desplegado
   // Hasta que sepa distinguirlo sola, primero se le dice qué es.
   const sola = puede('entiende_sola');
   const [tipo, ponTipo] = useState(sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
@@ -81,7 +82,7 @@ function Conversa({ id, extra }) {
   const voz = usaVoz({
     idioma,
     alOir: ponTexto,
-    alAcabar: (x) => (x ? entiende(x) : ponFase('espera')),
+    alAcabar: (x) => { if (x) return entiende(x); ponFase('espera'); ponNota(t('habla.no_te_oigo')); },
     alFallar: (x) => { ponFase('espera'); ponNota(x); campo.current?.focus(); },
   });
 
@@ -112,6 +113,7 @@ function Conversa({ id, extra }) {
     if (!limpia) return;
     ponTexto(limpia);
     ponNota(null);
+    ponOtros(false);
     ponFase('piensa');
     const espera = new Promise((r) => setTimeout(r, CONECTADA ? 0 : 700));
     try {
@@ -163,9 +165,10 @@ function Conversa({ id, extra }) {
     termina('habla.recuerdo.listo', ['hoy'], { dia: elDia(turno.recordatorio.cuando) });
   };
 
-  const NoEsEso = ({ salvo }) => html`<div class="no-es-eso"><p>${t('habla.no_es_eso')}</p><div>${[['orden', 'habla.es_orden'], ['pregunta', 'habla.es_pregunta'], ['visita', 'habla.es_visita'], ['recordatorio', 'habla.es_recuerdo']]
+  // Sin intención entendida las opciones se ven solas; acertando, caben en una línea.
+  const NoEsEso = ({ salvo }) => html`<div class="no-es-eso">${salvo && html`<button type="button" class="no-es-eso-abre" aria-expanded=${otros} onClick=${() => ponOtros(!otros)}>${t('habla.no_es_eso')}<${Icono} de="baja" tam="16" /></button>`}${(otros || !salvo) && html`<div>${[['orden', 'habla.es_orden'], ['pregunta', 'habla.es_pregunta'], ['visita', 'habla.es_visita'], ['recordatorio', 'habla.es_recuerdo']]
     .filter(([k]) => k !== salvo && (k !== 'recordatorio' || puede('recordatorio')) && !(direccion && (k === 'visita' || k === 'pregunta'))).map(([k, c]) => html`<button type="button" key=${k} onClick=${() => corrige(k)}>${t(c)}</button>`)}
-    <button type="button" onClick=${() => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div></div>`;
+    <button type="button" onClick=${() => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div>`}</div>`;
   const Dicho = () => html`<p class="habla-frase">«${turno.frase}»</p>`;
 
   const dicho = {

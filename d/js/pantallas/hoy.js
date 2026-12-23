@@ -81,6 +81,6 @@ export function Hoy() {
         <span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span><strong>${tn('hoy.hecho', hechas.length)}</strong><${Icono} de="baja" tam="18" /></button>
         ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)} />`)}</ul>`}</section>`}
       ${!!cuenta.datos?.cerradas && html`<p class="hecho-toca hecho-dicho"><span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span>${tn('hoy.cerradas', cuenta.datos.cerradas)}</p>`}
-      <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['titular', 'hechas', 'aviso_manana']} clase="hondo" />
+      <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['hechas', 'aviso_manana', 'titular']} clase="hondo" />
     </div></div>`;
 }

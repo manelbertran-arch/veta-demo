@@ -23,7 +23,7 @@ const DISPARA = [
 ];
 const HACE = [
   [/dossier/, L('Te deja escrito el mensaje con el dossier', 'Et deixa escrit el missatge amb el dossier', 'Leaves the message with the dossier written')],
-  [/dos hora|dues hores|two times/, L('Te prepara dos horas para proponer', 'Et prepara dues hores per proposar', 'Gets two times ready to offer')],
+  [/dos hora|dues hores|dos horari|two times/, L('Te prepara dos horarios para proponer', 'Et prepara dos horaris per proposar', 'Gets two times ready to offer')],
   [/resum|informe|summary|report/, L('Te escribe el resumen para el propietario', 'T’escriu el resum per al propietari', 'Writes the summary for the owner')],
   [/recuerd|recorda|avis|remind|tell me/, L('Te lo pone en Hoy con un mensaje escrito', 'T’ho posa a Avui amb un missatge escrit', 'Puts it in Today with a message ready')],
   [/manda|envi|escrib|escri|prepar|send|write/, L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written')],
@@ -107,6 +107,9 @@ export function queDia(texto) {
 }
 export const quienEs = (texto, mundo) => Object.values(mundo.clientes).find((c) => llano(texto).includes(llano(c.nombre.split(' ')[0]))) || null;
 
+/** Lo que le frena, sin el «pero» con que venía enganchado. */
+export const sinPero = (s) => { const x = s.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, ''); return x.charAt(0).toUpperCase() + x.slice(1); };
+
 export function acta(texto, mundo) {
   const frases = texto.split(/(?<=[.!?])\s+|,\s+(?=pero|però|but)/i).map((x) => x.trim()).filter(Boolean);
   const valorado = [];
@@ -117,7 +120,7 @@ export function acta(texto, mundo) {
     if (/(le mando|le enviar|le mandar|he quedado|le llamo|li envio|li enviar|he quedat|li truc|i ll send|i will send|i ll call|promised)/.test(s)) {
       const n = queDia(f);
       promesas.push({ texto: f, cuando: n == null ? null : el(n, '19:00') });
-    } else if (/(no le|le frena|le preocupa|falta|pero|no li|el frena|li preocupa|pero|but|worried|missing|echa de menos|troba a faltar)/.test(s)) frena.push(f);
+    } else if (/(no le|le frena|le preocupa|falta|pero|no li|el frena|li preocupa|pero|but|worried|missing|echa de menos|troba a faltar)/.test(s)) frena.push(sinPero(f));
     else if (/(gusta|gustado|encanta|agrada|agradat|encanten|loved|liked|likes)/.test(s)) valorado.push(f);
   }
   const c = quienEs(texto, mundo);

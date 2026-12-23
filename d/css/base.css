@@ -25,13 +25,15 @@
 
 *,*::before,*::after{box-sizing:border-box;min-width:0}
 *{margin:0;-webkit-tap-highlight-color:transparent}
-html{height:100%;-webkit-text-size-adjust:100%;scroll-padding:90px 0 130px}
-body{min-height:100%;background:var(--fondo);color:var(--tinta);font:400 17px/1.45 var(--letra);-webkit-font-smoothing:antialiased;overflow-x:clip;overscroll-behavior-y:none;transition:background-color .3s}
+html{height:100%;-webkit-text-size-adjust:100%;scroll-padding:90px 0 130px;font-size:106.25%}
+/* En el iPhone, el tamaño de letra del sistema: de partida son los mismos 17px. */
+@supports (font:-apple-system-body) and (-webkit-touch-callout:none){html{font:-apple-system-body}}
+body{min-height:100%;background:var(--fondo);color:var(--tinta);font:400 1rem/1.45 var(--letra);-webkit-font-smoothing:antialiased;overflow-x:clip;overscroll-behavior-y:none;transition:background-color .3s}
 #app{min-height:100vh;min-height:100dvh}
-h1,h2,h3{font-family:var(--titular);font-weight:500;letter-spacing:-.012em;line-height:1.06;text-wrap:balance}
-h1{font-size:clamp(33px,9.6vw,44px)}
-h2{font-size:23px;line-height:1.14}
-h3{font-size:19px;line-height:1.2}
+h1,h2,h3{overflow-wrap:break-word;font-family:var(--titular);font-weight:500;letter-spacing:-.012em;line-height:1.06;text-wrap:balance}
+h1{font-size:clamp(1.9412rem,9.6vw,2.5882rem)}
+h2{font-size:1.3529rem;line-height:1.14}
+h3{font-size:1.1176rem;line-height:1.2}
 p{text-wrap:pretty}
 ul,ol{list-style:none;padding:0}
 img,svg{display:block}
@@ -46,6 +48,7 @@ textarea{resize:none;display:block}
 :focus-visible{outline:2.5px solid var(--oro);outline-offset:3px;border-radius:12px}
 [hidden]{display:none!important}
 .solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+h1[tabindex]:focus{outline:0}
 .salta{position:fixed;left:16px;top:-80px;z-index:90;background:var(--tinta);color:var(--fondo);padding:12px 18px;border-radius:14px}
 .salta:focus-visible{top:calc(12px + var(--sup))}
 

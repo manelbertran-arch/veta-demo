@@ -135,14 +135,14 @@ export function confirmaPendiente() {
 }
 export function avisa(texto, { tono, segundos = 3.4 } = {}) {
   confirmaPendiente();
-  const aviso = { texto, tono, id: Math.random() };
+  const aviso = { texto, tono, id: Math.random(), desde: Date.now() };
   cambia({ aviso });
   setTimeout(() => estado.aviso === aviso && cambia({ aviso: null }), segundos * 1000);
 }
 /** Todo gesto se puede deshacer: se ve hecho al momento y se manda cuando pasa el margen. */
 export function hazConMargen({ texto, hacer, deshacer }) {
   confirmaPendiente();
-  const aviso = { texto, id: Math.random(), deshacer: true };
+  const aviso = { texto, id: Math.random(), deshacer: true, desde: Date.now() };
   const p = { hacer, deshacer };
   p.reloj = setTimeout(() => {
     if (pendiente === p) {
@@ -153,6 +153,10 @@ export function hazConMargen({ texto, hacer, deshacer }) {
   }, SEGUNDOS * 1000);
   pendiente = p;
   cambia({ aviso });
+}
+/** Al cambiar de pantalla el aviso se va. El recién puesto se queda: quien avisa y navega quiere que se lea. */
+export function recogeAviso() {
+  if (estado.aviso && Date.now() - estado.aviso.desde > 300) cambia({ aviso: null });
 }
 export function deshaz() {
   const p = pendiente;

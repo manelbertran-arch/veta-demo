@@ -213,7 +213,7 @@ export function creaMundo() {
   ];
   const aprendido = [
     { id: 'a1', clase: 'tono', texto: L('En catalán te despides con «Una abraçada»', 'En català t’acomiades amb «Una abraçada»', 'In Catalan you sign off with “Una abraçada”'), veces: 9, desde: el(-61) },
-    { id: 'a2', clase: 'tono', texto: L('Siempre das dos horas para elegir', 'Sempre dones dues hores per triar', 'You always offer two times to choose from'), veces: 12, desde: el(-48) },
+    { id: 'a2', clase: 'tono', texto: L('Siempre das dos horarios para elegir', 'Sempre dones dos horaris per triar', 'You always offer two times to choose from'), veces: 12, desde: el(-48) },
     { id: 'a3', clase: 'persona', texto: L('A Elena, mejor después de las seis', 'A l’Elena, millor després de les sis', 'With Elena, better after six'), veces: 1, desde: el(-1), cita: cita('elena', 6) },
   ];
   const ensename = [
@@ -222,7 +222,7 @@ export function creaMundo() {
       texto: L('Tres personas te han pedido volver a ver un piso. ¿Qué hago cuando pase?', 'Tres persones t’han demanat tornar a veure un pis. Què faig quan passi?', 'Three people have asked to see a flat again. What should I do when that happens?'),
       casos: [caso('emma', 3), caso('jordi', 5), caso('laia', 4)],
       ideas: [
-        L('Prepárame dos horas para proponerle', 'Prepara’m dues hores per proposar-li', 'Get two times ready to offer'),
+        L('Prepárame dos horarios para proponerle', 'Prepara’m dos horaris per proposar-li', 'Get two times ready to offer'),
         L('Avísame el mismo día', 'Avisa’m el mateix dia', 'Tell me the same day'),
       ],
     },
