@@ -32,7 +32,7 @@ export function Losa({ semilla, arriba, abajo, clase = '', cerrando, alto }) {
   </div></article>`;
 }
 
-export function Piedra({ tarjeta, alCerrar, alAbrir }) {
+export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
   const [fase, ponFase] = useState('lista'); // lista · cambia · whatsapp · vuelta · aprende · cierra
   const [texto, ponTexto] = useState(tarjeta.borrador);
   const [ocupada, ponOcupada] = useState(false);
@@ -57,6 +57,9 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
     c.addEventListener('input', crece);
     return () => c.removeEventListener('input', crece);
   }, [fase]);
+
+  // Con la tarjeta en la mano (se cambia, se envía), lo que llegue después no la quita de delante.
+  useEffect(() => { if (fase !== 'lista') alUsar?.(tarjeta.id); }, [fase]);
 
   const termina = (aviso, manda) => {
     ponFase('cierra');

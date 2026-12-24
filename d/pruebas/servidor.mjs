@@ -1103,6 +1103,67 @@ prueba('manana', 'agente', async (p) => {
 /** De quién son las tarjetas pintadas en Hoy: la grande y las de «Después», sin lo vigilado ni lo hecho. */
 const pintadas = async (p) => [...await p.page.locator('.hoy-ahora .piedra-quien strong').allTextContents(), ...await p.page.locator('.hoy-lista .tramo:not(.hecho) li.fila:not(.vigila) .fila-texto strong').allTextContents()].sort();
 
+// Con la app abierta y delante empieza un día en Madrid: Hoy se pide solo, sin sondear y sin tirar lo que se escribe.
+prueba('manana', 'agente', async () => {
+  const p = await entra('agente'); // otra sesión: el reloj de mentira no se lo queda ninguna otra comprobación
+  const { page } = p;
+  try {
+    let pedidas = 0;
+    page.on('request', (r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/v1/hoy' && pedidas++);
+    await page.clock.install({ time: Date.now() });
+    await page.reload();
+    await p.quieta();
+    const delante = async () => [await p.texto('.hoy-ahora .piedra-quien strong'), await p.texto('.hoy-ahora .piedra-borrador')];
+    const veces = async (quien) => (await pintadas(p)).filter((x) => x === quien).length; // alguien puede tener dos tarjetas
+    const aparta = async () => {
+      const [quien] = await delante();
+      const habia = await veces(quien);
+      igual(await p.manda(page.locator('.hoy-ahora').getByRole('button', { name: t('piedra.manana'), exact: true }), /\/hoy\/[^/]+\/estado$/), 200, 'dejarlo para mañana');
+      await p.quieta();
+      igual(await veces(quien), habia - 1, `la tarjeta apartada de ${quien} sigue en pantalla`);
+      return [quien, habia];
+    };
+    /** Lo que falta, en el reloj de la app, para que en Madrid sea mañana. */
+    const resto = () => page.evaluate(() => { const [h, m, s] = new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Madrid' }).split(':').map(Number); return (86400 - h * 3600 - m * 60 - s) * 1000; });
+    const manana = async () => { await page.clock.fastForward((await resto()) + 2 * 3600e3); await p.quieta(); };
+    /** Espera a que la tarjeta esté otra vez entre las pendientes; su nombre en lo ya hecho no vale. */
+    const vuelta = async ([quien, habia]) => {
+      for (let i = 0; i < 100 && (await veces(quien)) < habia; i++) await page.waitForTimeout(100);
+      igual(await veces(quien), habia, `la tarjeta de ${quien} no ha vuelto a Hoy`);
+    };
+
+    const primera = await aparta();
+    siembra('ayer', mundo.org);
+    let antes = pedidas;
+    await page.clock.fastForward(Math.min(600e3, (await resto()) / 2));
+    await p.quieta();
+    igual(pedidas, antes, 'sin cambiar de día, Hoy no se vuelve a pedir solo');
+    await manana();
+    await vuelta(primera);
+    exige(pedidas > antes, 'al empezar el día no se ha pedido Hoy');
+
+    const segunda = await aparta();
+    const enLaMano = await delante();
+    await page.getByRole('button', { name: t('piedra.cambiar') }).click();
+    await page.locator('#borrador:focus').waitFor(); // la tarjeta le pone el cursor: antes de eso, lo escrito se le añade
+    await page.fill('#borrador', 'Esto lo estoy escribiendo');
+    siembra('ayer', mundo.org);
+    antes = pedidas;
+    await manana();
+    await page.waitForTimeout(500);
+    igual(pedidas, antes, 'mientras se escribe no se pide');
+    igual(await page.inputValue('#borrador'), 'Esto lo estoy escribiendo', 'lo que se estaba escribiendo');
+    await page.getByRole('button', { name: t('piedra.dejalo') }).click();
+    await page.clock.fastForward(60e3);
+    await vuelta(segunda);
+    igual(await delante(), enLaMano, 'la tarjeta que se tenía en la mano sigue delante');
+    exige(!p.errores.length, `errores del navegador: ${[...new Set(p.errores)].join(' · ')}`);
+    return `con la app delante, al empezar el día vuelve ${primera[0]} sin tocar nada; escribiendo, espera y no se lleva lo escrito, y la tarjeta en la mano sigue delante`;
+  } finally {
+    await page.context().close();
+  }
+});
+
 // Va delante de `aprendido`: ahí se le envía el mensaje a Aina y cambia lo que consta de quién la lleva.
 prueba('llama', 'agente', async (p) => {
   const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });

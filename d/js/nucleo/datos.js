@@ -110,6 +110,17 @@ function carga(ruta) {
 const vieja = (ruta) => !demo && Date.now() - memoria.get(ruta)?.cuando > FRESCO;
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && [...memoria.keys()].filter(vieja).forEach(repide));
 
+// Con la app delante puede empezar un día nuevo en Madrid: se vuelve a pedir lo que se ve. Se mira el reloj del
+// aparato, no el servidor. Lo que se está escribiendo no se toca: se espera a que se guarde o se deje.
+const enMadrid = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const escribiendo = () => [...document.querySelectorAll('textarea, input')].some((c) => c.value !== c.defaultValue || c === document.activeElement);
+let dia = enMadrid();
+setInterval(() => {
+  if (demo || document.visibilityState !== 'visible' || dia === enMadrid() || escribiendo()) return;
+  dia = enMadrid();
+  refresca();
+}, 20e3);
+
 /** Lo que dice una ruta GET. `ruta` a null = todavía no hace falta; con `espera`, se enseña lo que haya y no se pide aún. */
 export function usaDatos(ruta, espera) {
   const [, pinta] = useState(0);

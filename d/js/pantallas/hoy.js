@@ -73,7 +73,7 @@ export function Hoy() {
   return html`<div class="pagina hoy">
     <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${quedan.length || !pendientes.length ? tn('hoy.esperan', quedan.length) : ''} />
     <div class="hoy-ahora">${primera
-      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
+      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} alUsar=${(id) => { elegida = id; }} />`
       : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
           abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
