@@ -1,8 +1,8 @@
 // Un cliente: lo que toca ahora, lo que conviene saber antes de llamar y lo que ha pasado.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, tn, fechaLarga, dia, hora } from '../nucleo/texto.js';
-import { puede, RAIZ, FUNCIONAL } from '../nucleo/version.js';
-import { usaDatos, demostracion, refresca } from '../nucleo/datos.js';
+import { t, tn, fechaLarga, dia, hora, porQue } from '../nucleo/texto.js';
+import { puede, RAIZ, FUNCIONAL, CONECTADA } from '../nucleo/version.js';
+import { usaDatos, demostracion, refresca, pide } from '../nucleo/datos.js';
 import { ve, avisa } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
@@ -78,11 +78,14 @@ export function Ficha({ id }) {
   ].sort((a, b) => iso(b.fecha).localeCompare(iso(a.fecha)));
   const cuantos = toda ? hechos.length : entera ? 5 : 3;
 
+  // Sin teléfono no hay botón. La demostración congelada no llama: se queda como estaba.
+  const llamable = puede('llama') && c.tiene_telefono && !callado && (CONECTADA || !FUNCIONAL);
+
   return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />
     <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>
-    <nav class=${`ficha-gestos${puede('llama') && !callado ? '' : puede('llama') || (puede('visita') && !callado) ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
+    <nav class=${`ficha-gestos${callado ? ' uno' : llamable && puede('visita') ? '' : llamable || puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
       ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
-      ${puede('llama') && html`<button type="button" onClick=${() => avisa(t('ficha.llamar.demo'))}><${Icono} de="llama" /><span>${t('ficha.llamar')}</span></button>`}
+      ${llamable && html`<${Llamar} id=${id} />`}
       ${puede('visita') && html`<button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button>`}</nav>
 
     ${callado && html`<${Callado} id=${id} ultimo=${c.ultimo} espera=${c.sin_contestar} />`}
@@ -104,6 +107,27 @@ export function Ficha({ id }) {
     ${ultimoSuyo ? null : !hechos.length && hilo.datos && html`<p class="nota-pie">${t('ficha.sin_mensajes')}</p>`}
     <${Vendra} ids=${['antes_de_llamar', 'llama', 'historia', 'papeles']} clase="hondo" />
   </div>`;
+}
+/** El número no pasa por aquí: se pide un vale y el servidor contesta al formulario con `tel:`, que abre el
+ *  marcador del móvil sin que se mueva la pantalla. */
+function Llamar({ id }) {
+  const [ocupado, pon] = useState(false);
+  const llama = async () => {
+    if (demostracion()) return avisa(t('ficha.llamar.demo'));
+    pon(true);
+    try {
+      const { abrir, vale } = await pide('POST', `clientes/${encodeURIComponent(id)}/llamar`);
+      const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir });
+      f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'vale', value: vale }));
+      document.body.append(f);
+      f.submit();
+      f.remove();
+    } catch (e) {
+      avisa(porQue(e), { tono: 'mal', segundos: 5 });
+    }
+    pon(false);
+  };
+  return html`<button type="button" disabled=${ocupado} onClick=${llama}><${Icono} de="llama" /><span>${t('ficha.llamar')}</span></button>`;
 }
 /** Una cosa sabida: se toca y enseña de dónde sale. */
 function Sabe({ x }) {

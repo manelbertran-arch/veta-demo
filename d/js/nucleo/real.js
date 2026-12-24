@@ -121,6 +121,7 @@ const PUERTAS = [
 
   ['GET', 'clientes', 'clientes', (d) => ({ ...d, clientes: d.clientes.map(fila) })],
   ['GET', 'clientes/:id', 'ficha', (d) => ({ ...d, quien_es: null, toca: tarjeta(d.toca), sin_contestar_cita: cita(d.sin_contestar_cita), ultimo: cita(d.ultimo) })],
+  ['POST', 'clientes/:id/llamar', 'llama'],
   ['GET', 'chats/:id', 'chat'],
   ['GET', 'chats/:id/mensajes', 'chat', (d) => ({ ...d, mensajes: d.mensajes.map((m) => ({ ...m, texto: m.texto && sinComillas(m.texto) })) })],
   ['GET', 'decisiones', 'sin_dueno', (d) => ({ ...d, decisiones: d.decisiones.map(decision) })],

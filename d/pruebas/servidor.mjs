@@ -1093,6 +1093,31 @@ prueba('aprendido', 'agente', async (p) => {
   return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
 });
 
+prueba('llama', 'agente', async (p) => {
+  const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
+  await p.ficha('Gil Ficticio');
+  igual(await boton().count(), 0, 'sin teléfono guardado no hay botón');
+  await p.ficha('Aina Ficticia');
+  const cuerpos = [];
+  const apunta = (r) => r.url().includes('/api/v1/') && r.status() < 300 && cuerpos.push(r.text().catch(() => ''));
+  p.page.on('response', apunta);
+  const antes = p.page.url();
+  const [vale, marcador] = await Promise.all([
+    p.page.waitForResponse((r) => r.url().endsWith('/llamar')),
+    p.page.waitForResponse((r) => r.url().endsWith('/abrir/llamada')),
+    boton().click(),
+  ]);
+  igual([vale.status(), marcador.status()], [200, 303], 'el vale y el marcador');
+  igual((await marcador.allHeaders()).location, 'tel:+34600000001', 'lo que se le pasa al marcador');
+  await p.quieta();
+  p.page.off('response', apunta);
+  igual(p.page.url(), antes, 'la ficha no se ha movido');
+  igual(await p.texto('.ficha-cara h1'), 'Aina Ficticia', 'la ficha sigue ahí');
+  exige(!(await Promise.all(cuerpos)).concat(await vale.text(), await p.texto()).some((x) => x.includes('600000001')), 'el número sale en un cuerpo o en la pantalla');
+  await p.foto('llama');
+  return 'Aina: `tel:` por la cabecera y la ficha sigue · Gil, sin teléfono: sin botón';
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
 const sesiones = {};
