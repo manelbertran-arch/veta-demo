@@ -14,7 +14,7 @@ let playwright;
 try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('npm root -g').toString().trim()}/playwright`); }
 
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
-  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET semana', 'PUT cuenta/nombre',
+  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
   'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));

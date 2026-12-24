@@ -721,6 +721,57 @@ prueba('escalon', 'direccion', async (p) => {
   return `sin casos no · con uno suyo, de «${t('paso.2')}» a «${t('paso.3')}» · con uno que no puede leer, no`;
 });
 
+// Lo que se repite sin una orden que lo lleve: pregunta con las frases delante, y con una idea que se entiende tal cual.
+const REPITEN = {
+  agente: ['intencion_venta_directa', 'Al final queremos vender nuestro piso este año.', '¿Cuánto tardaríais en vender mi casa? Quiero venderla ya.', 'Gil Ficticio'],
+  direccion: ['menciona_hipoteca_carestia', 'La hipoteca se ha puesto por las nubes.', 'Con el euríbor así no llegamos.', 'Dora Ficticia'],
+};
+for (const [papel, [clase, una, otra, quien]] of Object.entries(REPITEN))
+  prueba('ensena', papel, async (p) => {
+    llega('Bru Ficticio', una);
+    llega(quien, otra);
+    await p.va('veta');
+    const pregunta = p.page.locator('.pregunta');
+    igual(await pregunta.count(), 1, 'cuántas cosas pregunta a la vez');
+    await pregunta.locator('.enlace').click();
+    // Suyo es lo que lleva; lo que no lleva nadie, dirección lo sabe y no lo lee: se cuenta en una frase.
+    const lee = papel === 'direccion' ? (c) => c.duena === papel : () => true;
+    const suyos = contactos(papel, base()).filter(([, c]) => lee(c));
+    const dicho = await p.texto('.pregunta h2');
+    const personas = ['', 'una', 'dos', 'tres', 'cuatro'].findIndex((n) => n && dicho.includes(` ${n} persona`));
+    exige(personas > 1 && dicho.includes(t(`tema.${clase}`)), `no dice cuántas personas y de qué han hablado: «${dicho}»`);
+    const casos = await pregunta.locator('.casos .cita-texto').allInnerTexts();
+    for (const x of casos) exige(suyos.some(([, c]) => c.mensajes.some((m) => m.texto === plano(x))), `«${x}» no es un mensaje que pueda leer`);
+    exige(casos.map(plano).includes(otra), 'no enseña lo último que le han dicho');
+    for (const x of await pregunta.locator('.casos .cita small').allInnerTexts()) exige(/\d/.test(x), 'un caso no lleva su día');
+    const ocultos = await pregunta.locator('.nota-pie').count();
+    igual([casos.length < personas, papel === 'direccion'], [ocultos > 0, ocultos > 0], 'los que no enseña, dichos');
+    if (papel === 'direccion') exige(!(await p.texto('.pregunta')).includes('Ficticia'), 'a dirección, los casos van sin nombre');
+    await p.foto('ensena-pregunta');
+    const idea = t('ensename.idea', { cuando: t(`cuando.${clase}`) });
+    await pregunta.getByRole('button', { name: idea }).click();
+    await p.page.locator('.fase-dicho').waitFor();
+    await p.quieta();
+    igual(await p.texto('.habla-caso h2'), t('habla.entendido'), 'la idea se entiende como orden');
+    await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+    exige(base().ordenes.some((o) => o.frase === idea && o.duena === papel), 'la orden no está en la base');
+    await p.va('veta');
+    igual(await pregunta.count(), 0, 'ya sabe qué hacer: deja de preguntarlo');
+    return `${personas} persona(s), ${casos.length} frase(s) a la vista · «${idea}» en la base y deja de preguntar`;
+  });
+
+// Lo que no entendió queda apuntado: una vez cada frase, con su día y solo para quien la dijo.
+prueba('orden', 'agente', async (p) => {
+  const frase = 'Que nadie escriba a un cliente después de las ocho';
+  for (let n = 0; n < 2; n++) { await p.habla('orden'); await p.dice(frase); p.esperaba(422); }
+  await p.va('veta');
+  const apuntadas = p.page.locator('.aprendido li', { hasText: frase });
+  igual(await apuntadas.count(), 1, 'lo que no supo hacer, apuntado una vez');
+  exige((await p.texto('.veta')).includes(t('sin_entender.titulo')) && (await apuntadas.innerText()).includes(new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' })), 'no dice qué es ni de qué día');
+  await p.foto('sin_entender');
+  return `«${frase}» apuntada una vez, con su día`;
+});
+
 prueba('equipo', 'direccion', async (p) => {
   await p.va('hoy');
   const menu = (await p.page.locator('.menu-pastilla button').allInnerTexts()).map(plano);

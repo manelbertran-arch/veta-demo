@@ -93,7 +93,7 @@ const aprendido = (x) => ({
   id: null, desde: x.desde,
   ...(x.clase === 'correccion' ? { texto: t('aprendido.correccion'), cita: x.texto && { texto: sinComillas(x.texto), fecha: x.desde, de: 'agente' } } : { texto: frase(x.tipo) && t(x.sube ? 'aprendido.sube' : 'aprendido.baja', { cuando: frase(x.tipo) }) }),
 });
-const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: p.casos.map(caso), ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
+const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: aLaVista(p.casos.filter((c) => c.cita.texto)), ocultos: p.casos.filter((c) => !c.cita.texto).length, ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
 const decision = (d) => ({ ...d, linea: [d.linea && t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ') });
 /** Antes de activar, el servidor pide decir qué se espera. Se propone algo a la vista y la persona lo cambia. */
 const vara = (total) => {
@@ -150,8 +150,9 @@ const PUERTAS = [
   ['POST', 'reglas/:id/parar', 'para', deRegla],
   ['GET', 'reglas/:id/evidencia', 'escalon', (d) => ({ ...d, casos: aLaVista(d.casos) })],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
-  ['GET', 'aprendido', 'aprendido', (d) => ({ ...d, aprendido: d.aprendido.map(aprendido).filter((x) => x.texto) })],
-  ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta) })],
+  // Trae dos cosas: lo que no supe hacer de lo que me pediste (va con las órdenes) y lo aprendido (su propia capacidad).
+  ['GET', 'aprendido', 'orden', (d) => ({ aprendido: d.aprendido.map(aprendido).filter((x) => x.texto), sin_entender: d.sin_entender.filter((x, i, xs) => xs.findIndex((y) => y.frase === x.frase) === i) })],
+  ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta).filter((p) => p.casos.length) })],
   ['GET', 'semana', 'avisos_semana', (d) => ({ semanas: [], avisos: d.motivo ? null : d.avisos })],
   ['POST', 'decisiones/:id/asignar', 'reparte'],
   ['GET', 'equipo', 'equipo'],

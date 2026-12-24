@@ -7,7 +7,7 @@ import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Boton, Cargando, Cita, Grupo, Tropiezo } from '../piezas/comunes.js';
 import { Ensancha } from '../piezas/ensancha.js';
-import { Casos } from '../piezas/respuesta.js';
+import { Casos, FaltanCasos } from '../piezas/respuesta.js';
 import { Hilo } from '../piezas/veta.js';
 import { Vendra, cuentas, dice } from '../piezas/vendra.js';
 import { LosaCuentas } from './falta.js';
@@ -24,7 +24,7 @@ function Pregunta({ p, anonimo }) {
   const [ver, pon] = useState(false);
   return html`<section class="pregunta"><h2>${p.texto}</h2>
     <button type="button" class="enlace" aria-expanded=${ver} onClick=${() => pon(!ver)}>${tn('ensename.casos', p.casos.length)}<${Icono} de="baja" tam="16" /></button>
-    ${ver && html`<${Casos} casos=${p.casos} anonimo=${anonimo} />`}
+    ${ver && html`<${Casos} casos=${p.casos} anonimo=${anonimo} /><${FaltanCasos} de=${p} />`}
     <div class="pregunta-ideas">${(p.ideas || []).map((i) => html`<button type="button" key=${i} onClick=${() => { dictaAlAbrir(i); ve('habla', 'ensename', p.clase); }}>${i}</button>`)}</div>
     <${Boton} tipo="tinta" icono="micro" ancho onClick=${() => ve('habla', 'ensename', p.clase)}>${t('ensename.dime')}<//></section>`;
 }
@@ -34,7 +34,7 @@ export function Veta() {
   const semana = usaDatos(puede('ensancha') || puede('avisos_semana') ? 'semana' : null);
   const reglas = usaDatos(puede('ordenes') ? 'reglas' : null);
   // Lo aprendido sale de las correcciones de cada agente: a dirección no se le enseña.
-  const aprendido = usaDatos(puede('aprendido') ? 'aprendido' : null);
+  const aprendido = usaDatos(puede('aprendido') || puede('orden') ? 'aprendido' : null);
   const ensename = usaDatos(puede('ensena') ? 'ensename' : null);
   const s = semana.datos;
   const ss = s?.semanas || [];
@@ -53,7 +53,7 @@ export function Veta() {
       ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}
       ${puede('orden') && html`<${Boton} icono="micro" ancho onClick=${() => ve('habla')}>${t('reglas.nueva')}<//>`}<//>`}
-    ${!oficina && !!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x) => html`<li key=${x.id}><div><strong>${x.texto}</strong>
+    ${!oficina && puede('aprendido') && !!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x) => html`<li key=${x.id}><div><strong>${x.texto}</strong>
         ${x.cita ? html`<${Cita} cita=${x.cita} />` : x.desde && html`<em>${t('aprendido.desde', { dia: fechaLarga(x.desde) })}</em>`}</div>
         ${x.id && html`<button type="button" class="enlace" onClick=${() => olvida(x)}>${t('aprendido.olvida')}</button>`}</li>`)}</ul><//>`}
     ${!!sinEntender.length && html`<${Grupo} titulo=${t('sin_entender.titulo')} nota=${t('sin_entender.nota')}><ul class="aprendido">${sinEntender.map((x, i) => html`<li key=${i}><div><strong>«${x.frase}»</strong><em>${fechaLarga(x.fecha)}</em></div></li>`)}</ul><//>`}

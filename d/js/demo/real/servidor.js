@@ -82,7 +82,7 @@ const pendiente = (id, s) => {
 const dicta = (c, s) => {
   const e = interpreta(c.texto, c.clase);
   if (!e) {
-    m.sinEntender = [{ frase: c.texto, fecha: ahora(), motivo: null }, ...m.sinEntender];
+    m.sinEntender = [{ frase: c.texto, fecha: ahora(), motivo: null, de: quienMira(s) }, ...m.sinEntender];
     throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
   }
   const orden = `o${Object.keys(m.dictadas).length + 1}`;
@@ -247,7 +247,7 @@ const RUTAS = [
     r.paso = c.paso;
     return entera(r, s);
   }],
-  ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? [] : m.aprendido, sin_entender: m.sinEntender })],
+  ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? [] : m.aprendido, sin_entender: m.sinEntender.filter((x) => x.de === quienMira(s)).map((x) => solo(x, 'frase', 'fecha', 'motivo')) })],
   ['GET', 'ensename', (_, __, s) => ({ preguntas: deDireccion(s) ? [] : m.ensename })],
   ['GET', 'semana', () => m.semana],
   ['PUT', 'cuenta/nombre', (_, c) => ({ nombre: c.nombre.trim() })],
