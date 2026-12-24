@@ -38,7 +38,7 @@ export function Regla({ id }) {
   // Lo que ha visto desde que está en marcha: solo lo pide quien puede subirla, y solo si el servidor dice qué cabe (`puede`).
   const visto = usaDatos(direccion && r.datos?.puede && r.datos.estado === 'activa' && !r.datos.prohibe && puede('escalon') ? `reglas/${encodeURIComponent(id)}/evidencia` : null).datos;
   // Lo apuntado en silencio desde que está en marcha. En la demostración congelada no está.
-  const ensayo = usaDatos(r.datos?.estado === 'activa' && !r.datos.prohibe && puede('ensaya') && !(FUNCIONAL && !CONECTADA) ? `reglas/${encodeURIComponent(id)}/ensayo` : null);
+  const ensayo = usaDatos(r.datos?.estado === 'activa' && !r.datos.prohibe && puede('ensaya') && !(FUNCIONAL && !CONECTADA) ? `reglas/${encodeURIComponent(id)}/ensayo` : null, r.pidiendo);
   if (r.cargando) return html`<div class="pagina"><${Barra} padre="veta" /><${Cargando} /></div>`;
   if (!r.datos) return html`<div class="pagina"><${Barra} padre="veta" /><${Tropiezo} ...${r} /></div>`;
   const x = r.datos;

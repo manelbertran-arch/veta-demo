@@ -77,7 +77,13 @@ const suena = () => oyentes.forEach((f) => f());
 
 // Lo que ya no está o ahora lleva otra persona: ni se sigue enseñando lo que se guardó, ni se vuelve a pedir si nadie lo tiene delante.
 const perdida = (error) => [403, 404].includes(error?.status);
-const repide = (ruta) => (perdida(memoria.get(ruta)?.error) ? memoria.delete(ruta) : carga(ruta));
+// El ensayo solo existe con su orden en marcha: no se repide por detrás; se marca viejo y lo pide la pantalla con la orden al día.
+const repide = (ruta) => {
+  const m = memoria.get(ruta);
+  if (perdida(m?.error)) return memoria.delete(ruta);
+  if (ruta.endsWith('/ensayo')) return memoria.set(ruta, { ...m, error: undefined, cuando: 0 });
+  return carga(ruta);
+};
 
 function carga(ruta) {
   const antes = memoria.get(ruta) || {};
@@ -104,18 +110,18 @@ function carga(ruta) {
 const vieja = (ruta) => !demo && Date.now() - memoria.get(ruta)?.cuando > FRESCO;
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && [...memoria.keys()].filter(vieja).forEach(repide));
 
-/** Lo que dice una ruta GET. `ruta` a null = todavía no hace falta. */
-export function usaDatos(ruta) {
+/** Lo que dice una ruta GET. `ruta` a null = todavía no hace falta; con `espera`, se enseña lo que haya y no se pide aún. */
+export function usaDatos(ruta, espera) {
   const [, pinta] = useState(0);
   useEffect(() => {
     const f = () => pinta((n) => n + 1);
     oyentes.add(f);
     return () => oyentes.delete(f);
   }, []);
-  useEffect(() => { if (ruta && vieja(ruta)) carga(ruta); }, [ruta]);
-  if (ruta && !memoria.has(ruta)) carga(ruta);
+  useEffect(() => { if (ruta && !espera && vieja(ruta)) carga(ruta); }, [ruta, espera, memoria.get(ruta)?.cuando]);
+  if (ruta && !espera && !memoria.has(ruta)) carga(ruta);
   const m = (ruta && memoria.get(ruta)) || {};
-  return { datos: m.datos, error: m.error, cargando: !!ruta && !m.datos && !m.error, recarga: () => refresca(ruta) };
+  return { datos: m.datos, error: m.error, cargando: !!ruta && !m.datos && !m.error, pidiendo: !!m.pidiendo, recarga: () => refresca(ruta) };
 }
 
 /** Vuelve a pedir todo lo que empiece por esos prefijos (sin nada, todo). */

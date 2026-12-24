@@ -1076,8 +1076,59 @@ prueba('manana', 'agente', async (p) => {
   return `${carta[0]}: hoy no está, mañana vuelve sola y se puede volver a apartar (${antes.length} tarjetas)`;
 });
 
+// Va delante de `aprendido`: ahí se le envía el mensaje a Aina y, sin canal en este mundo, deja de llevarla alguien.
+prueba('llama', 'agente', async (p) => {
+  const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
+  await p.ficha('Gil Ficticio');
+  igual(await boton().count(), 0, 'sin teléfono guardado no hay botón');
+  // Con teléfono pero sin `puede_llamar: true` (no lo lleva, o un servidor que aún no lo dice), tampoco.
+  for (const [caso, cambia] of [['dice que no puede', (f) => ({ ...f, puede_llamar: false })], ['no lo dice', ({ puede_llamar, ...f }) => f]]) {
+    let tocadas = 0;
+    await p.page.route('**/api/v1/clientes/*', async (ruta) => {
+      const r = await ruta.fetch();
+      const f = await r.json();
+      if (f.nombre !== 'Aina Ficticia') return ruta.fulfill({ response: r });
+      tocadas += f.puede_llamar === true ? 1 : 0; // lo que manda el servidor de verdad, antes de cambiarlo
+      await ruta.fulfill({ response: r, json: cambia(f) });
+    });
+    await p.page.reload(); // lo ya leído se olvida: la ficha se pide de nuevo
+    await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
+    await p.ficha('Aina Ficticia');
+    exige(tocadas, 'el servidor no ha dicho que se pueda llamar a Aina');
+    igual(await boton().count(), 0, `si el servidor ${caso} llamar, no hay botón`);
+    await p.page.unroute('**/api/v1/clientes/*');
+  }
+  await p.page.reload();
+  await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
+  await p.ficha('Aina Ficticia');
+  const cuerpos = [];
+  const apunta = (r) => r.url().includes('/api/v1/') && r.status() < 300 && cuerpos.push(r.text().catch(() => ''));
+  const todas = p.page.context(); // el vale se cambia en una ventana aparte
+  todas.on('response', apunta);
+  const antes = p.page.url();
+  const [vale, marcador] = await Promise.all([
+    todas.waitForEvent('response', (r) => r.url().endsWith('/llamar')),
+    todas.waitForEvent('response', (r) => r.url().endsWith('/abrir/llamada')),
+    boton().click(),
+  ]);
+  igual([vale.status(), marcador.status()], [200, 303], 'el vale y el marcador');
+  igual((await marcador.allHeaders()).location, 'tel:+34600000001', 'lo que se le pasa al marcador');
+  await p.quieta();
+  todas.off('response', apunta);
+  igual(p.page.url(), antes, 'la ficha no se ha movido');
+  igual(await p.texto('.ficha-cara h1'), 'Aina Ficticia', 'la ficha sigue ahí');
+  exige(!(await Promise.all(cuerpos)).concat(await vale.text(), await p.texto()).some((x) => x.includes('600000001')), 'el número sale en un cuerpo o en la pantalla');
+  await p.foto('llama');
+  await p.page.waitForTimeout(4.5e3);
+  igual(todas.pages().length, 1, 'no queda una ventana en blanco');
+  // Con un toque de verdad, no con un cambio de dirección: después de llamar la app tiene que seguir respondiendo.
+  await p.page.getByRole('button', { name: t('atras') }).first().click({ timeout: 5000 });
+  await p.page.locator('.ficha-cara').waitFor({ state: 'detached', timeout: 5000 });
+  return 'Aina: `tel:` por la cabecera, sin ventana de más y la app sigue respondiendo · Gil, sin teléfono, y sin `puede_llamar`: sin botón';
+});
+
 // Lo que corrige y envía ella queda apuntado con su frase; lo que envía tal cual, no. Con teléfono se abre WhatsApp; sin él, se copia.
-// Va la última: al enviar lo único pendiente de alguien, el servidor deja de contarlo como suyo y cambia lo que ven las demás.
+// Va detrás de las que miran de quién es cada cliente: al enviar lo único pendiente de alguien, el servidor deja de contarlo como suyo y cambia lo que ven las demás.
 prueba('aprendido', 'agente', async (p) => {
   const { page } = p;
   const lista = () => page.locator('.aprendido li', { hasText: t('aprendido.correccion') });
@@ -1132,56 +1183,6 @@ prueba('aprendido', 'agente', async (p) => {
   exige(fila.includes(frase) && elDia(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).test(fila), `no enseña su frase con su día: ${fila}`);
   await p.foto('aprendido');
   return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
-});
-
-prueba('llama', 'agente', async (p) => {
-  const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
-  await p.ficha('Gil Ficticio');
-  igual(await boton().count(), 0, 'sin teléfono guardado no hay botón');
-  // Con teléfono pero sin `puede_llamar: true` (no lo lleva, o un servidor que aún no lo dice), tampoco.
-  for (const [caso, cambia] of [['dice que no puede', (f) => ({ ...f, puede_llamar: false })], ['no lo dice', ({ puede_llamar, ...f }) => f]]) {
-    let tocadas = 0;
-    await p.page.route('**/api/v1/clientes/*', async (ruta) => {
-      const r = await ruta.fetch();
-      const f = await r.json();
-      if (f.nombre !== 'Aina Ficticia') return ruta.fulfill({ response: r });
-      tocadas += f.puede_llamar === true ? 1 : 0; // lo que manda el servidor de verdad, antes de cambiarlo
-      await ruta.fulfill({ response: r, json: cambia(f) });
-    });
-    await p.page.reload(); // lo ya leído se olvida: la ficha se pide de nuevo
-    await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
-    await p.ficha('Aina Ficticia');
-    exige(tocadas, 'el servidor no ha dicho que se pueda llamar a Aina');
-    igual(await boton().count(), 0, `si el servidor ${caso} llamar, no hay botón`);
-    await p.page.unroute('**/api/v1/clientes/*');
-  }
-  await p.page.reload();
-  await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
-  await p.ficha('Aina Ficticia');
-  const cuerpos = [];
-  const apunta = (r) => r.url().includes('/api/v1/') && r.status() < 300 && cuerpos.push(r.text().catch(() => ''));
-  const todas = p.page.context(); // el vale se cambia en una ventana aparte
-  todas.on('response', apunta);
-  const antes = p.page.url();
-  const [vale, marcador] = await Promise.all([
-    todas.waitForEvent('response', (r) => r.url().endsWith('/llamar')),
-    todas.waitForEvent('response', (r) => r.url().endsWith('/abrir/llamada')),
-    boton().click(),
-  ]);
-  igual([vale.status(), marcador.status()], [200, 303], 'el vale y el marcador');
-  igual((await marcador.allHeaders()).location, 'tel:+34600000001', 'lo que se le pasa al marcador');
-  await p.quieta();
-  todas.off('response', apunta);
-  igual(p.page.url(), antes, 'la ficha no se ha movido');
-  igual(await p.texto('.ficha-cara h1'), 'Aina Ficticia', 'la ficha sigue ahí');
-  exige(!(await Promise.all(cuerpos)).concat(await vale.text(), await p.texto()).some((x) => x.includes('600000001')), 'el número sale en un cuerpo o en la pantalla');
-  await p.foto('llama');
-  await p.page.waitForTimeout(4.5e3);
-  igual(todas.pages().length, 1, 'no queda una ventana en blanco');
-  // Con un toque de verdad, no con un cambio de dirección: después de llamar la app tiene que seguir respondiendo.
-  await p.page.getByRole('button', { name: t('atras') }).first().click({ timeout: 5000 });
-  await p.page.locator('.ficha-cara').waitFor({ state: 'detached', timeout: 5000 });
-  return 'Aina: `tel:` por la cabecera, sin ventana de más y la app sigue respondiendo · Gil, sin teléfono, y sin `puede_llamar`: sin botón';
 });
 
 // Una orden en marcha enseña lo que habría hecho: primero nada, con desde cuándo mira; luego el caso, con su frase.
