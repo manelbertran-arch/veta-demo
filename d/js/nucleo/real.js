@@ -31,6 +31,8 @@ const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea
 
 const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
+/** Los casos que se pueden leer. Los demás llegan sin nombre y contados en `ocultos`: se dice cuántos son, no se pintan. */
+const aLaVista = (casos) => casos.filter((c) => c.nombre || c.cita?.texto).map(caso);
 // De una respuesta se enseña lo escrito. Sus rótulos llegan en jerga suya: se dicen como los diría Veta, y lo que no
 // conozco se calla. La búsqueda libre trae lo que más se parece, no siempre lo preguntado: se dice así. Y de tus órdenes
 // solo llegan códigos: se manda a donde están.
@@ -70,7 +72,7 @@ const partes = (r) => ({
 const entendida = ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: partes(e) });
 const deRegla = (r) => ({
   ...r, ...partes(r), probada: r.prueba === 'probada' ? true : null,
-  puede: r.puede && r.puede.filter((g) => PIDE[g]?.every((capacidad) => puede(capacidad))),
+  puede: r.puede && r.puede.filter((g) => PIDE[g]?.every((capacidad) => puede(capacidad)) && !(r.prohibe && g === 'subir')),
 });
 // De la historia solo entra lo que es un hecho: visitas, lo prometido y el primer mensaje. Sus señales, estados y
 // resultados son lecturas del servidor (y un resultado puede llevar euros que nadie ha escrito).
@@ -142,7 +144,7 @@ const PUERTAS = [
   ['GET', 'reglas', 'ordenes'],
   ['GET', 'reglas/:id', 'ordenes', deRegla],
   ['POST', 'reglas/:id/confirmar', 'para', deRegla],
-  ['POST', 'reglas/:id/probar', 'prueba', (d) => ({ ...d, casos: d.casos.map(caso), vara: vara(d.total) })],
+  ['POST', 'reglas/:id/probar', 'prueba', (d) => ({ ...d, casos: aLaVista(d.casos), vara: vara(d.total) })],
   ['POST', 'reglas/:id/activar', 'prueba', deRegla],
   ['POST', 'reglas/:id/excepcion', 'para', deRegla],
   ['POST', 'reglas/:id/parar', 'para', deRegla],

@@ -1,11 +1,11 @@
 // Una regla: cómo se la pediste, en qué escalón está, qué hace y en qué casos ha saltado.
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, porQue } from '../nucleo/texto.js';
-import { usaDatos, pide, gesto, refresca } from '../nucleo/datos.js';
+import { usaDatos, pide, gesto, refresca, olvida } from '../nucleo/datos.js';
 import { puede } from '../nucleo/version.js';
-import { avisa, usaEstado, ve } from '../nucleo/estado.js';
+import { avisa, usaEstado, sustituye } from '../nucleo/estado.js';
 import { Barra, Boton, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
-import { Casos } from '../piezas/respuesta.js';
+import { Casos, FaltanCasos } from '../piezas/respuesta.js';
 import { Hilo } from '../piezas/veta.js';
 import { Vendra } from '../piezas/vendra.js';
 import { PASOS } from './veta.js';
@@ -46,21 +46,24 @@ export function Regla({ id }) {
   // Si el servidor contesta con una versión nueva, es esa la que hay que confirmar.
   const conEste = (c) => gesto({ texto: t('regla.con_este.aviso', { nombre: primero(c.nombre) }), manda: async () => {
     const r2 = await pide('POST', `reglas/${encodeURIComponent(id)}/excepcion`, { mensaje: c.cita.mensaje });
-    if (r2?.regla && r2.regla !== id) ve('regla', r2.regla);
+    if (!r2?.regla || r2.regla === id) return;
+    await sustituye('regla', r2.regla);
+    olvida(`reglas/${encodeURIComponent(id)}`);
   } });
   const sube = () => gesto({ texto: t('regla.subida'), manda: () => pide('POST', `reglas/${encodeURIComponent(id)}/peldano`, { paso: x.paso + 1 }) });
   return html`<div class="pagina regla"><${Barra} padre="veta" titulo="" />
-    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong></p>`}</header>
-    ${x.paso && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
+    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong>${x.estado === 'por_confirmar' && html`. ${t('regla.por_confirmar.nota')}`}</p>`}</header>
+    ${x.paso && !x.prohibe && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
       ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && html`<em>${t(direccion ? 'regla.siguiente' : 'regla.siguiente.pide')}</em>`}</span>
       ${cabe('subir') && n === x.paso + 1 && html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>`}</li>`)}</ol></section>`}
     <${Entendido} e=${direccion ? { ...x, excepto: [] } : x} />
     ${cabe('confirmar') && html`<div class="regla-activa"><${Boton} tipo="tinta" icono="hecho" ancho disabled=${probando} onClick=${confirma}>${t('prueba.confirma')}<//></div>`}
     ${cabe('probar') && !prueba && !cabe('activar') && html`<div class="regla-activa"><${Boton} tipo=${x.estado === 'activa' ? 'linea' : 'tinta'} ancho disabled=${probando} onClick=${laPrueba}>${t(x.estado === 'activa' ? 'regla.ver_casos' : 'regla.prueba')}<//></div>`}
     ${cabe('activar') && html`<div class="regla-activa">${x.puede && !prueba ? html`<${Boton} tipo="tinta" ancho disabled=${probando} onClick=${laPrueba}>${t('regla.prueba')}<//>` : html`${prueba?.vara && !x.prohibe && html`<${Vara} de=${prueba.vara} />`}<${Boton} tipo="tinta" icono="hecho" ancho onClick=${activa}>${t(x.estado === 'parada' ? 'regla.vuelve' : 'regla.activa')}<//>`}</div>`}
-    ${prueba && !casos.length && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
+    ${prueba && !casos.length && !prueba.ocultos && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
     ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} anonimo=${direccion} accion=${(c) => !direccion && cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
-    ${cabe('parar') && html`<div class="regla-para"><${Boton} icono="para" ancho onClick=${para}>${t('regla.para')}<//></div>`}
+    ${prueba && html`<${FaltanCasos} de=${prueba} />`}
+    ${cabe('parar') && html`<div class="regla-para"><${Boton} icono="para" ancho onClick=${para}>${t('regla.para')}<//><p class="nota-pie">${t('regla.para.nota')}</p></div>`}
     ${x.oficina && !direccion && html`<p class="nota-pie">${t('regla.de_oficina')}</p>`}
     <${Vendra} ids=${['tiempos', 'ensaya', 'reanuda']} />
   </div>`;

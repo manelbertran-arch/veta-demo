@@ -265,7 +265,9 @@ for (const papel of ['agente', 'direccion']) {
       igual(await p.texto('.regla-frase h1'), `«${frase.replace(/[.]$/, '')}»`, 'la orden que se abre');
       exige((await p.page.locator('.entendido dd').count()) >= 2, `«${frase}» no dice cuándo ni qué hace`);
       igual(await p.texto('.regla-estado'), t('regla.sin_activar'), `«${frase}» está confirmada y sin activar`);
-      igual(await p.page.locator('.regla .boton').count(), 0, 'botones de la orden que el servidor todavía no admite');
+      const mia = mundo.ordenes.find((o) => o.frase === frase).duena === papel;
+      igual(await p.page.locator('.regla .boton').allTextContents(), mia ? [t('regla.prueba'), t('regla.para')] : [], `lo que se puede hacer con «${frase}»`);
+      exige((await p.texto('.regla')).includes(t(mia ? 'regla.para.nota' : 'regla.de_oficina')), `«${frase}» no dice ${mia ? 'qué se para' : 'quién puede pararla'}`);
     }
     return suyas.map((f) => `«${f}»`).join(' + ');
   });
@@ -482,14 +484,16 @@ for (const papel of ['agente', 'direccion']) {
     igual([nuevos(), reglas()], [[[VENDER, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
 
     exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/confirmar$/)) === 200, 'confirmar no ha ido bien');
-    igual(await p.texto('.habla-hecho h1'), t('habla.guardada.sin'), 'dice que queda guardada y sin poner en marcha');
+    await p.page.locator('.fase-casos').waitFor();
+    await p.page.getByRole('button', { name: t('habla.ahora_no') }).click();
+    igual(await p.texto('.habla-hecho h1'), t('habla.guardada'), 'dice que queda guardada y sin poner en marcha');
     await p.foto('orden-guardada');
     const hecha = base().ordenes.filter((o) => o.frase.startsWith(OTRA_FRASE) && o.duena === papel);
     // El servidor guarda lo dictado desde la app como orden de quien la dicta, también si es dirección.
     igual([reglas(), hecha.length, hecha[0]?.oficina], [n + 1, 1, false], 'una regla más, suya');
     await p.page.getByRole('button', { name: t('habla.ver.regla') }).click();
     await p.quieta();
-    igual([await p.texto('.regla-frase h1'), await p.texto('.regla-estado'), await p.page.locator('.regla .boton').count()], [`«${hecha[0].frase.replace(/[.]$/, '')}»`, t('regla.sin_activar'), 0], 'la regla, sin botones que no existen');
+    igual([await p.texto('.regla-frase h1'), await p.texto('.regla-estado'), await p.page.locator('.regla .boton-tinta').allTextContents()], [`«${hecha[0].frase.replace(/[.]$/, '')}»`, t('regla.sin_activar'), [t('regla.prueba')]], 'la regla, con una sola cosa que hacer');
     await p.va('veta');
     igual((await p.page.locator('.regla-fila strong').allTextContents()).sort(), base().ordenes.filter((o) => o.duena === papel || o.oficina).map((o) => o.frase).sort(), 'la lista de órdenes');
 
@@ -550,6 +554,112 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
     lengua = 0;
   }
   return 'valoración y promesa entendidas y contadas en castellano, català y English · cabecera es, ca, en con el navegador en castellano';
+});
+
+/** Los casos de una prueba, cotejados: cada uno con su persona y una frase suya que está en la base, con su día. */
+async function casosDeVerdad(p, quienes) {
+  const casos = await p.page.locator('.casos > li').evaluateAll((ls) => ls.map((li) => ({ nombre: li.querySelector('.caso-quien strong')?.textContent, texto: li.querySelector('.cita-texto')?.textContent.trim(), pie: li.querySelector('.cita small')?.textContent || '' })));
+  igual([...new Set(casos.map((c) => c.nombre))].sort(), [...quienes].sort(), 'con quién habría saltado');
+  for (const c of casos) {
+    const m = mundo.contactos[c.nombre].mensajes.find((x) => x.texto === sinComillas(c.texto));
+    exige(m, `la frase de ${c.nombre} no está en sus mensajes: «${c.texto}»`);
+    exige(elDia(m.fecha).test(c.pie), `la frase de ${c.nombre} no lleva su día: «${c.pie}»`);
+  }
+  return casos.length;
+}
+const deVenta = Object.entries(mundo.contactos).filter(([, c]) => c.duena === 'agente' && c.vende).map(([nombre]) => nombre);
+const estados = () => base().ordenes.filter((o) => o.duena === 'agente' && o.frase.startsWith('Cuando alguien quiera vender')).map((o) => o.estado).sort();
+
+prueba('prueba', 'agente', async (p) => {
+  exige(deVenta.length >= 2, 'hacen falta dos clientes suyos que quieran vender');
+  await p.habla('orden');
+  await p.dice('Que nadie escriba a un cliente después de las ocho');
+  p.esperaba(422);
+  await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();
+  await p.page.locator('.entendido').waitFor();
+  await p.quieta();
+  exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/)) === 200, 'probar no ha ido bien');
+  await p.page.locator('.fase-casos').waitFor();
+  await p.quieta();
+  const n = await casosDeVerdad(p, deVenta);
+  igual(await p.texto('.habla-caso h2'), t('habla.casos_n', { n }), 'cuántas veces habría servido');
+  await p.foto('prueba-casos');
+
+  // Los números se ven y se cambian antes de encenderla; los que no cuadran no la encienden.
+  const activa = p.page.getByRole('button', { name: t('habla.activa') });
+  const pon = async (k, v) => p.page.fill(`#vara-${k}`, String(v));
+  await pon('disparos_esperados', 3);
+  await pon('aciertos_minimos', 9);
+  igual(await p.manda(activa, /\/activar$/), 422, 'encenderla con números que no cuadran');
+  p.esperaba(422);
+  await p.page.getByText(t('error.numeros')).first().waitFor({ timeout: 4000 });
+  exige(!estados().some((x) => x.startsWith('active')), 'se ha encendido con números que no cuadran');
+  await p.va('hoy');
+
+  // Desde su página: se prueba, se ve con quién y se enciende.
+  await p.va('veta');
+  await p.page.locator('.regla-fila button', { hasText: 'quiera vender' }).first().click();
+  await p.quieta();
+  await p.manda(p.page.getByRole('button', { name: t('regla.prueba') }), /\/probar$/);
+  await casosDeVerdad(p, deVenta);
+  igual(await p.page.locator('.regla .boton-tinta').allTextContents(), [t('regla.activa')], 'una sola cosa principal');
+  await p.foto('prueba-regla');
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, 'ponerla en marcha');
+  igual([await p.page.locator('.regla-estado').count(), estados()], [0, ['active_supervised']], 'en marcha, también en la base');
+  await p.foto('prueba-en_marcha');
+  return `${n} casos con su frase y su día (${deVenta.join(', ')}) · 422 «${t('error.numeros')}» · en marcha`;
+});
+
+// Lo que no lleva quien mira se cuenta, y no se enseña: ni el nombre ni la frase.
+prueba('prueba', 'direccion', async (p) => {
+  await p.va('veta');
+  await p.page.locator('.regla-fila button', { hasText: 'pida una valoración' }).first().click();
+  await p.quieta();
+  const contesta = p.page.waitForResponse((r) => /\/probar$/.test(new URL(r.url()).pathname));
+  await p.page.getByRole('button', { name: t('regla.prueba') }).click();
+  const d = await (await contesta).json();
+  await p.quieta();
+  exige(d.ocultos >= 1, 'hace falta un caso que no pueda ver');
+  const todo = await p.texto('.regla');
+  exige(todo.includes(d.ocultos === 1 ? t('casos.ocultos_1') : t('casos.ocultos_n', { n: d.ocultos })), 'no dice cuántos casos no puede enseñar');
+  for (const [nombre, c] of Object.entries(mundo.contactos)) for (const x of [nombre, ...c.mensajes.map((m) => m.texto).filter((y) => y.length > 15)]) exige(!todo.includes(x), `dirección lee «${x}»`);
+  igual(await p.page.locator('.regla .casos > li:not(:has(.cita-oculta)):not(:has(.cita-texto))').count(), 0, 'casos con un hueco');
+  await p.foto('prueba-ocultos');
+  return `${d.total} casos: ${d.ocultos} que no se enseñan, dichos en una frase`;
+});
+
+prueba('para', 'agente', async (p) => {
+  await p.va('veta');
+  const fila = p.page.locator('.regla-fila button', { hasText: 'quiera vender' });
+  await fila.first().click();
+  await p.quieta();
+  igual(await p.page.locator('.regla-estado').count(), 0, 'está en marcha');
+  await p.manda(p.page.getByRole('button', { name: t('regla.ver_casos') }), /\/probar$/);
+  const fuera = deVenta.at(-1);
+  igual(await p.manda(p.page.locator('.casos > li', { hasText: fuera }).first().getByRole('button', { name: t('regla.con_este') }), /\/excepcion$/), 200, 'dejar fuera un caso');
+  igual(await p.texto('.regla-estado'), `${t('regla.por_confirmar')}. ${t('regla.por_confirmar.nota')}`, 'la versión nueva, sin confirmar');
+  exige((await p.texto('.entendido')).includes(t('regla.excepto.cliente_1')), 'no dice que hay un cliente fuera');
+  igual(estados(), ['active_supervised', 'proposed'], 'la de antes sigue mandando');
+  await p.foto('para-sin_confirmar');
+  igual(await p.manda(p.page.getByRole('button', { name: t('prueba.confirma') }), /\/confirmar$/), 200, 'confirmarla');
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.prueba') }), /\/probar$/), 200, 'probarla');
+  await casosDeVerdad(p, deVenta.filter((x) => x !== fuera));
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, 'encenderla');
+
+  // Pararla se puede deshacer; si no, se para entera: no vuelve la de antes.
+  const para = p.page.getByRole('button', { name: t('regla.para'), exact: true });
+  await para.click();
+  await p.page.getByText(t('mientras.regla.parada.aviso')).first().waitFor({ timeout: 4000 });
+  await p.foto('para-aviso');
+  await p.page.getByRole('button', { name: t('deshacer') }).click();
+  await p.quieta();
+  igual(await p.page.locator('.regla-estado').count(), 0, 'deshecho, sigue en marcha');
+  igual(await p.manda(para, /\/parar$/), 200, 'pararla');
+  igual([await p.texto('.regla-estado'), await p.page.locator('.regla .boton').count()], [t('regla.parada'), 0], 'parada y sin nada que tocar');
+  await p.va('hoy');
+  await p.va('veta');
+  igual([await fila.count(), (await fila.first().innerText()).includes(t('regla.parada'))], [1, true], 'en la lista, una sola vez y parada');
+  return `sin ${fuera}: confirmada, probada y en marcha · parada entera`;
 });
 
 prueba('equipo', 'direccion', async (p) => {

@@ -16,7 +16,7 @@ try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
   'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
-  'POST reglas/dictar', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
+  'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar'].map((x) => `POST reglas/*/${x}`), ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');

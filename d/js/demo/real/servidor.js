@@ -89,11 +89,12 @@ const dicta = (c, s) => {
   m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), duena: quienMira(s), estado: 'pendiente', aprende: !!c.clase, ...e };
   return solo(m.dictadas[orden], 'orden', 'frase', 'prohibe', 'cuando', 'comprueba', 'hace', 'excepto');
 };
-const reglasDe = (s) => m.reglas.filter((r) => r.duena === quienMira(s) || r.oficina);
+const ultima = (r) => !m.reglas.some((x) => x.familia === r.familia && x.version > r.version); // una fila por regla: su última versión
+const reglasDe = (s) => m.reglas.filter((r) => (r.duena === quienMira(s) || r.oficina) && ultima(r));
 const manda = (r, s) => r.duena === quienMira(s);
 const puede = (r, s) => (!manda(r, s) || r.estado === 'parada' ? [] : {
-  por_confirmar: ['confirmar'], por_activar: r.prueba === 'probada' ? ['probar', 'activar'] : ['probar'],
-  activa: ['probar', ...(r.prohibe ? [] : ['excepcion']), 'parar', ...(deDireccion(s) && r.paso && r.paso < 4 ? ['subir'] : [])],
+  por_confirmar: ['confirmar', 'parar'], por_activar: ['probar', ...(r.prueba === 'probada' ? ['activar'] : []), 'excepcion', 'parar'],
+  activa: ['probar', 'excepcion', 'parar', ...(deDireccion(s) && r.paso && r.paso < 4 ? ['subir'] : [])],
 }[r.estado]);
 const casosDe = (r, s) => {
   const casos = [];
@@ -219,7 +220,7 @@ const RUTAS = [
   }],
   ['POST', 'reglas/:id/parar', ({ id }, _, s) => {
     const r = reglaSuya(id, s);
-    r.estado = 'parada';
+    for (const x of m.reglas) if (x.familia === r.familia) x.estado = 'parada'; // todas sus versiones
     return entera(r, s);
   }],
   ['GET', 'reglas/:id/evidencia', ({ id }, _, s) => {

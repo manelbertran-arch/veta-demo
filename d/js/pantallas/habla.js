@@ -7,7 +7,7 @@ import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Aviso, Boton, Elige, primero } from '../piezas/comunes.js';
 import { Onda } from '../piezas/onda.js';
-import { Casos, Respuesta } from '../piezas/respuesta.js';
+import { Casos, Respuesta, FaltanCasos } from '../piezas/respuesta.js';
 import { Vendra, VetaPorVenir } from '../piezas/vendra.js';
 import { Entendido, Vara } from './regla.js';
 
@@ -153,8 +153,8 @@ function Conversa({ id, extra }) {
       const { regla } = await pide('POST', dictada('confirmar'));
       pendiente.current = null;
       refresca('reglas', 'ensename');
-      const p = puede('prueba') && await pide('POST', `reglas/${encodeURIComponent(regla)}/probar`).catch(() => null);
-      if (!p) return termina(puede('prueba') ? 'habla.guardada' : 'habla.guardada.sin', ['regla', regla]);
+      const p = await pide('POST', `reglas/${encodeURIComponent(regla)}/probar`).catch(() => null);
+      if (!p) return termina('habla.guardada', ['regla', regla]);
       ponTurno({ ...turno, regla, prueba: p });
       ponFase('casos');
     } catch (e) { ponFase('dicho'); avisa(porQue(e), { tono: 'mal' }); }
@@ -228,7 +228,7 @@ function Conversa({ id, extra }) {
       ${fase === 'dicho' && html`<section class="habla-caso" key="dicho">${dicho[turno.intencion]?.() ?? dicho.nota()}</section>`}
       ${fase === 'casos' && html`<section class="habla-caso" key="casos"><h2>${turno.orden.prohibe ? t('habla.casos.limite') : tn('habla.casos', turno.prueba.total)}</h2>
         <p class="habla-nota">${turno.orden.prohibe ? t('habla.casos.limite.nota') : t(turno.prueba.total ? 'habla.casos.nota' : 'habla.casos.ninguno')}</p>
-        <${Casos} casos=${turno.prueba.casos.slice(0, 4)} />${turno.prueba.vara && !turno.orden.prohibe && html`<${Vara} de=${turno.prueba.vara} />`}</section>`}
+        <${Casos} casos=${turno.prueba.casos.slice(0, 4)} anonimo=${direccion} /><${FaltanCasos} de=${turno.prueba} />${turno.prueba.vara && !turno.orden.prohibe && html`<${Vara} de=${turno.prueba.vara} />`}</section>`}
       ${fase === 'hecho' && html`<section class="habla-caso habla-hecho" key="hecho"><h1>${turno.listo}</h1></section>`}
       ${fase === 'espera' && eligeAntes && html`<div class="habla-tipos">${['visita', 'pregunta', 'orden'].map((k) => html`<button type="button" key=${k} onClick=${() => { ponTipo(k); setTimeout(() => campo.current?.focus(), 60); }}><strong>${t(`habla.abre.${k}`)}</strong><em>${t(`habla.abre.${k}.nota`)}</em></button>`)}</div>
         <${Vendra} ids=${['recordatorio', 'entiende_sola', 'voz', 'tiempos', 'ordenes_idiomas']} />`}

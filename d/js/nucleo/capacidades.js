@@ -39,8 +39,8 @@ export const CAPACIDADES = [
   c('ordenes_idiomas', 'habla', 'funciona', ['Te entiendo las órdenes en castellano, en catalán y en inglés.', 'T’entenc les ordres en castellà, en català i en anglès.', 'I understand your orders in Spanish, Catalan and English.']),
 
   c('ordenes', 'veta', 'funciona', ['Ves todas las órdenes que me habéis dado y qué hace cada una.', 'Veus totes les ordres que m’heu donat i què fa cadascuna.', 'You see every order you have given me and what each one does.']),
-  c('prueba', 'veta', 'conectar', ['Antes de empezar te enseño a quién le habría servido, con nombres y mensajes.', 'Abans de començar t’ensenyo a qui li hauria servit, amb noms i missatges.', 'Before starting, I show you who it would have helped, with names and messages.']),
-  c('para', 'veta', 'conectar', ['Paras una orden o dejas fuera un caso con un toque.', 'Atures una ordre o deixes fora un cas amb un toc.', 'You stop an order or leave a case out with one tap.']),
+  c('prueba', 'veta', 'funciona', ['Antes de empezar te enseño a quién le habría servido, con nombres y mensajes.', 'Abans de començar t’ensenyo a qui li hauria servit, amb noms i missatges.', 'Before starting, I show you who it would have helped, with names and messages.']),
+  c('para', 'veta', 'funciona', ['Paras una orden o dejas fuera un caso con un toque.', 'Atures una ordre o deixes fora un cas amb un toc.', 'You stop an order or leave a case out with one tap.']),
   c('escalon', 'veta', 'conectar', ['Una orden sube un escalón cuando alguien lo aprueba con los casos delante.', 'Una ordre puja un esglaó quan algú ho aprova amb els casos al davant.', 'An order moves up one step when someone approves it with the cases in view.']),
   c('ensena', 'veta', 'conectar', ['Cuando veo algo que se repite, te pregunto qué hago.', 'Quan veig una cosa que es repeteix, et pregunto què faig.', 'When I see something repeat, I ask you what to do.']),
   c('aprendido', 'veta', 'conectar', ['Te enseño lo que he aprendido de tus correcciones.', 'T’ensenyo el que he après de les teves correccions.', 'I show you what I have learnt from your corrections.']),

@@ -101,6 +101,11 @@ export function ve(nombre, id, extra) {
   pasos += 1;
   location.hash = nueva;
 }
+/** Lo mismo, sin dejar atrás la pantalla que deja de valer: volver no lleva a ella. */
+export const sustituye = (nombre, id) => new Promise((ya) => {
+  addEventListener('hashchange', () => setTimeout(ya), { once: true });
+  location.replace(ancla(nombre, id));
+});
 /** Atrás de verdad si venimos de dentro; si no, al sitio del que cuelga la pantalla. */
 export function vuelve(padre = 'hoy', id) {
   if (pasos > 0) {
