@@ -141,7 +141,7 @@ async function entra(papel) {
       cero = enVuelo > 0 || (await page.locator('.esperando').count()) ? 0 : cero + 1;
     }
     const todo = await p.texto();
-    for (const [que, mal] of [['un identificador interno', /\b[a-z2-7]{26}\b|[0-9a-f]{8}-[0-9a-f]{4}-/], ['un hueco sin rellenar', /\b(undefined|null|NaN)\b|\{\w+\}|\[object/], ['un euro que nadie ha escrito', /€/]]) exige(!mal.test(todo), `en pantalla hay ${que}: «${todo.match(mal)?.[0]}»`);
+    for (const [que, mal] of [['un identificador interno', /\b[a-z2-7]{26}\b|[0-9a-f]{8}-[0-9a-f]{4}-|\([^()]*\b[0-9a-f]{12}\)/], ['un hueco sin rellenar', /\b(undefined|null|NaN)\b|\{\w+\}|\[object/], ['un euro que nadie ha escrito', /€/]]) exige(!mal.test(todo), `en pantalla hay ${que}: «${todo.match(mal)?.[0]}»`);
     for (const [nombre, c] of Object.entries(mundo.contactos).filter((x) => !seVe(papel)(x)))
       for (const ajeno of [nombre, ...c.mensajes.map((m) => m.texto).filter((x) => x.length > 15)]) exige(!todo.includes(ajeno), `se ve algo de otra cartera: «${ajeno}»`);
     return todo;
@@ -443,6 +443,57 @@ prueba('visita', 'agente', async (p) => {
   await p.ficha('Bru Ficticio');
   igual((await p.page.locator('.historia .visita strong').allTextContents()).map(plano), [t('ficha.visita.no', { piso: 'Ático' })], 'en su ficha');
   return 'Bru Ficticio, elegido a mano: visita que no se hizo';
+});
+
+prueba('informe', 'agente', async (p) => {
+  const [dueno, viene] = ['Gil Ficticio', 'Bru Ficticio'];
+  const grupo = p.page.getByRole('heading', { name: t('informe.titulo') });
+  const cuenta = async (frase, piso, dia) => {
+    await p.habla('visita');
+    const antes = base().actas.length;
+    await p.dice(frase);
+    await p.page.fill('#piso', piso);
+    await p.page.selectOption('#quien', { label: viene });
+    await p.page.selectOption('#dueno', { label: dueno });
+    if (dia) await p.page.fill('#dia', dia);
+    await p.foto(`informe-visita-${dia ? 'con' : 'sin'}-dia`);
+    await guardaVisita(p, antes);
+    await p.ficha(dueno);
+  };
+  const abre = async () => {
+    await p.page.getByRole('button', { name: t('informe.ver') }).click();
+    await p.page.locator('.informe-texto').waitFor();
+    await p.quieta();
+    return p.texto('.informe-texto');
+  };
+  await p.ficha(dueno);
+  igual(await grupo.count(), 0, 'sin visitas a su piso, nada que resumir');
+
+  // Con su día: el resumen lo dice, y se puede dejar en Hoy.
+  const dia = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  await cuenta('Bru ha visto el ático. Le ha gustado la terraza', 'Ático', dia);
+  exige((await p.texto('.historia')).includes(t('ficha.visita.suyo', { piso: 'Ático' })), 'en su ficha no pone que es su piso');
+  await p.foto('informe-ficha');
+  const escrito = await abre();
+  for (const x of ['Ático', dia.split('-').reverse().join('/')]) exige(escrito.includes(x), `el resumen no dice «${x}»: ${escrito}`);
+  igual(await p.page.locator('.informe').getByText(t('informe.sin_dia')).count(), 0, 'el día se dijo');
+  await p.foto('informe-hoja');
+  igual(await p.manda(p.page.getByRole('button', { name: t('informe.deja') }), /\/clientes\/[^/]+\/informe$/), 200, 'dejarlo en Hoy');
+  igual(await p.page.evaluate(() => location.hash), '#hoy', 'lleva a Hoy');
+  await p.foto('informe-hoy');
+  await p.ficha(viene);
+  exige((await p.texto('.historia')).includes(t('ficha.visita', { piso: 'Ático' })), 'en la ficha de quien la vio, la visita de siempre');
+
+  // Sin día y con alguien interesado: se dice, sin códigos, y solo se copia.
+  await cuenta('Bru ha visto el dúplex. Está muy interesado', 'Dúplex');
+  exige((await p.texto('.historia')).includes(t('ficha.visita.contada')), 'pasa el día en que se contó por el de la visita');
+  const otro = await abre();
+  exige(otro.includes('Dúplex'), `falta la segunda visita: ${otro}`);
+  exige(await p.page.locator('.informe').getByText(t('informe.sin_dia')).isVisible(), 'no avisa de que falta el día');
+  igual(await p.page.getByRole('button', { name: t('informe.deja') }).count(), 0, 'no deja en Hoy un texto con un código dentro');
+  exige(await p.page.getByRole('button', { name: t('piedra.copiar') }).isVisible(), 'no se puede copiar');
+  await p.foto('informe-copia');
+  return `${dueno}: «${escrito}» · con alguien interesado, solo copiar`;
 });
 
 const EJEMPLO = 'Cuando alguien pida una valoración, prepárale el dossier';

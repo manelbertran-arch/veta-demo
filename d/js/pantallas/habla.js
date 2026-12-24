@@ -2,7 +2,7 @@
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, tn, elDia, hora, mayus, porQue } from '../nucleo/texto.js';
 import { pide, usaDatos, gesto, refresca } from '../nucleo/datos.js';
-import { CONECTADA, OTRA, puede } from '../nucleo/version.js';
+import { CONECTADA, FUNCIONAL, OTRA, puede } from '../nucleo/version.js';
 import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Aviso, Boton, Elige, primero } from '../piezas/comunes.js';
@@ -62,6 +62,8 @@ function Pronto() {
       : html`<${Boton} tipo="oro" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
 }
 
+/** Hoy, como lo pide un campo de fecha. */
+const hoyAqui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 function Conversa({ id, extra }) {
   const { idioma, sesion } = usaEstado();
   const direccion = sesion?.yo.papel === 'direccion';
@@ -81,7 +83,7 @@ function Conversa({ id, extra }) {
   // Una visita contada desde aquí no sabe de quién es: se ofrece decirlo. Sin cliente no sale en ninguna ficha.
   // Los ejemplos salen de lo que entiende sin ayuda, y no repiten una orden que ya tiene.
   const puestas = usaDatos(!sola && tipo === 'orden' && puede('ordenes') ? 'reglas' : null);
-  const mios = usaDatos(!sola && !cliente && tipo === 'visita' ? 'clientes' : null);
+  const mios = usaDatos(!sola && tipo === 'visita' ? 'clientes' : null);
   const eligeAntes = !sola && !tipo;
   const campo = useRef(null);
   const arriba = useRef(null);
@@ -164,7 +166,7 @@ function Conversa({ id, extra }) {
   const guardaVisita = () => {
     const v = turno.visita;
     const quien = v.cliente || cliente || v.elegido;
-    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}) }), alDeshacer: () => ponFase('dicho') });
+    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}), ...(v.dia ? { fecha: v.dia } : {}), ...(v.dueno ? { propietario: v.dueno } : {}) }), alDeshacer: () => ponFase('dicho') });
     termina(v.promesas.length && quien && puede('recordatorio') ? 'habla.visita.vigilo' : 'habla.visita.lista', quien ? ['cliente', quien] : null);
   };
   const guardaRecuerdo = () => {
@@ -197,6 +199,9 @@ function Conversa({ id, extra }) {
         ${nombre ? html`<div><dt>${t('habla.visita.quien')}</dt><dd>${nombre}</dd></div>`
           : !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.quien')}</dt><dd><select id="quien" class="habla-piso" aria-label=${t('habla.visita.quien')} value=${v.elegido || ''} onChange=${(e) => { v.elegido = e.target.value; }}>
             <option value="">${t('habla.visita.sin_quien')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}
+        ${FUNCIONAL && html`<div><dt>${t('habla.visita.dia')}</dt><dd><input id="dia" type="date" class="habla-piso" aria-label=${t('habla.visita.dia')} max=${hoyAqui()} value=${v.dia || ''} onInput=${(e) => { v.dia = e.target.value; }} /></dd></div>
+        ${puede('informe') && !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.dueno')}</dt><dd><select id="dueno" class="habla-piso" aria-label=${t('habla.visita.dueno')} value=${v.dueno || ''} onChange=${(e) => { v.dueno = e.target.value; }}>
+          <option value="">${t('habla.visita.sin_dueno')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}`}
         <div><dt>${t('habla.visita.ocurrida')}</dt><dd><${Elige} rotulo=${t('habla.visita.ocurrida')} valor=${v.ocurrida || 'si'} de=${[['si', t('habla.visita.hecha')], ['no', t('habla.visita.no_hecha')]]} alElegir=${(o) => ponTurno({ ...turno, visita: { ...v, ocurrida: o } })} /></dd></div>
         ${!!v.valorado.length && html`<div><dt>${t('visita.bien')}</dt><dd>${v.valorado.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}
         ${!!v.frena.length && html`<div><dt>${t('visita.frena')}</dt><dd>${v.frena.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}

@@ -21,3 +21,5 @@ console.log(JSON.stringify(p('visitas/leer', { dictado: 'Vengo de ver el piso de
 console.log(JSON.stringify(g('decisiones', D).decisiones.map(x=>[x.nombre,x.linea])), p('decisiones/toni/asignar', { a: 'marc' }, D), g('decisiones', D).abiertas);
 console.log('evidencia', JSON.stringify(['hipoteca', 'venta'].map((x) => { const e = g(`reglas/${x}/evidencia`, D); return [x, e.casos.length, e.ocultos, e.puede, e.motivo]; })), p('reglas/venta/peldano', { paso: 3 }, D).paso);
 console.log(JSON.stringify(g('vigilo').cosas.map(x=>[x.clase,x.nombre,x.dias,x.vencida])), CENSO.length);
+console.log('informe', g('clientes/marta/informe').visitas.length, JSON.stringify(g('clientes/pere/informe').borrador), p('clientes/pere/informe').tarjeta, p('clientes/pere/informe').tarjeta, g('hoy').tarjetas.filter((x) => x.id === 'informepere').length);
+try { p('clientes/carmen/informe', null, D); console.log('MAL: deja un informe de quien no lleva nadie'); } catch (x) { console.log('informe sin nadie:', x.motivo); }

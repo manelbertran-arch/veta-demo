@@ -14,7 +14,7 @@ let playwright;
 try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('npm root -g').toString().trim()}/playwright`); }
 
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
-  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
+  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET clientes/*/informe', 'POST clientes/*/informe', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
   'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
@@ -124,6 +124,7 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
     if (version === 'funcional') { await recoge(p); await mira(`#${x} abierta`); }
   }
   if (papel === 'agente') {
+    if (version === 'funcional') { await ve('cliente-pere'); await p.getByRole('button', { name: /resumen|resum|summary/i }).click(); await p.waitForSelector('.informe'); await mira('resumen'); await p.keyboard.press('Escape'); await p.waitForSelector('.hoja', { state: 'detached' }); }
     await ve('hoy');
     await p.click('.piedra-mas'); await p.waitForFunction(() => document.activeElement.classList.contains('hoja')); await mira('hoja'); if (version === 'funcional') await recoge(p);
     await p.keyboard.press('Escape'); await p.waitForSelector('.hoja', { state: 'detached' });

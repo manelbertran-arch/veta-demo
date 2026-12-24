@@ -137,6 +137,8 @@
 .hoja-asa{display:grid;place-items:center;height:30px;margin:0 -20px;touch-action:none;position:sticky;top:0;background:inherit;z-index:2}
 .hoja-asa i{width:40px;height:5px;border-radius:3px;background:var(--raya)}
 .hoja h2{font-size:1.4706rem;margin:4px 0 6px}
+.informe{display:grid;gap:14px}
+.informe-texto{white-space:pre-line;overflow-wrap:anywhere;padding:16px 18px;border-radius:20px;background:var(--capa-2);line-height:1.5}
 .hoja-nota{color:var(--tinta-2);margin-bottom:8px}
 .opciones li+li{border-top:1px solid var(--raya)}
 .opciones button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0}

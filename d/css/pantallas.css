@@ -98,6 +98,7 @@
 .visita{background:var(--oro-velo);border-radius:20px;padding:14px 17px}
 .visita strong{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:5px}
 .visita p{display:grid;grid-template-columns:76px 1fr;gap:10px;font-size:0.9412rem;margin-top:4px}
+.visita .visita-contada{display:block;color:var(--tinta-2);font-size:0.8824rem;margin-top:0}
 .visita em{font-style:normal;color:var(--tinta-2);font-size:0.8824rem;line-height:1.55}
 .historia-mas{padding:16px 0 0 52px}
 
@@ -381,7 +382,7 @@ a.boton{text-decoration:none}
   .habla-acciones{padding-bottom:32px;background:none}
 }
 .habla .entendido .elige{margin-top:2px}
-select.habla-piso{width:100%;margin-top:0;background:transparent;border-radius:0;color:inherit;font:inherit;font-weight:500}
+select.habla-piso,input[type=date].habla-piso{color-scheme:dark;width:100%;border-width:0 0 1.5px;margin-top:0;background:transparent;border-radius:0;color:inherit;font:inherit;font-weight:500}
 select.habla-piso option{color:#171614}
 
 /* Poca altura: que del mensaje se lean cuatro líneas antes de decidir si se envía. */

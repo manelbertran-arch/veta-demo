@@ -9,6 +9,7 @@ import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '
 import { Piedra } from '../piezas/piedra.js';
 import { Vendra, VendraAqui } from '../piezas/vendra.js';
 import { Hilo } from '../piezas/veta.js';
+import { Informe } from '../piezas/informe.js';
 import { Vigilado, teToca } from './hoy.js';
 import { Callado } from './direccion.js';
 
@@ -25,7 +26,7 @@ function todas(contadas = [], sabidas = []) {
   return [...unidas, ...quedan];
 }
 /** Una visita que no se hizo no se cuenta como visita. */
-const rotuloVisita = (v) => (!v.inmueble ? t('ficha.visita.sin') : t(v.ocurrida === 'no' ? 'ficha.visita.no' : v.ocurrida === 'sin_constancia' ? 'ficha.visita.acta' : 'ficha.visita', { piso: v.inmueble }));
+const rotuloVisita = (v) => (v.suyo ? t('ficha.visita.suyo', { piso: v.inmueble }) : !v.inmueble ? t('ficha.visita.sin') : t(v.ocurrida === 'no' ? 'ficha.visita.no' : v.ocurrida === 'sin_constancia' ? 'ficha.visita.acta' : 'ficha.visita', { piso: v.inmueble }));
 
 export function Ficha({ id }) {
   const f = usaDatos(`clientes/${encodeURIComponent(id)}`);
@@ -67,8 +68,10 @@ export function Ficha({ id }) {
   const dichos = historia.datos?.dichos || [];
   const marca = new Map(dichos.map((x) => [x.cita.mensaje, x.tipo]));
   const cargados = new Set(mensajes.map((m) => m.id));
+  // Las visitas de otros a su piso: es quien lo vende.
+  const suPiso = (visitas.datos?.visitas || []).filter((v) => v.propietario === id && v.cliente !== id);
   const hechos = [
-    ...todas(visitas.datos?.visitas, historia.datos?.visitas).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
+    ...todas(visitas.datos?.visitas?.filter((v) => !suPiso.includes(v)), historia.datos?.visitas).concat(suPiso.map((v) => ({ ...v, suyo: true }))).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
     ...mensajes.filter((m) => m.texto && (entera || m.id !== yaDicho)).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m, tipo: marca.get(m.id) })),
     // Lo prometido y el primer mensaje salen aunque queden más atrás que lo que se ha traído del chat.
     ...(hilo.datos ? dichos.filter((x) => !cargados.has(x.cita.mensaje)) : []).map(({ tipo, cita: c }) => ({ fecha: c.fecha, clase: 'mensaje', tipo, m: { id: c.mensaje, de: c.de, texto: c.texto } })),
@@ -89,10 +92,11 @@ export function Ficha({ id }) {
     ${!!tuyas.length && html`<${Grupo} titulo=${t('ficha.te_toca')}><ul>${tuyas.map((x) => html`<${Vigilado} key=${x.id || x.clase} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
     ${!!cosas.length && html`<${Grupo} titulo=${t('vigilo.titulo')}><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} conHilo=${false} />`)}</ul><//>`}
+    ${FUNCIONAL && puede('informe') && !callado && !!suPiso.length && html`<${Informe} id=${id} visitas=${suPiso} />`}
     ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} semilla=${`h${id}`} grosor=${2.2} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
       const nuevo = i === 0 || fechaLarga(h.fecha) !== fechaLarga(hechos[i - 1].fecha);
       return html`<li key=${i} class=${nuevo ? 'dia-nuevo' : ''}>${nuevo && html`<time>${dia(h.fecha)}</time>`}
-        ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${rotuloVisita(h.v)}</strong>
+        ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${rotuloVisita(h.v)}</strong>${h.v.contada && html`<p class="visita-contada">${t('ficha.visita.contada')}</p>`}
             ${[...h.v.valorado.map((x) => ['visita.bien', x]), ...h.v.frena.map((x) => ['visita.frena', x]), ...(h.v.promesas || []).map((x) => ['habla.visita.prometiste', x.texto])].map(([k, x]) => html`<p key=${k + x}><em>${t(k)}</em><span>${x}</span></p>`)}</div>`
           : html`<button type="button" class=${`dicho${h.m.de === 'agente' ? ' dicho-mio' : ''}`} onClick=${() => ve('chat', chat, h.m.id)}><span>${h.m.de === 'agente' ? t('ficha.tu') : quien}</span>${h.m.texto}<small>${hora(h.fecha)}${ROTULOS[h.tipo] ? ` · ${t(ROTULOS[h.tipo])}` : ''}</small></button>`}</li>`;
     })}</ol>${entera && hechos.length > 5 && html`<div class="historia-mas"><${Boton} onClick=${() => ponToda(!toda)}>${toda ? t('ficha.menos') : tn('ficha.toda', hechos.length)}<//></div>`}</section>`}

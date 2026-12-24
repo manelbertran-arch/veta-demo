@@ -190,8 +190,8 @@ export function creaMundo() {
   const semana = { desde, hasta, avisos: 14, motivo: null };
 
   const visitas = [
-    { id: 'vis1', inmueble: 'Torrent de l’Olla', fecha: el(-3, '18:20'), cliente: 'jordi', nombre: 'Jordi Ferrer', ocurrida: 'si', resumen: { valorado: ['La llum del menjador'], fricciones: ['Troba a faltar un traster'], interes: null }, promesas: [] },
-    { id: 'vis2', inmueble: 'Sant Gervasi', fecha: el(-5, '11:00'), cliente: 'elena', nombre: 'Elena Vives', ocurrida: 'si', resumen: { valorado: ['La terraza, para cenar fuera'], fricciones: ['Quiere que la vea su madre'], interes: null }, promesas: [] },
+    { id: 'vis1', inmueble: 'Torrent de l’Olla', fecha: el(-3, '18:20').slice(0, 10), guardada: el(-3, '18:20'), propietario: 'pere', cliente: 'jordi', nombre: 'Jordi Ferrer', ocurrida: 'si', resumen: { valorado: ['La llum del menjador'], fricciones: ['Troba a faltar un traster'], interes: null }, promesas: [] },
+    { id: 'vis2', inmueble: 'Sant Gervasi', fecha: el(-5, '11:00').slice(0, 10), guardada: el(-5, '11:00'), propietario: null, cliente: 'elena', nombre: 'Elena Vives', ocurrida: 'si', resumen: { valorado: ['La terraza, para cenar fuera'], fricciones: ['Quiere que la vea su madre'], interes: null }, promesas: [] },
   ];
 
   const equipo = [

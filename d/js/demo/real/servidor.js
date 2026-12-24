@@ -45,7 +45,7 @@ const yo = (papel) => ({ nombre: papel === 'direccion' ? 'Montse Ribas' : 'Laura
 
 const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, x) => ({ texto: `«${x.texto}»`, fecha: x.fecha, mensaje: x.id, chat });
-const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.id], s)).map((x, i) => ({ ...x, cita: segun(x.cita, x.id, s), orden: i + 1 }));
+const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.cliente || x.id], s)).map(({ cliente, ...x }, i) => ({ ...x, cita: segun(x.cita, cliente || x.id, s), orden: i + 1 }));
 const vigiladas = (s) => m.vigilo.filter((x) => seVe(m.clientes[x.cliente], s)).map((x) => ({ ...x, cita: segun(x.cita, x.cliente, s) }));
 /** La petición del cliente que nadie ha contestado, si la hay. */
 const sinContestar = (id) => {
@@ -53,6 +53,9 @@ const sinContestar = (id) => {
   const suya = [...m.mensajes[id]].reverse().find((x) => x.de === 'contacto' && /\?/.test(x.texto));
   return u.de === 'contacto' && suya && m.mensajes[id].slice(m.mensajes[id].indexOf(suya)).every((x) => x.de === 'contacto') ? suya : null;
 };
+/** El resumen para quien vende: las visitas a su piso, con su día. */
+const visitasA = (id) => m.visitas.filter((v) => v.propietario === id);
+const resumenDe = (visitas) => ['Informe de Oficina de Gràcia', '', 'Visitas registradas:', ...(visitas.length ? visitas.map((v) => `- ${(v.fecha || v.guardada).slice(0, 10).split('-').reverse().join('/')} · ${v.inmueble}`) : ['Sin actas de visita enlazadas a este propietario.'])].join('\n');
 const filaCliente = (c, s) => {
   const toca = tarjetas(s).find((x) => x.id === c.id);
   const pide = sinContestar(c.id);
@@ -64,8 +67,8 @@ const filaCliente = (c, s) => {
 
 // ── Hoy ─────────────────────────────────────────────────────────────────────────────────────
 const cierraTarjeta = (id, estado, s) => {
-  const x = halla(m.hoy, (y) => y.id === id && seVe(m.clientes[id], s));
-  if (x.estado === 'pendiente' && ['hecha', 'enviada'].includes(estado) && sinContestar(id)) m.cerradas += 1;
+  const x = halla(m.hoy, (y) => y.id === id && seVe(m.clientes[y.cliente || id], s));
+  if (x.estado === 'pendiente' && ['hecha', 'enviada'].includes(estado) && !x.cliente && sinContestar(id)) m.cerradas += 1;
   x.estado = estado;
   if (estado !== 'para-manana') m.vigilo = m.vigilo.filter((v) => v.cita.mensaje !== x.cita?.mensaje);
   return { id, estado, actualizado: ahora() };
@@ -166,9 +169,22 @@ const RUTAS = [
     const hechos = [
       { tipo: 'mensaje', fecha: x.fecha, titulo: 'Primer mensaje de la relación', de: x.de, detalle: null, cita: cita(id, x) },
       ...m.vigilo.filter((v) => v.cliente === id && v.clase === 'promesa' && v.cita.mensaje).map((v) => ({ tipo: 'promesa', fecha: v.cita.fecha, titulo: 'Promesa del equipo', de: null, detalle: null, cita: v.cita })),
-      ...m.visitas.filter((v) => v.cliente === id).map((v) => ({ tipo: 'visita', fecha: v.fecha, titulo: v.ocurrida === 'no' ? 'Visita que no se hizo' : 'Visita', de: null, detalle: v.inmueble, cita: null, hecha: { si: true, no: false }[v.ocurrida] ?? null })),
+      ...m.visitas.filter((v) => v.cliente === id).map((v) => ({ tipo: 'visita', fecha: v.fecha || v.guardada, titulo: v.ocurrida === 'no' ? 'Visita que no se hizo' : 'Visita', de: null, detalle: v.inmueble, cita: null, hecha: { si: true, no: false }[v.ocurrida] ?? null })),
     ].map((h) => ({ ...h, cita: segun(h.cita, id, s) })).sort((a, b) => a.fecha.localeCompare(b.fecha));
     return { cliente: id, nombre: c.nombre, hechos, sin_fecha: 0 };
+  }],
+  ['GET', 'clientes/:id/informe', ({ id }, _, s) => {
+    const { nombre } = suyo(id, s);
+    const visitas = visitasA(id);
+    return { cliente: id, nombre, borrador: resumenDe(visitas), visitas: visitas.map((v) => ({ fecha: v.fecha || v.guardada, inmueble: v.inmueble, hubo_interes: false, avisos: [] })), compromisos: [], documentos: [], sin_fecha: 0 };
+  }],
+  ['POST', 'clientes/:id/informe', ({ id }, _, s) => {
+    const { nombre, lleva } = suyo(id, s);
+    if (lleva === null && deDireccion(s)) throw falla('conflicto', 'Este cliente no lo lleva nadie.', 'sin_responsable');
+    const tarjeta = `informe${id}`;
+    m.hoy = m.hoy.filter((x) => x.id !== tarjeta);
+    m.hoy.push({ id: tarjeta, cliente: id, orden: 0, tipo: 'seller', nombre, motivo: null, estado: 'pendiente', cita: null, borrador: resumenDe(visitasA(id)), borrador_integro: true, borrador_sello: null, audio_revisado: null });
+    return { tarjeta, borrador: resumenDe(visitasA(id)) };
   }],
   ['GET', 'chats/:id', ({ id }, _, s) => ({ chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha })],
   ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
@@ -262,10 +278,10 @@ const RUTAS = [
     const a = lee(c.dictado);
     const quien = c.cliente ? suyo(c.cliente, s) : null;
     const id = `vis${m.visitas.length + 1}`;
-    m.visitas.unshift({ id, inmueble: c.inmueble, fecha: ahora(), cliente: c.cliente || null, nombre: quien?.nombre ?? null, ocurrida: c.ocurrida, ...a });
-    return { id, inmueble: c.inmueble, ...a, aviso: null };
+    m.visitas.unshift({ id, inmueble: c.inmueble, fecha: c.fecha || null, guardada: ahora(), propietario: c.propietario || null, cliente: c.cliente || null, nombre: quien?.nombre ?? null, ocurrida: c.ocurrida, ...a });
+    return { id, inmueble: c.inmueble, fecha: c.fecha || null, guardada: ahora(), ...a, aviso: null };
   }],
-  ['GET', 'visitas', (_, __, s, q) => ({ visitas: m.visitas.filter((v) => (!v.cliente || seVe(m.clientes[v.cliente], s)) && (!q.get('cliente') || v.cliente === q.get('cliente'))) })],
+  ['GET', 'visitas', (_, __, s, q) => ({ visitas: m.visitas.filter((v) => (!v.cliente || seVe(m.clientes[v.cliente], s)) && (!q.get('cliente') || [v.cliente, v.propietario].includes(q.get('cliente')))) })],
 
   // Dirección: lo que no lleva nadie, y a quién se lo da. Nada por persona.
   ['GET', 'decisiones', (_, __, s) => {

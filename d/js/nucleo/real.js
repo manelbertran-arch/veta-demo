@@ -29,7 +29,9 @@ const LINEAS = {
 };
 const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
 
-const visita = (v) => ({ ...v, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
+// Sin el día de la visita se sabe solo cuándo la contó: va ese día y se dice (`contada`).
+const visita = (v) => ({ ...v, fecha: v.fecha || v.guardada, contada: !v.fecha, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
+const CODIGO = / ?\([^()]*\b[0-9a-f]{12}\)/g;
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
 /** Los casos que se pueden leer. Los demás llegan sin nombre y contados en `ocultos`: se dice cuántos son, no se pintan. */
 const aLaVista = (casos) => casos.filter((c) => c.nombre || c.cita?.texto).map(caso);
@@ -136,6 +138,9 @@ const PUERTAS = [
   })],
   ['GET', 'visitas', 'visita', (d) => ({ ...d, visitas: d.visitas.map(visita) })],
   // `consentimiento` es el sí grabado del cliente: la app no graba a nadie, así que nunca lo da por dado.
+  // El texto trae a veces el código interno de una visita: fuera de la vista, y entonces solo se copia (lo que se deja en Hoy lo llevaría).
+  ['GET', 'clientes/:id/informe', 'informe', (d) => ({ ...d, borrador: d.borrador && d.borrador.replace(CODIGO, ''), entero: !d.borrador?.match(CODIGO) })],
+  ['POST', 'clientes/:id/informe', 'informe'],
   ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', consentimiento: false, ...c })],
   ['POST', 'reglas/dictar', 'orden', entendida],
   ['POST', 'reglas/dictadas/:id/corregir', 'orden', entendida],
