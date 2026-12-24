@@ -112,7 +112,7 @@ const recoge = async (p) => { await abreTodo(p); await p.waitForTimeout(30); (aw
 
 // ── 3. Las dos versiones, en los dos papeles, dos tamaños y dos temas ───────────────────────
 const PANTALLAS = {
-  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-aprendido'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
+  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-aprende'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
   completa: { agente: ['hoy', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'clientes', 'cliente-toni', 'veta', 'habla', 'cuenta'] },
 };
 await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Object.entries(papeles).flatMap(([papel, pantallas]) => TAMANOS.flatMap((tamano) => ['light', 'dark'].map((tema) => sinCaer(`${version} ${papel} ${tamano[0]} ${tema}`, async () => {

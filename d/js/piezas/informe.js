@@ -5,7 +5,7 @@ import { usaDatos, pide, refresca } from '../nucleo/datos.js';
 import { ve, avisa, abreHoja, cierraHoja } from '../nucleo/estado.js';
 import { Boton, Grupo, copiaTexto } from './comunes.js';
 
-/** `sinDia`: de alguna visita nadie dijo qué día fue, y el resumen pone el día en que se contó. */
+/** `sinDia`: de alguna visita nadie dijo qué día fue, y en el resumen va sin fecha. */
 function Borrador({ id, informe, sinDia }) {
   const [ocupada, pon] = useState(false);
   const copia = async () => avisa(t((await copiaTexto(informe.borrador)) ? 'piedra.copiado' : 'piedra.no_copia'));
@@ -21,8 +21,8 @@ function Borrador({ id, informe, sinDia }) {
   };
   return html`<div class="informe"><p class="informe-texto">${informe.borrador}</p>
     ${sinDia && html`<p class="nota-pie izquierda">${t('informe.sin_dia')}</p>`}
-    ${informe.entero && html`<${Boton} tipo="tinta" ancho disabled=${ocupada} onClick=${deja}>${t('informe.deja')}<//>`}
-    <${Boton} tipo=${informe.entero ? 'linea' : 'tinta'} icono="copia" ancho onClick=${copia}>${t('piedra.copiar')}<//></div>`;
+    <${Boton} tipo="tinta" ancho disabled=${ocupada} onClick=${deja}>${t('informe.deja')}<//>
+    <${Boton} tipo="linea" icono="copia" ancho onClick=${copia}>${t('piedra.copiar')}<//></div>`;
 }
 
 export function Informe({ id, visitas }) {

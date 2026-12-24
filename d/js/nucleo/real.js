@@ -6,6 +6,7 @@ import { puede } from './version.js';
 
 // ── Lo que dice, dicho como lo diría Veta. Lo que no conozco, no lo afirmo. ──────────────────
 const PROMESA = 'Promesa vencida sin cumplir';
+const INFORME = 'Informe para el propietario'; // sale de las visitas, no de una frase del chat
 const MOTIVOS = {
   [PROMESA]: 'motivo.promesa',
   'Señal fresca (últimos 7 días)': 'motivo.fresca',
@@ -17,7 +18,7 @@ const MOTIVOS = {
 const quienLoDijo = (motivo) => (motivo === PROMESA ? 'agente' : 'contacto');
 const cita = (c, de = 'contacto') => (c ? { ...c, texto: c.texto == null ? null : sinComillas(c.texto), de: c.de || de } : null);
 const tarjeta = (x) => x && {
-  ...x, motivo: null, porque: t(x.cita ? MOTIVOS[x.motivo] || 'motivo.sigue' : 'motivo.sin_cita'), borrador: x.borrador || '', cita: cita(x.cita, quienLoDijo(x.motivo)),
+  ...x, motivo: null, porque: t(x.cita ? MOTIVOS[x.motivo] || 'motivo.sigue' : x.motivo === INFORME ? 'motivo.informe' : 'motivo.sin_cita'), borrador: x.borrador || '', cita: cita(x.cita, quienLoDijo(x.motivo)),
 };
 const fila = (c) => ({ ...c, motivo: null, quien_es: null, cita: cita(c.cita || c.sin_contestar_cita, c.cita ? quienLoDijo(c.motivo) : 'contacto') });
 
@@ -31,7 +32,6 @@ const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea
 
 // Sin el día de la visita se sabe solo cuándo la contó: va ese día y se dice (`contada`).
 const visita = (v) => ({ ...v, fecha: v.fecha || v.guardada, contada: !v.fecha, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
-const CODIGO = / ?\([^()]*\b[0-9a-f]{12}\)/g;
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
 /** Los casos que se pueden leer. Los demás llegan sin nombre y contados en `ocultos`: se dice cuántos son, no se pintan. */
 const aLaVista = (casos) => casos.filter((c) => c.nombre || c.cita?.texto).map(caso);
@@ -139,7 +139,7 @@ const PUERTAS = [
   ['GET', 'visitas', 'visita', (d) => ({ ...d, visitas: d.visitas.map(visita) })],
   // `consentimiento` es el sí grabado del cliente: la app no graba a nadie, así que nunca lo da por dado.
   // El texto trae a veces el código interno de una visita: fuera de la vista, y entonces solo se copia (lo que se deja en Hoy lo llevaría).
-  ['GET', 'clientes/:id/informe', 'informe', (d) => ({ ...d, borrador: d.borrador && d.borrador.replace(CODIGO, ''), entero: !d.borrador?.match(CODIGO) })],
+  ['GET', 'clientes/:id/informe', 'informe'],
   ['POST', 'clientes/:id/informe', 'informe'],
   ['POST', 'voz', 'voz'],
   ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', consentimiento: false, ...c })],

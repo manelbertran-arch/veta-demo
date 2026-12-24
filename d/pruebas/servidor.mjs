@@ -394,12 +394,13 @@ for (const papel of ['agente', 'direccion']) {
 }
 
 /** Cuenta una visita ya escrita la frase y guarda; devuelve lo que la base tiene de nuevo. */
-async function guardaVisita(p, antes) {
+/** `dueno`: de quién es el piso, si se dijo; entonces el resumen le espera en Hoy. */
+async function guardaVisita(p, antes, dueno) {
   igual(base().actas.length, antes, 'antes de guardar no hay nada nuevo en la base');
   exige((await p.manda(p.page.getByRole('button', { name: t('habla.guarda'), exact: true }), /\/visitas$/)) === 200, 'guardar la visita no ha ido bien');
   const actas = base().actas;
   igual(actas.length, antes + 1, 'una visita más');
-  igual(await p.texto('.habla-hecho h1'), t('habla.visita.lista'), 'no promete vigilar lo que no vigila');
+  igual(await p.texto('.habla-hecho h1'), dueno ? t('habla.visita.resumen', { nombre: dueno }) : t('habla.visita.lista'), 'no promete vigilar lo que no vigila');
   return actas.at(-1);
 }
 const VISITA = 'Vengo de ver el piso de Verdi. Le ha gustado la luz, pero le frena el baño. Le mando el plano el jueves';
@@ -566,7 +567,7 @@ prueba('informe', 'agente', async (p) => {
     await p.page.selectOption('#dueno', { label: dueno });
     if (dia) await p.page.fill('#dia', dia);
     await p.foto(`informe-visita-${dia ? 'con' : 'sin'}-dia`);
-    await guardaVisita(p, antes);
+    await guardaVisita(p, antes, dueno);
     await p.ficha(dueno);
   };
   const abre = async () => {
@@ -593,18 +594,94 @@ prueba('informe', 'agente', async (p) => {
   await p.ficha(viene);
   exige((await p.texto('.historia')).includes(t('ficha.visita', { piso: 'Ático' })), 'en la ficha de quien la vio, la visita de siempre');
 
-  // Sin día y con alguien interesado: se dice, sin códigos, y solo se copia.
+  // Contarla ya la dejó en Hoy: pedirla otra vez no hace dos, y pone por qué está ahí.
+  const suyas = () => base().contactos[dueno].tarjetas.filter((x) => x.texto?.includes('Visitas registradas') && x.estado === 'suggested');
+  igual(suyas().length, 1, 'un solo resumen por cliente');
+  await p.va('hoy');
+  const enHoy = async () => {
+    for (let i = 0; i < 12 && !(await p.texto('.hoy-ahora')).includes(t('motivo.informe')); i++) {
+      const otra = p.page.locator('.hoy-lista .fila-toca').nth(i);
+      if (!(await otra.count())) break;
+      await otra.click();
+      await p.quieta();
+    }
+    return p.texto('.hoy-ahora');
+  };
+  const piedra = await enHoy();
+  for (const x of [dueno, t('motivo.informe'), 'Ático']) exige(piedra.includes(x), `la tarjeta del resumen no dice «${x}»: ${piedra}`);
+  await p.foto('informe-tarjeta');
+
+  // Sin día y con alguien interesado: el resumen lo dice sin fecha y sin códigos.
   await cuenta('Bru ha visto el dúplex. Está muy interesado', 'Dúplex');
   exige((await p.texto('.historia')).includes(t('ficha.visita.contada')), 'pasa el día en que se contó por el de la visita');
   const otro = await abre();
   exige(otro.includes('Dúplex'), `falta la segunda visita: ${otro}`);
+  exige(/- Dúplex/.test(otro), `le pone un día que nadie dijo: ${otro}`);
   exige(await p.page.locator('.informe').getByText(t('informe.sin_dia')).isVisible(), 'no avisa de que falta el día');
-  igual(await p.page.getByRole('button', { name: t('informe.deja') }).count(), 0, 'no deja en Hoy un texto con un código dentro');
+  exige(await p.page.getByRole('button', { name: t('informe.deja') }).isVisible(), 'no se puede dejar en Hoy');
   exige(await p.page.getByRole('button', { name: t('piedra.copiar') }).isVisible(), 'no se puede copiar');
+  igual([suyas().length, suyas()[0].texto.includes('interés')], [1, true], 'la segunda visita pone al día la misma tarjeta');
   await p.foto('informe-copia');
   await p.va('hoy');
   igual(await p.page.locator('.informe').count(), 0, 'al cambiar de pantalla no se queda la hoja encima');
-  return `${dueno}: «${escrito}» · con alguien interesado, solo copiar`;
+  return `${dueno}: «${escrito}» · una sola tarjeta en Hoy, al día, y sin fecha donde nadie la dijo`;
+});
+
+// Lo que corrige y envía ella queda apuntado con su frase; lo que envía tal cual, no. Con teléfono se abre WhatsApp; sin él, se copia.
+prueba('aprendido', 'agente', async (p) => {
+  const { page } = p;
+  const lista = () => page.locator('.aprendido li', { hasText: t('aprendido.correccion') });
+  const deBase = (nombre) => base().contactos[nombre].tarjetas.filter((x) => x.enviada);
+  let abierto = '';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  page.context().on('request', (r) => { if (/^https:\/\/wa\.me\//.test(r.url())) abierto = r.url(); }); // adónde manda el servidor, sin llegar a cargarlo
+  const envia = async (nombre, cambio) => {
+    await p.va('hoy');
+    for (let i = 0; !(await p.texto('.hoy-ahora')).includes(nombre); i++) {
+      exige(i < 12 && (await page.locator('.hoy-lista .fila-toca').count()), `no hay tarjeta de ${nombre}`);
+      await page.locator('.hoy-lista .fila-toca').filter({ hasText: nombre }).first().click();
+      await p.quieta();
+    }
+    if (cambio) {
+      await page.getByRole('button', { name: t('piedra.cambiar') }).click();
+      await page.fill('#borrador', cambio);
+      igual(await p.manda(page.getByRole('button', { name: t('piedra.guardar') }), /\/borrador$/), 200, 'guardar el cambio');
+    }
+    const texto = await page.locator('.piedra-borrador').first().innerText();
+    const ventana = page.waitForEvent('popup');
+    const abre = await p.manda(page.getByRole('button', { name: t('piedra.abrir') }), /\/wa-link$/);
+    if (abre === 409) {
+      p.esperaba(409);
+      await p.foto('aprendido-sin_telefono');
+      exige((await p.texto('.hoy-ahora')).includes(t('piedra.sin_telefono')), 'no dice por qué no se abre WhatsApp');
+      await page.getByRole('button', { name: t('piedra.copiar') }).click();
+      igual(plano(await page.evaluate(() => navigator.clipboard.readText())), plano(texto), 'lo copiado');
+    } else {
+      for (let i = 0; !abierto && i < 50; i++) await page.waitForTimeout(100);
+      exige(abierto && plano(new URL(abierto).searchParams.get('text')) === plano(texto), `WhatsApp no se abre con el mensaje: ${abierto}`);
+      await (await ventana).close();
+    }
+    const si = page.getByRole('button', { name: t('piedra.si_enviado') });
+    if (cambio) await si.click();
+    igual(await p.manda(cambio ? page.getByRole('button', { name: t('aprende.vez') }) : si, /\/enviado$/), 200, 'marcarlo enviado');
+    return abre;
+  };
+  await p.va('veta');
+  igual(await lista().count(), 0, 'sin corregir nada, nada aprendido');
+  igual(await envia('Aina Ficticia'), 200, 'con teléfono se abre WhatsApp');
+  igual(deBase('Aina Ficticia').map((x) => x.corregida), [false], 'enviada tal cual, en la base');
+  await p.va('veta');
+  igual(await lista().count(), 0, 'enviar el mensaje tal cual no es corregirlo');
+
+  const frase = '¡Hola! Te llamo esta tarde a las seis y lo vemos con calma.';
+  igual(await envia('Eloi Ficticio', frase), 409, 'sin teléfono no se abre');
+  igual(deBase('Eloi Ficticio').map((x) => [x.texto, x.corregida]), [[frase, true]], 'corregida y enviada, en la base');
+  await p.va('veta');
+  igual(await lista().count(), 1, 'una corrección, apuntada una vez');
+  const fila = plano(await lista().innerText());
+  exige(fila.includes(frase) && elDia(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).test(fila), `no enseña su frase con su día: ${fila}`);
+  await p.foto('aprendido');
+  return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
 });
 
 const EJEMPLO = 'Cuando alguien pida una valoración, prepárale el dossier';

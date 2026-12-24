@@ -179,6 +179,9 @@ function Conversa({ id, extra }) {
     const v = turno.visita;
     const quien = v.cliente || cliente || v.elegido;
     gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}), ...(v.dia ? { fecha: v.dia } : {}), ...(v.dueno ? { propietario: v.dueno } : {}) }), alDeshacer: () => ponFase('dicho') });
+    // De una visita hecha a su piso sale el resumen para quien vende, y espera en Hoy.
+    const dueno = v.ocurrida !== 'no' && mios.datos?.clientes.find((c) => c.cliente === v.dueno);
+    if (dueno) return termina('habla.visita.resumen', ['hoy'], { nombre: dueno.nombre || t('sin_nombre') });
     termina(v.promesas.length && quien && puede('recordatorio') ? 'habla.visita.vigilo' : 'habla.visita.lista', quien ? ['cliente', quien] : null);
   };
   const guardaRecuerdo = () => {

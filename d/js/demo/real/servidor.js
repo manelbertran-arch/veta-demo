@@ -55,7 +55,18 @@ const sinContestar = (id) => {
 };
 /** El resumen para quien vende: las visitas a su piso, con su día. */
 const visitasA = (id) => m.visitas.filter((v) => v.propietario === id);
-const resumenDe = (visitas) => ['Informe de Oficina de Gràcia', '', 'Visitas registradas:', ...(visitas.length ? visitas.map((v) => `- ${(v.fecha || v.guardada).slice(0, 10).split('-').reverse().join('/')} · ${v.inmueble}`) : ['Sin actas de visita enlazadas a este propietario.'])].join('\n');
+const resumenDe = (visitas) => ['Informe de Oficina de Gràcia', '', 'Visitas registradas:', ...(visitas.length ? visitas.map((v) => `- ${v.fecha ? `${v.fecha.split('-').reverse().join('/')} · ` : ''}${v.inmueble}`) : ['Sin actas de visita enlazadas a este propietario.'])].join('\n');
+/** El resumen espera en Hoy como borrador. Hay uno por cliente, y lo que ya cambió una persona no se pisa. */
+const dejaResumen = (id) => {
+  let x = m.hoy.find((y) => y.id === `informe${id}` && y.estado === 'pendiente');
+  if (!x) {
+    m.hoy = m.hoy.filter((y) => y.id !== `informe${id}`);
+    x = { id: `informe${id}`, cliente: id, orden: 0, tipo: 'seller', nombre: m.clientes[id].nombre, motivo: 'Informe para el propietario', estado: 'pendiente', cita: null, borrador_integro: true, borrador_sello: `sello-informe${id}-1`, audio_revisado: null };
+    m.hoy.push(x);
+  }
+  if (!x.corregido) x.borrador = resumenDe(visitasA(id));
+  return { tarjeta: x.id, borrador: x.borrador };
+};
 const filaCliente = (c, s) => {
   const toca = tarjetas(s).find((x) => x.id === c.id);
   const pide = sinContestar(c.id);
@@ -128,6 +139,7 @@ const RUTAS = [
   ['POST', 'hoy/:id/borrador', ({ id }, c) => {
     const x = halla(m.hoy, (y) => y.id === id);
     if (c.sello !== x.borrador_sello) throw falla('conflicto', 'El mensaje ha cambiado. Vuelve a abrirlo.', 'borrador_cambiado');
+    x.corregido = x.corregido || c.texto !== x.borrador;
     x.borrador = c.texto;
     x.borrador_sello = `sello-${id}-${Number(x.borrador_sello.split('-')[2]) + 1}`;
     return { id, borrador_integro: true, borrador_sello: x.borrador_sello };
@@ -135,7 +147,10 @@ const RUTAS = [
   ['POST', 'hoy/:id/wa-link', ({ id }) => ({ abrir: 'demo', vale: id })],
   ['POST', 'hoy/:id/enviado', ({ id }, _, s) => {
     const r = cierraTarjeta(id, 'enviada', s);
-    m.mensajes[id].push({ id: `${id}e${m.mensajes[id].length}`, de: 'agente', fecha: ahora(), tipo: 'texto', texto: m.hoy.find((y) => y.id === id).borrador, transcrito: false, omitido: false, borrado: false, marcado: false });
+    const x = m.hoy.find((y) => y.id === id);
+    const chat = x.cliente || id;
+    if (x.corregido) m.aprendido.unshift({ clase: 'correccion', tipo: x.tipo, sube: null, texto: `«${x.borrador}»`, desde: ahora() });
+    m.mensajes[chat].push({ id: `${chat}e${m.mensajes[chat].length}`, de: 'agente', fecha: ahora(), tipo: 'texto', texto: x.borrador, transcrito: false, omitido: false, borrado: false, marcado: false });
     return r;
   }],
   ['POST', 'hoy/:id/estado', ({ id }, c, s) => cierraTarjeta(id, c.estado, s)],
@@ -177,15 +192,11 @@ const RUTAS = [
   ['GET', 'clientes/:id/informe', ({ id }, _, s) => {
     const { nombre } = suyo(id, s);
     const visitas = visitasA(id);
-    return { cliente: id, nombre, borrador: resumenDe(visitas), visitas: visitas.map((v) => ({ fecha: v.fecha || v.guardada, inmueble: v.inmueble, hubo_interes: false, avisos: [] })), compromisos: [], documentos: [], sin_fecha: 0 };
+    return { cliente: id, nombre, borrador: resumenDe(visitas), visitas: visitas.map((v) => ({ fecha: v.fecha, inmueble: v.inmueble, hubo_interes: false, avisos: [] })), compromisos: [], documentos: [], sin_fecha: 0 };
   }],
   ['POST', 'clientes/:id/informe', ({ id }, _, s) => {
-    const { nombre, lleva } = suyo(id, s);
-    if (lleva === null && deDireccion(s)) throw falla('conflicto', 'Este cliente no lo lleva nadie.', 'sin_responsable');
-    const tarjeta = `informe${id}`;
-    m.hoy = m.hoy.filter((x) => x.id !== tarjeta);
-    m.hoy.push({ id: tarjeta, cliente: id, orden: 0, tipo: 'seller', nombre, motivo: null, estado: 'pendiente', cita: null, borrador: resumenDe(visitasA(id)), borrador_integro: true, borrador_sello: null, audio_revisado: null });
-    return { tarjeta, borrador: resumenDe(visitasA(id)) };
+    if (suyo(id, s).lleva === null && deDireccion(s)) throw falla('conflicto', 'Este cliente no lo lleva nadie.', 'sin_responsable');
+    return dejaResumen(id);
   }],
   ['GET', 'chats/:id', ({ id }, _, s) => ({ chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha })],
   ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
@@ -280,6 +291,7 @@ const RUTAS = [
     const quien = c.cliente ? suyo(c.cliente, s) : null;
     const id = `vis${m.visitas.length + 1}`;
     m.visitas.unshift({ id, inmueble: c.inmueble, fecha: c.fecha || null, guardada: ahora(), propietario: c.propietario || null, cliente: c.cliente || null, nombre: quien?.nombre ?? null, ocurrida: c.ocurrida, ...a });
+    if (c.propietario && c.ocurrida === 'si' && !(deDireccion(s) && m.clientes[c.propietario].lleva === null)) dejaResumen(c.propietario);
     return { id, inmueble: c.inmueble, fecha: c.fecha || null, guardada: ahora(), ...a, aviso: null };
   }],
   ['GET', 'visitas', (_, __, s, q) => ({ visitas: m.visitas.filter((v) => (!v.cliente || seVe(m.clientes[v.cliente], s)) && (!q.get('cliente') || [v.cliente, v.propietario].includes(q.get('cliente')))) })],

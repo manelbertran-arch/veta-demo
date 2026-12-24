@@ -37,6 +37,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
   const [texto, ponTexto] = useState(tarjeta.borrador);
   const [ocupada, ponOcupada] = useState(false);
   const [cambiado, ponCambiado] = useState(false);
+  const [sinTelefono, ponSinTelefono] = useState(false); // lo dice el servidor al ir a abrir WhatsApp
   const corta = usaCorta();
   const sello = useRef(tarjeta.borrador_sello);
   const campo = useRef(null);
@@ -84,9 +85,10 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
   };
 
   const abreWhatsApp = async () => {
-    if (!enviable) {
+    if (!enviable || sinTelefono) {
       const ok = await copiaTexto(texto);
       avisa(t(ok ? 'piedra.copiado' : 'piedra.no_copia'));
+      if (ok && sinTelefono) ponFase('vuelta');
       return;
     }
     if (demostracion()) return ponFase('whatsapp');
@@ -103,7 +105,9 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       ponFase('vuelta');
     } catch (e) {
       ventana?.close();
-      avisa(porQue(e), { tono: 'mal', segundos: 5 });
+      // Sin teléfono guardado no hay a quién abrirle el chat: lo copia, lo pega ella y me lo dice igual.
+      if (e.motivo === 'sin_telefono') ponSinTelefono(true);
+      else avisa(porQue(e), { tono: 'mal', segundos: 5 });
       if (['borrador_cambiado', 'ya_resuelta'].includes(e.motivo)) refresca('hoy');
     }
     ponOcupada(false);
@@ -136,8 +140,8 @@ export function Piedra({ tarjeta, alCerrar, alAbrir }) {
       <p class="piedra-borrador">${texto}</p>
       ${!tarjeta.borrador_integro && html`<p class="piedra-aviso">${t('piedra.no_integro')}</p>`}
       ${tarjeta.audio_revisado === false && html`<p class="piedra-aviso">${t('piedra.audio')}</p>`}
-      <div class="piedra-accion"><${Boton} tipo="oro" ancho icono=${enviable ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
-      ${enviable && html`<p class="piedra-nota">${t('piedra.no_sale')}</p>`}
+      <div class="piedra-accion"><${Boton} tipo="oro" ancho icono=${enviable && !sinTelefono ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable && !sinTelefono ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
+      ${enviable && html`<p class="piedra-nota" role=${sinTelefono ? 'status' : null}>${t(sinTelefono ? 'piedra.sin_telefono' : 'piedra.no_sale')}</p>`}
       <div class="piedra-otros">
         ${editable && html`<button type="button" onClick=${() => ponFase('cambia')}>${t('piedra.cambiar')}</button>`}
         <button type="button" onClick=${() => estado('hecha', 'piedra.hecho.aviso')}>${t('piedra.hecho')}</button>
