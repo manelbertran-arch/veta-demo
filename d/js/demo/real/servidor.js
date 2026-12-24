@@ -176,7 +176,7 @@ const RUTAS = [
     const c = suyo(id, s);
     const f = filaCliente(c, s);
     const u = ultimo(id);
-    return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: tarjetas(s).find((x) => x.id === id) ?? null, ...solo(f, 'sin_contestar', 'sin_contestar_cita'), ultimo: { ...segun(cita(id, u), id, s), de: u.de }, chats: [id] };
+    return { cliente: id, nombre: c.nombre, tiene_telefono: true, puede_llamar: c.lleva === quienMira(s), quien_es: null, toca: tarjetas(s).find((x) => x.id === id) ?? null, ...solo(f, 'sin_contestar', 'sin_contestar_cita'), ultimo: { ...segun(cita(id, u), id, s), de: u.de }, chats: [id] };
   }],
   ['GET', 'clientes/:id/historia', ({ id }, _, s) => {
     const c = suyo(id, s);

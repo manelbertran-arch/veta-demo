@@ -78,8 +78,9 @@ export function Ficha({ id }) {
   ].sort((a, b) => iso(b.fecha).localeCompare(iso(a.fecha)));
   const cuantos = toda ? hechos.length : entera ? 5 : 3;
 
-  // Sin teléfono no hay botón. La demostración congelada no llama: se queda como estaba.
-  const llamable = puede('llama') && c.tiene_telefono && !callado && (CONECTADA || !FUNCIONAL);
+  // El botón solo sale si el servidor dice que quien mira puede llamar (lo lleva y hay teléfono); sin ese dato, no.
+  // La demostración congelada no llama: se queda como estaba.
+  const llamable = puede('llama') && c.puede_llamar === true && !callado && (CONECTADA || !FUNCIONAL);
 
   return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />
     <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>

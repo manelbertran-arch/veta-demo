@@ -126,8 +126,8 @@ const RUTAS = [
   ['GET', 'clientes/:id', ({ id }, _, s) => {
     const c = suyo(id, s);
     const u = ultimo(id);
-    if (deNadie(c, s)) return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: calla(cita(id, u)), chats: [id], se: [] };
-    return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: c.quien_es, toca: pendientes().find((x) => x.id === id) ?? null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: cita(id, u), chats: [id], se: c.se };
+    if (deNadie(c, s)) return { cliente: id, nombre: c.nombre, tiene_telefono: true, puede_llamar: false, quien_es: null, toca: null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: calla(cita(id, u)), chats: [id], se: [] };
+    return { cliente: id, nombre: c.nombre, tiene_telefono: true, puede_llamar: true, quien_es: c.quien_es, toca: pendientes().find((x) => x.id === id) ?? null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: cita(id, u), chats: [id], se: c.se };
   }],
   ['GET', 'chats/:id', ({ id }, _, s) => {
     return { chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha };

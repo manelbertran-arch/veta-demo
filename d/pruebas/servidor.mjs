@@ -1138,6 +1138,25 @@ prueba('llama', 'agente', async (p) => {
   const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
   await p.ficha('Gil Ficticio');
   igual(await boton().count(), 0, 'sin teléfono guardado no hay botón');
+  // Con teléfono pero sin `puede_llamar: true` (no lo lleva, o un servidor que aún no lo dice), tampoco.
+  for (const [caso, cambia] of [['dice que no puede', (f) => ({ ...f, puede_llamar: false })], ['no lo dice', ({ puede_llamar, ...f }) => f]]) {
+    let tocadas = 0;
+    await p.page.route('**/api/v1/clientes/*', async (ruta) => {
+      const r = await ruta.fetch();
+      const f = await r.json();
+      if (f.nombre !== 'Aina Ficticia') return ruta.fulfill({ response: r });
+      tocadas += f.puede_llamar === true ? 1 : 0; // lo que manda el servidor de verdad, antes de cambiarlo
+      await ruta.fulfill({ response: r, json: cambia(f) });
+    });
+    await p.page.reload(); // lo ya leído se olvida: la ficha se pide de nuevo
+    await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
+    await p.ficha('Aina Ficticia');
+    exige(tocadas, 'el servidor no ha dicho que se pueda llamar a Aina');
+    igual(await boton().count(), 0, `si el servidor ${caso} llamar, no hay botón`);
+    await p.page.unroute('**/api/v1/clientes/*');
+  }
+  await p.page.reload();
+  await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
   await p.ficha('Aina Ficticia');
   const cuerpos = [];
   const apunta = (r) => r.url().includes('/api/v1/') && r.status() < 300 && cuerpos.push(r.text().catch(() => ''));
@@ -1162,7 +1181,7 @@ prueba('llama', 'agente', async (p) => {
   // Con un toque de verdad, no con un cambio de dirección: después de llamar la app tiene que seguir respondiendo.
   await p.page.getByRole('button', { name: t('atras') }).first().click({ timeout: 5000 });
   await p.page.locator('.ficha-cara').waitFor({ state: 'detached', timeout: 5000 });
-  return 'Aina: `tel:` por la cabecera, sin ventana de más y la app sigue respondiendo · Gil, sin teléfono: sin botón';
+  return 'Aina: `tel:` por la cabecera, sin ventana de más y la app sigue respondiendo · Gil, sin teléfono, y sin `puede_llamar`: sin botón';
 });
 
 // Una orden en marcha enseña lo que habría hecho: primero nada, con desde cuándo mira; luego el caso, con su frase.
