@@ -9,7 +9,8 @@ import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '
 import { Piedra } from '../piezas/piedra.js';
 import { Vendra, VendraAqui } from '../piezas/vendra.js';
 import { Hilo } from '../piezas/veta.js';
-import { Vigilado } from './hoy.js';
+import { Vigilado, teToca } from './hoy.js';
+import { Callado } from './direccion.js';
 
 const iso = (x) => x || '';
 const ROTULOS = { promesa: 'ficha.promesa', promesa_cumplida: 'ficha.cumplida' };
@@ -32,7 +33,9 @@ export function Ficha({ id }) {
   const visitas = usaDatos(puede('visita') ? `visitas?cliente=${encodeURIComponent(id)}` : null);
   const entera = puede('historia');
   const historia = usaDatos(FUNCIONAL && entera ? `clientes/${encodeURIComponent(id)}/historia` : null);
-  const hilo = usaDatos(f.datos ? `chats/${encodeURIComponent(f.datos.chats?.[0] || id)}/mensajes?limite=${FUNCIONAL && entera ? 100 : 30}` : null);
+  // Lo que escribe quien no lleva nadie, dirección no lo lee: se dice qué pasa, por qué y qué se puede hacer.
+  const callado = !!(f.datos?.ultimo || f.datos?.sin_contestar_cita)?.oculta;
+  const hilo = usaDatos(f.datos && !callado ? `chats/${encodeURIComponent(f.datos.chats?.[0] || id)}/mensajes?limite=${FUNCIONAL && entera ? 100 : 30}` : null);
   const [toda, ponToda] = useState(false);
   const [cerrada, ponCerrada] = useState(null);
 
@@ -42,13 +45,17 @@ export function Ficha({ id }) {
   const c = f.datos;
   const quien = primero(c.nombre) || t('sin_nombre');
   const chat = c.chats?.[0] || id;
-  const cosas = (vigilo.datos?.cosas || []).filter((x) => x.cliente === id);
-  const mias = cosas.filter((x) => x.de === 'yo');
+  const suyas = (vigilo.datos?.cosas || []).filter((x) => x.cliente === id);
+  const mias = suyas.filter((x) => x.de === 'yo');
   const se = c.se || [];
   const mensajes = hilo.datos?.mensajes || [];
   const ultimoSuyo = [...mensajes].reverse().find((m) => m.de === 'contacto' && m.texto);
   const piso = demostracion()?.pisoDe?.(id);
-  const toca = c.toca && c.toca.id !== cerrada ? c.toca : null;
+  const toca = !callado && c.toca && c.toca.id !== cerrada ? c.toca : null;
+  // Lo que espera respuesta o ya venció es de la persona, no «lo vigilo yo».
+  const tuyas = FUNCIONAL && !callado ? suyas.filter(teToca) : [];
+  const cosas = callado ? [] : suyas.filter((x) => !tuyas.includes(x));
+  const espera = !callado && !tuyas.some((x) => x.cita?.mensaje === c.sin_contestar_cita?.mensaje) && c.sin_contestar_cita;
 
   // Antes de llamar: tres cosas como mucho, y cada una con su frase detrás.
   const antes = [
@@ -64,20 +71,22 @@ export function Ficha({ id }) {
     ...todas(visitas.datos?.visitas, historia.datos?.visitas).map((v) => ({ fecha: v.fecha, clase: 'visita', v })),
     ...mensajes.filter((m) => m.texto && (entera || m.id !== yaDicho)).map((m) => ({ fecha: m.fecha, clase: 'mensaje', m, tipo: marca.get(m.id) })),
     // Lo prometido y el primer mensaje salen aunque queden más atrás que lo que se ha traído del chat.
-    ...(hilo.datos ? dichos.filter((x) => !cargados.has(x.cita.mensaje)) : []).map(({ tipo, cita: c }) => ({ fecha: c.fecha, clase: 'mensaje', tipo, m: { id: c.mensaje, de: c.de, texto: c.texto ?? t('cita.oculta') } })),
+    ...(hilo.datos ? dichos.filter((x) => !cargados.has(x.cita.mensaje)) : []).map(({ tipo, cita: c }) => ({ fecha: c.fecha, clase: 'mensaje', tipo, m: { id: c.mensaje, de: c.de, texto: c.texto } })),
   ].sort((a, b) => iso(b.fecha).localeCompare(iso(a.fecha)));
   const cuantos = toda ? hechos.length : entera ? 5 : 3;
 
   return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />
     <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>
-    <nav class=${`ficha-gestos${puede('llama') ? '' : puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
-      <button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>
+    <nav class=${`ficha-gestos${puede('llama') && !callado ? '' : puede('llama') || (puede('visita') && !callado) ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
+      ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
       ${puede('llama') && html`<button type="button" onClick=${() => avisa(t('ficha.llamar.demo'))}><${Icono} de="llama" /><span>${t('ficha.llamar')}</span></button>`}
       ${puede('visita') && html`<button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button>`}</nav>
 
+    ${callado && html`<${Callado} id=${id} ultimo=${c.ultimo} espera=${c.sin_contestar} />`}
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
     ${piso && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
-    ${!toca && !puede('antes_de_llamar') && c.sin_contestar_cita && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${c.sin_contestar_cita} /><//>`}
+    ${!toca && !puede('antes_de_llamar') && espera && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${espera} /><//>`}
+    ${!!tuyas.length && html`<${Grupo} titulo=${t('ficha.te_toca')}><ul>${tuyas.map((x) => html`<${Vigilado} key=${x.id || x.clase} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
     ${!!cosas.length && html`<${Grupo} titulo=${t('vigilo.titulo')}><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} semilla=${`h${id}`} grosor=${2.2} /><ol>${hechos.slice(0, cuantos).map((h, i) => {

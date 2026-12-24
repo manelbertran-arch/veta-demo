@@ -37,12 +37,16 @@ const suyo = (id, s) => {
   if (!c || !seVe(c, s)) throw noExiste();
   return c;
 };
+// A quien no lleva nadie, dirección lo ve sin lo que ha escrito: qué pasa y desde cuándo, nunca la frase.
+const deNadie = (id, s) => deDireccion(s) && m.clientes[id]?.lleva === null;
+const calla = (x) => x && { ...x, texto: null, oculta: 'no_ves_sus_chats' };
+const segun = (x, id, s) => (deNadie(id, s) ? calla(x) : x);
 const yo = (papel) => ({ nombre: papel === 'direccion' ? 'Montse Ribas' : 'Laura Martí', papel, papeles: papel === 'direccion' ? ['agente', 'direccion'] : ['agente'], oficina: 'Oficina de Gràcia' });
 
 const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, x) => ({ texto: `«${x.texto}»`, fecha: x.fecha, mensaje: x.id, chat });
-const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.id], s)).map((x, i) => ({ ...x, orden: i + 1 }));
-const vigiladas = (s) => m.vigilo.filter((x) => seVe(m.clientes[x.cliente], s));
+const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.id], s)).map((x, i) => ({ ...x, cita: segun(x.cita, x.id, s), orden: i + 1 }));
+const vigiladas = (s) => m.vigilo.filter((x) => seVe(m.clientes[x.cliente], s)).map((x) => ({ ...x, cita: segun(x.cita, x.cliente, s) }));
 /** La petición del cliente que nadie ha contestado, si la hay. */
 const sinContestar = (id) => {
   const u = ultimo(id);
@@ -54,7 +58,7 @@ const filaCliente = (c, s) => {
   const pide = sinContestar(c.id);
   return {
     cliente: c.id, nombre: c.nombre, estado: toca || pide ? 'te_toca' : null, motivo: toca?.motivo ?? null, sin_contestar: !!pide,
-    cita: toca?.cita ?? (pide ? cita(c.id, pide) : null), sin_contestar_cita: pide ? cita(c.id, pide) : null, chats: [c.id], ultimo: ultimo(c.id).fecha,
+    cita: toca?.cita ?? (pide ? segun(cita(c.id, pide), c.id, s) : null), sin_contestar_cita: pide ? segun(cita(c.id, pide), c.id, s) : null, chats: [c.id], ultimo: ultimo(c.id).fecha,
   };
 };
 
@@ -128,7 +132,7 @@ const RUTAS = [
   ['GET', 'veta-hoy', (_, __, s) => ({ cerradas: deDireccion(s) ? 0 : m.cerradas, vigiladas: vigiladas(s).length })],
   ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp de la oficina', hace: new Date(Date.now() - 4 * 60000).toISOString() }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],
 
-  ['GET', 'vigilo', (_, __, s) => ({ actualizado: ahora(), cosas: vigiladas(s), sin_cita: 0 })],
+  ['GET', 'vigilo', (_, __, s) => ({ actualizado: ahora(), cosas: vigiladas(s), cierres: [], sin_cita: 0 })],
   ['POST', 'vigilo/:id/cerrar', ({ id }, c, s) => {
     const x = halla(m.vigilo, (y) => y.id === id && seVe(m.clientes[y.cliente], s));
     if (!c.motivo?.trim()) throw falla('datos_mal', 'Dime por qué, en una frase.');
@@ -146,7 +150,7 @@ const RUTAS = [
     const c = suyo(id, s);
     const f = filaCliente(c, s);
     const u = ultimo(id);
-    return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: tarjetas(s).find((x) => x.id === id) ?? null, ...solo(f, 'sin_contestar', 'sin_contestar_cita'), ultimo: { ...cita(id, u), de: u.de }, chats: [id] };
+    return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: tarjetas(s).find((x) => x.id === id) ?? null, ...solo(f, 'sin_contestar', 'sin_contestar_cita'), ultimo: { ...segun(cita(id, u), id, s), de: u.de }, chats: [id] };
   }],
   ['GET', 'clientes/:id/historia', ({ id }, _, s) => {
     const c = suyo(id, s);
@@ -154,14 +158,14 @@ const RUTAS = [
     const hechos = [
       { tipo: 'mensaje', fecha: x.fecha, titulo: 'Primer mensaje de la relación', de: x.de, detalle: null, cita: cita(id, x) },
       ...m.vigilo.filter((v) => v.cliente === id && v.clase === 'promesa' && v.cita.mensaje).map((v) => ({ tipo: 'promesa', fecha: v.cita.fecha, titulo: 'Promesa del equipo', de: null, detalle: null, cita: v.cita })),
-      ...m.visitas.filter((v) => v.cliente === id).map((v) => ({ tipo: 'visita', fecha: v.fecha, titulo: v.ocurrida === 'no' ? 'Visita que no se hizo' : 'Visita', de: null, detalle: v.inmueble, cita: null })),
-    ].sort((a, b) => a.fecha.localeCompare(b.fecha));
+      ...m.visitas.filter((v) => v.cliente === id).map((v) => ({ tipo: 'visita', fecha: v.fecha, titulo: v.ocurrida === 'no' ? 'Visita que no se hizo' : 'Visita', de: null, detalle: v.inmueble, cita: null, hecha: { si: true, no: false }[v.ocurrida] ?? null })),
+    ].map((h) => ({ ...h, cita: segun(h.cita, id, s) })).sort((a, b) => a.fecha.localeCompare(b.fecha));
     return { cliente: id, nombre: c.nombre, hechos, sin_fecha: 0 };
   }],
   ['GET', 'chats/:id', ({ id }, _, s) => ({ chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha })],
   ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
     suyo(id, s);
-    return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...x, autor: x.de === 'contacto' ? m.clientes[id].nombre : null, texto: `«${x.texto}»`, marcado: x.id === q.get('alrededor') })), anterior: null, siguiente: null };
+    return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...x, autor: x.de === 'contacto' ? m.clientes[id].nombre : null, ...segun({ texto: `«${x.texto}»` }, id, s), marcado: x.id === q.get('alrededor') })), anterior: null, siguiente: null };
   }],
 
   ['GET', 'reglas', (_, __, s) => ({ reglas: reglasDe(s).map(enLista) })],
@@ -235,7 +239,10 @@ const RUTAS = [
   ['GET', 'semana', () => m.semana],
   ['PUT', 'cuenta/nombre', (_, c) => ({ nombre: c.nombre.trim() })],
 
-  ['POST', 'preguntas', (_, c, s) => responde(c.texto, suyos(s), m.mensajes)],
+  ['POST', 'preguntas', (_, c, s) => {
+    const r = responde(c.texto, suyos(s), m.mensajes);
+    return { ...r, respuestas: r.respuestas.map((x) => ({ ...x, cita: segun(x.cita, x.cliente, s) })) };
+  }],
   ['POST', 'visitas/leer', (_, c) => ({ ...lee(c.dictado), aviso: null })],
   ['POST', 'visitas', (_, c, s) => {
     if (typeof c.consentimiento !== 'boolean') throw falla('datos_mal', 'Falta un dato.');

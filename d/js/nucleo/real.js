@@ -35,8 +35,8 @@ const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
 // conozco se calla. La búsqueda libre trae lo que más se parece, no siempre lo preguntado: se dice así. Y de tus órdenes
 // solo llegan códigos: se manda a donde están.
 const DICE = {
-  promesas: (s) => { const d = s.match(/vencía (\d\d\/\d\d)/); return d ? t('respuesta.vencia', { dia: d[1] }) : ''; },
-  enfriandose: (s) => (parseInt(s, 10) > 0 ? tn('respuesta.silencio', parseInt(s, 10)) : ''),
+  promesas: (s) => { const d = s.match(/\((?:era para el|era per al|due) (\d\d\/\d\d)\)\.?$/); return d ? t('respuesta.vencia', { dia: d[1] }) : ''; },
+  enfriandose: (s) => { const n = parseInt(s.match(/\d+/)?.[0], 10); return n > 0 ? tn('respuesta.silencio', n) : ''; },
   demanda: (s) => s,
 };
 const respuesta = (d) => {
@@ -58,14 +58,15 @@ const deRegla = (r) => ({
 });
 // De la historia solo entra lo que es un hecho: visitas, lo prometido y el primer mensaje. Sus señales, estados y
 // resultados son lecturas del servidor (y un resultado puede llevar euros que nadie ha escrito).
-const VISITAS = { Visita: 'si', 'Visita que no se hizo': 'no', 'Acta de visita': 'sin_constancia' };
+// Una visita solo se cuenta como hecha si el servidor lo dice; si no lo sabe, no se afirma.
+const HECHA = (h) => (h === true ? 'si' : h === false ? 'no' : 'sin_constancia');
 const historia = (d) => {
   const dichos = ['mensaje', 'promesa', 'promesa_cumplida'] // el último gana: cumplida manda sobre prometida
-    .flatMap((tipo) => d.hechos.filter((h) => h.tipo === tipo && h.cita))
+    .flatMap((tipo) => d.hechos.filter((h) => h.tipo === tipo && h.cita && !h.cita.oculta))
     .map((h) => [h.cita.mensaje, { tipo: h.tipo, cita: cita(h.cita, h.tipo === 'mensaje' ? h.de || 'contacto' : 'agente') }]);
   return {
     dichos: [...new Map(dichos).values()],
-    visitas: d.hechos.filter((h) => h.tipo === 'visita').map((h) => ({ fecha: h.fecha, inmueble: h.detalle, ocurrida: VISITAS[h.titulo] || 'sin_constancia', valorado: [], frena: [] })),
+    visitas: d.hechos.filter((h) => h.tipo === 'visita').map((h) => ({ fecha: h.fecha, inmueble: h.detalle, ocurrida: HECHA(h.hecha), valorado: [], frena: [] })),
   };
 };
 const tema = (clase) => (hay(`tema.${clase}`) ? t(`tema.${clase}`) : null);
@@ -106,7 +107,8 @@ const PUERTAS = [
   ['GET', 'clientes/:id/historia', 'historia', historia],
 
   // Lo que ya sabe hacer por dentro. Cuando el servidor abra la puerta, basta con cambiar su estado en la lista.
-  ['GET', 'vigilo', 'vigilo', (d) => ({ ...d, cosas: d.cosas.map(cosa) })],
+  // `cierres` son despedidas ya contestadas: están en el chat y no hay nada que vigilar en ellas.
+  ['GET', 'vigilo', 'vigilo', ({ cierres, ...d }) => ({ ...d, cosas: d.cosas.map(cosa) })],
   ['POST', 'vigilo/:id/cerrar', 'vigilo', igual, (c) => ({ ...c, motivo: c.motivo || t('vigilo.hecho') })],
   ['POST', 'preguntas', 'pregunta', respuesta],
   // No hay una ruta que mire lo que has dicho: se le dice qué es y, si es una visita, la lee sin guardarla.

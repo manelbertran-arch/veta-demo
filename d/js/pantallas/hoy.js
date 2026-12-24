@@ -38,6 +38,9 @@ export function Vigilado({ x, conHilo = true }) {
         <${Boton} onClick=${() => cierra('ya_no_aplica')}>${t('vigilo.no_aplica')}<//></div>`}</div>`}</li>`;
 }
 
+/** Quien te espera y lo que ya venció es para hacer: no va en «no tienes que acordarte». */
+export const teToca = (x) => x.clase === 'espera' || x.vencida;
+
 export function Hoy() {
   const { sesion } = usaEstado();
   const [, pinta] = useState(0);
@@ -56,8 +59,6 @@ export function Hoy() {
   const resto = quedan.filter((x) => x !== primera);
   const enTarjeta = new Set(hoy.datos.tarjetas.map((x) => x.cita?.mensaje).filter(Boolean)); // lo de una tarjeta no se repite abajo
   const abiertas = (vigilo.datos?.cosas || []).filter((x) => !enTarjeta.has(x.cita?.mensaje));
-  // Quien te espera y lo que ya venció es para hacer: va en «Después», no en «no tienes que acordarte».
-  const teToca = (x) => x.clase === 'espera' || x.vencida;
   const pendientes = abiertas.filter(teToca);
   const cosas = abiertas.filter((x) => !teToca(x));
   const hechas = hecho.datos?.hechas || [];

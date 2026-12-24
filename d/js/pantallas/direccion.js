@@ -1,8 +1,8 @@
 // Dirección: solo lo que nadie más puede decidir. Los nombres salen al elegir a quién, sin cifras.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, tn, saludo, breve } from '../nucleo/texto.js';
+import { t, tn, saludo, breve, dia, hora } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, olvida } from '../nucleo/datos.js';
-import { puede, FUNCIONAL } from '../nucleo/version.js';
+import { puede } from '../nucleo/version.js';
 import { usaEstado, ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Boton, Cita, Cargando, Fila, Grupo, Opciones, Tropiezo, primero } from '../piezas/comunes.js';
@@ -16,6 +16,10 @@ const ocultas = new Set();
 let elegida = null;
 
 // Por orden alfabético, y quien aún no ha puesto su nombre, al final.
+/** Lo que escribe quien no lleva nadie, dirección no lo lee: desde cuándo espera, por qué no se enseña y qué se puede hacer. */
+export const Callado = ({ id, ultimo, espera }) => html`<${Grupo} titulo=${t('decide.sin_dueno')} nota=${[espera && t('decide.sin_contestar'), ultimo?.fecha && ultimo.de !== 'agente' && t('decide.desde', { dia: dia(ultimo.fecha), hora: hora(ultimo.fecha) })].filter(Boolean).join(' ')}>
+  <${Cita} cita=${{ oculta: true }} /><div class="grupo-accion"><${Boton} tipo="tinta" ancho onClick=${() => { elegida = id; ve('hoy'); }}>${t('decide.elige')}<//></div><//>`;
+
 const porNombre = (a, b) => !a.nombre - !b.nombre || (a.nombre || '').localeCompare(b.nombre || '');
 const eligePersona = (titulo, equipo, alElegir, salvo) => abreHoja({
   titulo,
@@ -25,16 +29,13 @@ const eligePersona = (titulo, equipo, alElegir, salvo) => abreHoja({
 
 function Decision({ d, equipo, alCerrar, alAbrir }) {
   const [cerrando, pon] = useState(false);
-  // Si la decisión no trae su frase, está en la ficha del cliente: sin frase no se afirma nada.
   const suCliente = d.cliente === undefined ? d.asunto : d.cliente; // el asunto no siempre es la clave del cliente
-  const sinDueno = d.tipo === 'contacto_sin_dueno';
   // Para subir una regla hay que tener delante en qué casos se ha visto.
   const regla = usaDatos(d.tipo === 'regla_sube' && d.regla ? `reglas/${encodeURIComponent(d.regla)}` : null).datos;
   const pruebas = (regla?.casos || []).filter((c) => c.cita?.texto).slice(0, 2);
   const personas = equipo?.personas || [];
-  const ficha = usaDatos(FUNCIONAL && !d.cita && sinDueno && suCliente ? `clientes/${encodeURIComponent(suCliente)}` : null).datos;
-  const suya = d.cita || ficha?.sin_contestar_cita || (ficha?.ultimo?.de === 'contacto' ? ficha.ultimo : null);
-  const chat = ficha?.chats?.[0];
+  // De quien no lleva nadie se dice qué pasa y desde cuándo; lo que escribió, solo lo lee quien lo lleve.
+  const linea = d.linea || [t('decide.sin_contestar'), d.desde && t('decide.desde', { dia: dia(d.desde), hora: hora(d.desde) })].filter(Boolean).join(' ');
   const [reparto, ponReparto] = useState(d.reparto || []);
   const nombreDe = (id) => primero(personas.find((p) => p.persona === id)?.nombre);
   const termina = (texto, manda) => {
@@ -43,23 +44,21 @@ function Decision({ d, equipo, alCerrar, alAbrir }) {
   };
   const asigna = (p) => termina(t(p.soy_yo && !p.nombre ? 'decide.dado_tu' : 'decide.dado', { nombre: primero(d.nombre) || t('sin_nombre'), a: primero(p.nombre) }), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { a: p.persona }).then((r) => {
     // Quien pasa a llevar otra persona deja de estar entre lo tuyo: no se vuelve a pedir.
-    if (!p.soy_yo && suCliente) olvida(`clientes/${encodeURIComponent(suCliente)}`, `chats/${encodeURIComponent(chat || suCliente)}`, `visitas?cliente=${encodeURIComponent(suCliente)}`);
+    if (!p.soy_yo && suCliente) olvida(`clientes/${encodeURIComponent(suCliente)}`, 'chats/', `visitas?cliente=${encodeURIComponent(suCliente)}`);
     return r;
   }));
   const deja = () => termina(t('decide.dejado'), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/dejar`));
 
   const partes = {
     contacto_sin_dueno: () => ({
-      arriba: html`<button type="button" class="piedra-quien" disabled=${!suCliente} onClick=${() => ve('cliente', suCliente)}><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre || t('sin_nombre')}</strong>${suCliente && html`<${Icono} de="sigue" tam="18" />`}</button>${suya
-        ? html`<p class="piedra-porque" data-titular tabindex="-1">${t('decide.sin_dueno')}</p><${Cita} cita=${suya} piedra=${true} sinIr=${true} clase="cita-grande" />`
-        : html`<h2 data-titular tabindex="-1">${t('decide.sin_dueno')}</h2><p class="piedra-linea">${d.linea || t('decide.sin_dueno.nota')}</p>`}`,
+      arriba: html`<button type="button" class="piedra-quien" disabled=${!suCliente} onClick=${() => ve('cliente', suCliente)}><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre || t('sin_nombre')}</strong>${suCliente && html`<${Icono} de="sigue" tam="18" />`}</button>
+        <h2 data-titular tabindex="-1">${t('decide.sin_dueno')}</h2><p class="piedra-linea">${linea}</p><${Cita} cita=${{ oculta: true }} />`,
       abajo: d.propuesta
         ? html`<p class="piedra-rotulo">${t('decide.propongo')}</p><div class="propuesta"><${Avatar} nombre=${d.propuesta.nombre} tam="46" /><span><strong>${d.propuesta.nombre}</strong><em>${d.propuesta.porque}</em></span></div>
           <div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => asigna(d.propuesta)}>${t('decide.daselo', { nombre: primero(d.propuesta.nombre) })}<//></div>
           <div class="piedra-otros centro"><button type="button" onClick=${() => eligePersona(t('decide.quien'), equipo, asigna, d.propuesta.persona)}>${t('decide.otra')}</button></div>`
-        : html`${FUNCIONAL && suya && d.linea && !d.cita && html`<p class="piedra-borrador">${d.linea}</p>`}<div class="piedra-accion">${puede('reparte') ? html`<${Boton} tipo="oro" ancho onClick=${() => eligePersona(t('decide.quien'), equipo, asigna)}>${t('decide.elige')}<//>`
-            : html`<${Boton} tipo="oro" icono="chat" ancho disabled=${!chat} onClick=${() => ve('chat', chat)}>${t('decide.lee')}<//>`}</div>
-          <${Vendra} ids=${['reparte', 'propone']} clase="en-piedra" />`,
+        : html`<div class="piedra-accion"><${Boton} tipo="oro" ancho onClick=${() => eligePersona(t('decide.quien'), equipo, asigna)}>${t('decide.elige')}<//></div>
+          <${Vendra} ids=${['propone']} clase="en-piedra" />`,
     }),
     regla_sube: () => ({
       arriba: html`<p class="piedra-rotulo">${t('decide.regla')}</p><h2 class="regla-en-piedra" data-titular tabindex="-1">«${d.nombre.replace(/[.]$/, '')}»</h2>`,
@@ -91,7 +90,7 @@ export function HoyDireccion() {
   if (dec.cargando) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Cargando} /></div>`;
   if (!dec.datos) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Tropiezo} ...${dec} /></div>`;
   const quedan = dec.datos.decisiones.filter((d) => !ocultas.has(d.asunto));
-  const primera = quedan.find((d) => d.asunto === elegida) || quedan[0];
+  const primera = quedan.find((d) => elegida && (d.asunto === elegida || d.cliente === elegida)) || quedan[0];
   const resto = quedan.filter((d) => d !== primera);
   const titulo = (d) => (d.tipo === 'regla_sube' ? t('decide.regla') : d.nombre || t('sin_nombre'));
   const lineas = [['hecho', s?.absorbido], ['para', s?.bloqueado], ['orden', s?.aprendido]].filter(([, x]) => x);
@@ -100,7 +99,7 @@ export function HoyDireccion() {
     <div class="hoy-ahora">${primera ? html`<${Decision} key=${primera.asunto} d=${primera} equipo=${eq.datos} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
       : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('decide.fin')}</h2><p>${t('decide.fin.nota')}</p>`} />`}</div>
     <div class="hoy-lista">
-      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea} dato=${d.desde && breve(d.desde)} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
+      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea || t('decide.sin_contestar')} dato=${d.desde && breve(d.desde)} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
       ${!!lineas.length && html`<${Grupo} titulo=${t('decide.semana')} clase="semana-lineas"><ul>${lineas.map(([i, x]) => html`<li key=${i}><${Icono} de=${i} tam="22" /><p>${x}.</p></li>`)}</ul><//>`}
       <${Vendra} ids=${['pide_subir', 'baja', 'persona']} titulo=${t('vendra.decide')} clase="hondo" /><${Vendra} ids=${['semana_oficina']} titulo=${t('decide.semana')} clase="hondo" />
     </div></div>`;

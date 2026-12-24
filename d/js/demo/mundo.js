@@ -245,9 +245,8 @@ export function creaMundo() {
   ];
   const decisiones = [
     {
-      asunto: 'toni', tipo: 'contacto_sin_dueno', nombre: 'Toni Ribas', nadie_la_lleva: true, lleva: null, desde: el(-1, '18:22'), cita: cita('toni', 1),
-      linea: L('Preguntó por el local de Sants y nadie le ha contestado', 'Va preguntar pel local de Sants i ningú no li ha contestat', 'Asked about the shop in Sants and no one has replied'),
-      propuesta: { persona: 'marc', nombre: 'Marc Vidal', porque: L('Ya lleva los locales de Sants', 'Ja porta els locals de Sants', 'He already handles the shops in Sants') },
+      asunto: 'toni', tipo: 'contacto_sin_dueno', nombre: 'Toni Ribas', nadie_la_lleva: true, lleva: null, desde: el(-1, '18:22'), cita: null,
+      propuesta: { persona: 'marc', nombre: 'Marc Vidal', porque: L('Es de su zona', 'És de la seva zona', 'It’s in his area') },
     },
     {
       asunto: 'paso', tipo: 'regla_sube', regla: 'dossier', nombre: 'A los que pidan valoración, mándales el dossier al día siguiente.', desde: el(-1, '09:00'), paso: 3, veces: 23,

@@ -220,7 +220,9 @@ for (const papel of ['agente', 'direccion']) {
       const duena = mundo.contactos[x.nombre].duena;
       await p.ficha(x.nombre);
       const filas = await p.vigiladas();
-      if (papel === 'direccion' && duena === null) exige(filas.some((f) => f.oculta) && !filas.some((f) => f.texto === x.texto), `${x.nombre} no lo lleva nadie: la frase tiene que ir oculta`);
+      // Quien solo se despide no espera nada: su mensaje está en la historia y no entre lo pendiente.
+      if (/^(Muy bien|Vale|Perfecto)/.test(x.texto)) exige(!filas.some((f) => f.texto === x.texto) && (await p.texto('.historia')).includes(x.texto), `«${x.texto}» de ${x.nombre} es una despedida: va en la historia, no entre lo pendiente`);
+      else if (papel === 'direccion' && duena === null) await callada(p, x);
       else exige(filas.some((f) => f.texto === x.texto && elDia(x.fecha).test(f.pie)), `falta en la ficha de ${x.nombre} «${x.texto}» con su fecha`);
     }
     if (papel === 'agente') {
@@ -301,19 +303,32 @@ prueba('historia', 'agente', async (p) => {
   return `Gil Ficticio: ${h.dichos.length} de ${c.mensajes.length}, con «${c.mensajes[0].texto}» y el aviso de que hay más`;
 });
 
+/** De quien no lleva nadie, dirección lee qué pasa, por qué no ve la frase y qué puede hacer. Nunca un hueco. */
+async function callada(p, x) {
+  const todo = await p.texto();
+  exige(!todo.includes(x.texto), `se lee lo que escribió ${x.nombre}, que no lo lleva nadie: «${x.texto}»`);
+  exige(todo.includes(t('cita.oculta')) && elDia(x.fecha).test(todo), `no dice por qué no se enseña, o desde cuándo espera ${x.nombre}`);
+  exige(!/«\s*»|\bnull\b|undefined/.test(todo), 'hay un hueco donde iría la frase');
+  igual(await p.page.getByRole('button', { name: t('decide.elige') }).count(), 1, 'el botón para dárselo a alguien');
+}
 prueba('sin_dueno', 'direccion', async (p) => {
   await p.va('hoy');
   const [primero] = esperan('direccion').filter((x) => mundo.contactos[x.nombre].duena === null).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const todo = await p.texto();
-  exige(todo.includes(primero.nombre) && todo.includes(primero.texto) && elDia(primero.fecha).test(todo), `la decisión de ${primero.nombre} no trae su frase «${primero.texto}» y su fecha`);
-  // La decisión no enlaza al chat: a quien no lleva nadie se llega por su nombre.
-  igual(await p.page.locator('.hoy-ahora button.cita').count(), 0, 'la frase de la decisión lleva enlace al chat');
+  exige((await p.texto('.hoy-ahora')).includes(primero.nombre), `la primera decisión no es ${primero.nombre}`);
+  await callada(p, primero);
   await p.page.locator('.hoy-ahora button.piedra-quien').first().click();
   await p.quieta();
   igual(await p.texto('.ficha-cara h1'), primero.nombre, 'la ficha que se abre');
-  await p.page.getByRole('button', { name: t('mientras.ficha.chat'), exact: true }).click();
-  exige((await p.quieta()).includes(primero.texto), 'su chat no enseña la frase');
-  return `${primero.nombre}: «${primero.texto}», y por su nombre a su ficha y su chat`;
+  await callada(p, primero);
+  igual(await p.page.getByRole('button', { name: t('mientras.ficha.chat'), exact: true }).count(), 0, 'botones para abrir un chat que no se lee');
+  // Quien llegue al chat por su dirección encuentra lo mismo, y desde ahí se decide.
+  const id = await p.page.evaluate(() => location.hash.split('-')[1]);
+  await p.va(`chat-${id}`);
+  await callada(p, { ...primero, fecha: primero.fecha }).catch((e) => { throw new Error(`en el chat: ${e.message}`); });
+  await p.page.getByRole('button', { name: t('decide.elige') }).click();
+  await p.quieta();
+  exige((await p.texto('.hoy-ahora')).includes(primero.nombre), 'del chat no lleva a su decisión');
+  return `${primero.nombre}: estado, fecha y por qué no se lee, en Hoy, en su ficha y en su chat`;
 });
 
 // ── Lo que se le pide ────────────────────────────────────────────────────────────────────────

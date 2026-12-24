@@ -63,7 +63,7 @@ export function Clientes({ activo }) {
   };
   const limpia = () => { ponQ(''); ponRespuesta(null); campo.current?.focus(); };
   const grupo = (clave, cs) => !!cs.length && html`<section class="grupo"><header><h2>${t(`clientes.${clave}`)}</h2></header>
-    <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${lineaDe(c)} dato=${c.ultimo && breve(c.ultimo)} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
+    <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${lineaDe(c) || (clave === 'sin_nadie' && c.sin_contestar === true && t('decide.sin_contestar'))} dato=${c.ultimo && breve(c.ultimo)} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
 
   return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} nota=${deDireccion && t('clientes.direccion')} />
     <form class="busca" role="search" onSubmit=${pregunta}><${Icono} de="busca" tam="22" />

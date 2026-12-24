@@ -85,7 +85,10 @@
 .cita-piedra{background:var(--p-capa);box-shadow:none}
 .cita-piedra.cita-mia{background:rgba(255,247,232,.15)}
 .cita-piedra.cita-mia small{color:var(--p-tinta-2)}
-.cita-oculta{display:flex;align-items:center;gap:7px;color:var(--tinta-3);font-size:0.8824rem}
+.cita-oculta{display:flex;gap:9px;color:var(--tinta-2);font-size:0.9412rem}
+.cita-oculta svg{flex:none;margin-top:3px}
+.piedra .cita-oculta{color:var(--p-tinta-2)}
+.grupo-accion{margin-top:16px}
 
 /* ── Listas ──────────────────────────────────────────────────────────────────────────────── */
 .fila{position:relative}

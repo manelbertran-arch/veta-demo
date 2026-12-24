@@ -114,7 +114,7 @@ export default {
   'vigilo.motivo': ['Ya no aplica', 'Ja no cal', 'No longer needed'],
   'vigilo.para_ti': ['Para ti', 'Per a tu', 'For you'],
 
-  'cita.oculta': ['No ves sus chats', 'No veus els seus xats', 'You can’t see their chats'],
+  'cita.oculta': ['El chat solo lo lee quien lleva al cliente. Dáselo a alguien del equipo.', 'El xat només el llegeix qui porta el client. Dona’l a algú de l’equip.', 'Only the person handling a client reads their chat. Give them to someone on the team.'],
   'cita.verla': ['Ver en el chat', 'Mira-ho al xat', 'See in chat'],
   'wa.titulo': ['Un WhatsApp de mentira, para probar', 'Un WhatsApp de mentida, per provar', 'A pretend WhatsApp, to try it out'],
   'wa.enviar': ['Enviar', 'Envia', 'Send'],
@@ -143,6 +143,7 @@ export default {
   'ficha.antes': ['Antes de llamar', 'Abans de trucar', 'Before you call'],
   'ficha.antes.nota': ['Toca una línea y te enseño dónde está escrito.', 'Toca una línia i t’ensenyo on està escrit.', 'Tap a line to see where it’s written.'],
   'ficha.espera': ['Espera tu respuesta', 'Espera la teva resposta', 'Waiting for your reply'],
+  'ficha.te_toca': ['Te toca a ti', 'Et toca a tu', 'Your turn'],
   'ficha.historia': ['La historia', 'La història', 'The story'],
   'ficha.tu': ['Tú', 'Tu', 'You'],
   'ficha.visita': ['Visita a {piso}', 'Visita a {piso}', 'Visit to {piso}'],
@@ -361,7 +362,6 @@ export default {
   'decide.esperan_1': ['Una decisión es tuya. El resto está en marcha.', 'Una decisió és teva. La resta està en marxa.', 'One decision is yours. The rest is under way.'],
   'decide.esperan_n': ['{N} decisiones son tuyas. El resto está en marcha.', '{N} decisions són teves. La resta està en marxa.', '{N} decisions are yours. The rest is under way.'],
   'decide.sin_dueno': ['No lo lleva nadie', 'No el porta ningú', 'No one is handling this'],
-  'decide.sin_dueno.nota': ['Escribió y no está en la cartera de nadie.', 'Va escriure i no és a la cartera de ningú.', 'They wrote and aren’t in anyone’s portfolio.'],
   'decide.propongo': ['Yo se lo daría a', 'Jo ho donaria a', 'I’d give this to'],
   'decide.daselo': ['Dárselo a {nombre}', 'Dona-ho a {nombre}', 'Give it to {nombre}'],
   'decide.otra': ['A otra persona', 'A una altra persona', 'To someone else'],
@@ -536,7 +536,6 @@ export default {
   'ensename.pasa_n': ['Esta semana, {m} personas te han hablado de {tema}. ¿Qué hago cuando pase?', 'Aquesta setmana, {m} persones t’han parlat de {tema}. Què faig quan passi?', 'This week, {m} people told you about {tema}. What should I do when that happens?'],
   'ensename.idea': ['Cuando {cuando}, déjame escrito un mensaje.', 'Quan {cuando}, deixa’m escrit un missatge.', 'When {cuando}, leave me a message written.'],
   'regla.ver_casos': ['Ver con quién habría saltado', 'Mira amb qui hauria saltat', 'See who it would have applied to'],
-  'decide.lee': ['Leer su chat', 'Llegeix el seu xat', 'Read their chat'],
   'entrada.no_entra': ['El correo o la contraseña no son esos.', 'El correu o la contrasenya no són aquests.', 'That email or password isn’t right.'],
   'error.todavia_no': ['Esto todavía no lo sé hacer.', 'Això encara no ho sé fer.', 'I can’t do this yet.'],
 };

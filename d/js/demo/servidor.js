@@ -32,6 +32,9 @@ const copia = (x) => (typeof structuredClone === 'function' ? structuredClone(x)
 const deDireccion = (s) => s.sesion?.yo.papel === 'direccion';
 const seVe = (c, s) => c.lleva === (deDireccion(s) ? 'montse' : 'laura') || (deDireccion(s) && c.lleva === null);
 const suyos = (s) => Object.values(m.clientes).filter((c) => seVe(c, s));
+// A quien no lleva nadie, dirección lo ve sin lo que ha escrito: qué pasa y desde cuándo, nunca la frase.
+const deNadie = (c, s) => deDireccion(s) && c.lleva === null;
+const calla = (x) => x && { ...x, texto: null, oculta: 'no_ves_sus_chats' };
 const suMundo = (s) => ({ ...m, clientes: Object.fromEntries(suyos(s).map((c) => [c.id, c])) });
 const suyo = (id, s) => {
   const c = m.clientes[id];
@@ -42,13 +45,14 @@ const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, msg) => ({ texto: msg.texto, fecha: msg.fecha, mensaje: msg.id, chat, de: msg.de });
 const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i) => ({ ...x, orden: i + 1 }));
 
-const filaCliente = (c) => {
+const filaCliente = (c, s) => {
+  const callada = deNadie(c, s);
   const toca = pendientes().find((x) => x.id === c.id);
   const u = ultimo(c.id);
   const nadie = c.lleva === null && u.de === 'contacto';
   return {
-    cliente: c.id, nombre: c.nombre, quien_es: c.quien_es, estado: toca || nadie ? 'te_toca' : null, motivo: toca ? c.necesita : null,
-    sin_contestar: u.de === 'contacto' && (!!toca || nadie), cita: toca?.cita ?? (nadie ? cita(c.id, u) : null), sin_contestar_cita: null, chats: [c.id], ultimo: u.fecha,
+    cliente: c.id, nombre: c.nombre, quien_es: callada ? null : c.quien_es, estado: toca || nadie ? 'te_toca' : null, motivo: toca ? c.necesita : null,
+    sin_contestar: u.de === 'contacto' && (!!toca || nadie), cita: toca?.cita ?? (nadie ? (callada ? calla : (x) => x)(cita(c.id, u)) : null), sin_contestar_cita: null, chats: [c.id], ultimo: u.fecha,
   };
 };
 const regla = (r, larga) => {
@@ -115,22 +119,23 @@ const RUTAS = [
   // Clientes
   ['GET', 'clientes', (_, __, sesion, q) => {
     const s = llano(q.get('q') || '');
-    const filas = suyos(sesion).map(filaCliente).filter((f) => !s || llano(f.nombre).includes(s) || llano(Object.values(f.quien_es.__l).join(' ')).includes(s) || m.mensajes[f.cliente].some((x) => llano(x.texto).includes(s)));
+    const filas = suyos(sesion).map((c) => filaCliente(c, sesion)).filter((f) => !s || llano(f.nombre).includes(s) || (f.quien_es && (llano(Object.values(f.quien_es.__l).join(' ')).includes(s) || m.mensajes[f.cliente].some((x) => llano(x.texto).includes(s)))));
     filas.sort((a, b) => (b.estado ? 1 : 0) - (a.estado ? 1 : 0) || b.ultimo.localeCompare(a.ultimo));
     return { cuentas: null, clientes: filas, siguiente: null, tope_superado: false, clientes_sin_mirar: 0 };
   }],
   ['GET', 'clientes/:id', ({ id }, _, s) => {
     const c = suyo(id, s);
     const u = ultimo(id);
+    if (deNadie(c, s)) return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: null, toca: null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: calla(cita(id, u)), chats: [id], se: [] };
     return { cliente: id, nombre: c.nombre, tiene_telefono: true, quien_es: c.quien_es, toca: pendientes().find((x) => x.id === id) ?? null, sin_contestar: u.de === 'contacto', sin_contestar_cita: null, ultimo: cita(id, u), chats: [id], se: c.se };
   }],
   ['GET', 'chats/:id', ({ id }, _, s) => {
     return { chat: id, nombre: suyo(id, s).nombre, lleva: null, desde: m.mensajes[id][0].fecha, hasta: ultimo(id).fecha };
   }],
   ['GET', 'chats/:id/mensajes', ({ id }, _, s, q) => {
-    suyo(id, s);
+    const callado = deNadie(suyo(id, s), s);
     const marca = q.get('alrededor');
-    return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...x, marcado: x.id === marca })), anterior: null, siguiente: null };
+    return { chat: id, mensajes: m.mensajes[id].map((x) => ({ ...(callado ? calla(x) : x), marcado: x.id === marca })), anterior: null, siguiente: null };
   }],
 
   // Lo que hace y lo que aprende
@@ -216,7 +221,10 @@ const RUTAS = [
     if (visita && !visita.cliente && c.cliente) Object.assign(visita, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
     return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? recordatorio(c.texto, suMundo(s)) : null };
   }],
-  ['POST', 'preguntas', (_, c, s) => responde(c.texto, suMundo(s))],
+  ['POST', 'preguntas', (_, c, s) => {
+    const r = responde(c.texto, suMundo(s));
+    return { ...r, respuestas: r.respuestas.map((x) => (deNadie(m.clientes[x.cliente], s) ? { ...x, cita: calla(x.cita) } : x)) };
+  }],
   ['POST', 'visitas', (_, c, s) => {
     const a = acta(c.dictado, suMundo(s));
     if (!a.cliente && c.cliente) Object.assign(a, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
