@@ -104,7 +104,7 @@ async function entra(papel) {
     const c = li.querySelector('.cita');
     return {
       nombre: li.querySelector('.caso-quien strong')?.textContent || null,
-      texto: c ? [...c.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : null,
+      texto: c ? c.querySelector('.cita-texto').textContent.trim() : null,
       oculta: !!li.querySelector('.cita-oculta'),
       linea: li.querySelector(':scope > p:not(.cita-oculta):not(.nota-pie)')?.textContent || '',
     };
@@ -158,7 +158,7 @@ async function entra(papel) {
     while (await cerradas.count()) await cerradas.first().click({ timeout: 5000 });
     return filas.evaluateAll((ls) => ls.map((li) => {
       const c = li.querySelector('.cita');
-      const texto = c && [...c.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+      const texto = c?.querySelector('.cita-texto').textContent.trim();
       return { texto, pie: c?.querySelector('small')?.textContent || '', oculta: !!li.querySelector('.cita-oculta'), entera: li.innerText };
     }));
   };
@@ -306,9 +306,14 @@ prueba('sin_dueno', 'direccion', async (p) => {
   const [primero] = esperan('direccion').filter((x) => mundo.contactos[x.nombre].duena === null).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const todo = await p.texto();
   exige(todo.includes(primero.nombre) && todo.includes(primero.texto) && elDia(primero.fecha).test(todo), `la decisión de ${primero.nombre} no trae su frase «${primero.texto}» y su fecha`);
-  await p.page.locator('.hoy-ahora button.cita').first().click();
-  exige((await p.quieta()).includes(primero.texto), 'la frase no abre su chat');
-  return `${primero.nombre}: «${primero.texto}» y su chat`;
+  // La decisión no enlaza al chat: a quien no lleva nadie se llega por su nombre.
+  igual(await p.page.locator('.hoy-ahora button.cita').count(), 0, 'la frase de la decisión lleva enlace al chat');
+  await p.page.locator('.hoy-ahora button.piedra-quien').first().click();
+  await p.quieta();
+  igual(await p.texto('.ficha-cara h1'), primero.nombre, 'la ficha que se abre');
+  await p.page.getByRole('button', { name: t('mientras.ficha.chat'), exact: true }).click();
+  exige((await p.quieta()).includes(primero.texto), 'su chat no enseña la frase');
+  return `${primero.nombre}: «${primero.texto}», y por su nombre a su ficha y su chat`;
 });
 
 // ── Lo que se le pide ────────────────────────────────────────────────────────────────────────
@@ -448,6 +453,7 @@ for (const papel of ['agente', 'direccion']) {
     await p.foto('orden-entendida');
 
     // Cambiar la frase corrige la que había, no deja dos.
+    await p.page.getByRole('button', { name: t('habla.no_es_eso') }).click();
     await p.page.getByRole('button', { name: t('habla.cambio_frase') }).click();
     await p.dice(OTRA_FRASE);
     igual([nuevos(), reglas()], [[[EJEMPLO, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
@@ -479,18 +485,24 @@ for (const papel of ['agente', 'direccion']) {
 
 prueba('equipo', 'direccion', async (p) => {
   await p.va('hoy');
-  await p.page.locator('.menu-pastilla button', { hasText: t('menu.equipo') }).click();
-  await p.quieta();
+  const menu = (await p.page.locator('.menu-pastilla button').allInnerTexts()).map(plano);
+  igual(menu, [t('menu.hoy'), t('menu.clientes'), t('menu.veta')], 'el menú de dirección');
+  // Los nombres salen solo al elegir a quién, sin cifras.
+  await p.page.getByRole('button', { name: t('decide.elige') }).click();
+  await p.page.locator('.opciones').waitFor();
   const n = base().nombres;
-  const vistas = await p.page.locator('.equipo .fila').allInnerTexts();
-  const titulos = (await p.page.locator('.equipo .fila strong').allTextContents()).sort();
-  const hay = Object.entries(n).filter(([papel, nombre]) => nombre || papel === 'direccion').map(([, nombre]) => nombre || t('equipo.sin_nombre')).sort();
-  igual(titulos, hay, 'quién está en el equipo');
+  const vistas = await p.page.locator('.opciones button').allInnerTexts();
+  const titulos = await p.page.locator('.opciones button strong').allTextContents();
+  const hay = Object.entries(n).filter(([papel, nombre]) => nombre || papel === 'direccion').map(([, nombre]) => nombre || t('equipo.tu'));
+  igual([...titulos].sort(), [...hay].sort(), 'quién se puede elegir');
+  const conNombre = titulos.filter((x) => x !== t('equipo.tu'));
+  igual(conNombre, [...conNombre].sort((x, y) => x.localeCompare(y)), 'por orden alfabético');
   const sin = Object.entries(n).filter(([papel, nombre]) => !nombre && papel !== 'direccion').length;
-  if (sin) exige((await p.texto('.equipo')).includes(t(`decide.sin_nombre_${sin === 1 ? 1 : 'n'}`, { n: sin }).split(' ').slice(-3).join(' ')), 'no dice cuántas personas no tienen nombre');
-  for (const x of vistas) exige(!/\d/.test(x), `el equipo lleva una cifra por persona: «${plano(x)}»`);
+  if (sin) exige((await p.texto('.hoja')).includes(t(`decide.sin_nombre_${sin === 1 ? 1 : 'n'}`, { n: sin }).split(' ').slice(-3).join(' ')), 'no dice cuántas personas no tienen nombre');
+  for (const x of vistas) exige(!/\d/.test(x), `al elegir sale una cifra por persona: «${plano(x)}»`);
   exige(vistas.some((x) => x.includes(t('equipo.tu'))), 'no se señala quién mira');
-  exige(await p.page.locator('.menu-pastilla button', { hasText: t('menu.clientes') }).count(), 'dirección ha perdido sus clientes del menú');
+  await p.foto('a_quien');
+  await p.page.keyboard.press('Escape');
   return `${titulos.join(', ')}${sin ? ` y ${sin} sin nombre` : ''}`;
 });
 
