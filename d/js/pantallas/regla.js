@@ -25,6 +25,7 @@ function Ensayo({ e, anonimo }) {
     ${!e.se_apunta ? html`<p class="nota-pie izquierda">${t('ensayo.no_se_apunta')}</p>`
       : e.casos.length ? html`<p class="nota-pie izquierda">${t('ensayo.habria', { hace: e.hace })}</p><${Casos} casos=${e.casos} anonimo=${anonimo} />`
         : html`<p class="nota-pie izquierda">${t('ensayo.ninguno')}</p>`}
+    ${e.se_apunta && html`<p class="nota-pie izquierda">${t('ensayo.directo')}</p>`}
     <${FaltanCasos} de=${e} />
     ${e.sin_cita > 0 && html`<p class="nota-pie izquierda">${tn('ensayo.sin_cita', e.sin_cita)}</p>`}<//>`;
 }

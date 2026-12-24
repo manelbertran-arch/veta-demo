@@ -255,6 +255,7 @@ export default {
   'ensayo.desde': ['Ensaya desde el {dia}.', 'Assaja des del {dia}.', 'Rehearsing since {dia}.'],
   'ensayo.habria': ['En cada caso habría hecho esto: {hace}.', 'En cada cas hauria fet això: {hace}.', 'In each case it would have done this: {hace}.'],
   'ensayo.ninguno': ['Desde entonces no ha apuntado ningún caso que te pueda enseñar.', 'Des de llavors no ha apuntat cap cas que et pugui ensenyar.', 'Since then it has noted no case I can show you.'],
+  'ensayo.directo': ['Solo apunta con los mensajes que entran en directo por WhatsApp. Importar un chat no apunta nada.', 'Només apunta amb els missatges que entren en directe per WhatsApp. Importar un xat no apunta res.', 'It only notes cases from messages that arrive live on WhatsApp. Importing a chat notes nothing.'],
   'ensayo.no_se_apunta': ['De este tipo de orden todavía no apunto los casos.', 'D’aquest tipus d’ordre encara no apunto els casos.', 'I don’t note cases for this kind of order yet.'],
   'ensayo.sin_cita_1': ['Otro caso no conserva la frase y no lo enseño.', 'Un altre cas no conserva la frase i no l’ensenyo.', 'One more case no longer has its words, so I don’t show it.'],
   'ensayo.sin_cita_n': ['Otros {n} casos no conservan la frase y no los enseño.', 'Uns altres {n} casos no conserven la frase i no els ensenyo.', '{n} more cases no longer have their words, so I don’t show them.'],

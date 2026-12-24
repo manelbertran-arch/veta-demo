@@ -1213,7 +1213,7 @@ prueba('ensaya', 'agente', async (p) => {
   await abre();
   const desde = t('ensayo.desde').split('{')[0];
   const vacio = await p.texto('.ensayo');
-  for (const x of [t('ensayo.titulo'), desde, t('ensayo.ninguno')]) exige(vacio.includes(x), `recién encendida no se lee «${x}» («${vacio}»)`);
+  for (const x of [t('ensayo.titulo'), desde, t('ensayo.ninguno'), t('ensayo.directo')]) exige(vacio.includes(x), `recién encendida no se lee «${x}» («${vacio}»)`);
   await p.foto('ensaya-sin_casos');
 
   const frase = 'Nos mudamos a Valencia por trabajo el mes que viene.';
