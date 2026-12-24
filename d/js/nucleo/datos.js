@@ -75,6 +75,10 @@ const FRESCO = 10e3; // lo que pasa de aquí se vuelve a pedir al abrir una pant
 const oyentes = new Set();
 const suena = () => oyentes.forEach((f) => f());
 
+// Lo que ya no está o ahora lleva otra persona: ni se sigue enseñando lo que se guardó, ni se vuelve a pedir si nadie lo tiene delante.
+const perdida = (error) => [403, 404].includes(error?.status);
+const repide = (ruta) => (perdida(memoria.get(ruta)?.error) ? memoria.delete(ruta) : carga(ruta));
+
 function carga(ruta) {
   const antes = memoria.get(ruta) || {};
   if (antes.pidiendo) return;
@@ -93,12 +97,12 @@ function carga(ruta) {
   memoria.set(ruta, ficha);
   pide('GET', ruta)
     .then((datos) => memoria.set(ruta, { datos, cuando: Date.now() }))
-    .catch((error) => memoria.set(ruta, { datos: antes.datos, error, cuando: Date.now() }))
+    .catch((error) => memoria.set(ruta, { datos: perdida(error) ? undefined : antes.datos, error, cuando: Date.now() }))
     .finally(suena);
 }
 
 const vieja = (ruta) => !demo && Date.now() - memoria.get(ruta)?.cuando > FRESCO;
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && [...memoria.keys()].filter(vieja).forEach(carga));
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && [...memoria.keys()].filter(vieja).forEach(repide));
 
 /** Lo que dice una ruta GET. `ruta` a null = todavía no hace falta. */
 export function usaDatos(ruta) {
@@ -119,7 +123,7 @@ export function refresca(...prefijos) {
   for (const ruta of [...memoria.keys()])
     if (!prefijos.length || prefijos.some((p) => ruta.startsWith(p))) {
       if (demo) memoria.delete(ruta);
-      else carga(ruta);
+      else repide(ruta);
     }
   suena();
 }

@@ -994,12 +994,26 @@ prueba('reparte', 'direccion', async (p) => {
   };
 
   const [primero, aOlga] = await elegir();
+  // La agente lo tiene abierto: es de nadie y lo ve. Cuando lo lleve otra, deja de verlo sin tener que salir de la app.
+  const agente = sesiones.agente ||= await entra('agente');
+  await agente.ficha(primero);
+  const veia = await agente.texto();
+  exige(veia.includes(primero), `la agente no ve a ${primero}`);
   await p.foto('reparte-a_quien');
   const dice = p.page.getByText(t('decide.dado', { nombre: primero.split(' ')[0], a: olga.split(' ')[0] })).first().waitFor({ timeout: 4000 });
   const enviado = p.manda(aOlga, /\/asignar$/);
   await dice;
   exige((await enviado) === 200, 'repartir no ha ido bien');
   igual([base().contactos[primero].duena, sueltos()], ['otra', antes.filter((x) => x !== primero)], `${primero} queda con ${olga}`);
+  await agente.page.waitForTimeout(10500); // lo que la app da por fresco
+  await agente.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await agente.page.getByText(t('error.no_existe')).first().waitFor({ timeout: 5000 });
+  exige(!(await agente.texto()).includes(primero), `la agente sigue viendo a ${primero}`);
+  agente.esperaba(404);
+  await agente.va('hoy');
+  await agente.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await agente.quieta();
+  igual([...new Set(agente.errores)], [], 'lo que ya no es suyo no se vuelve a pedir');
 
   // Con la lista a la vista, alguien se lo da antes a otra persona: se dice, y no se pisa.
   const [segundo, tarde] = await elegir();
@@ -1016,6 +1030,8 @@ prueba('reparte', 'direccion', async (p) => {
   exige((await p.texto()).includes(t('error.ya_tiene')), `no se lee «${t('error.ya_tiene')}»`);
   await p.foto('reparte-ya_tiene');
   igual(base().contactos[segundo].duena, 'direccion', 'no se ha pisado');
+  await agente.page.reload(); // la agente vuelve a abrir la app: ya no guarda nada de quien ha cambiado de manos
+  await agente.quieta();
   return `${primero} → ${olga} · ${segundo}: «${t('error.ya_tiene')}»`;
 });
 
