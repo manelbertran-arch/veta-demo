@@ -13,7 +13,7 @@
 // Para añadir una comprobación: una línea `prueba(capacidad, papel, async (p) => …)` al final.
 import { createRequire } from 'node:module';
 import { execFileSync, execSync, spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,9 @@ if (!SERVIDOR || !process.env.DATABASE_URL) {
 }
 const PY = process.env.VETA_PYTHON || 'python3';
 const APP = process.env.VETA_APP_DIR || fileURLToPath(new URL('..', import.meta.url));
-const ENTORNO = { ...process.env, PYTHONPATH: [SERVIDOR, process.env.PYTHONPATH].filter(Boolean).join(':'), PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
+// El secreto con el que se firma lo que entra por el webhook: uno de usar y tirar por pasada.
+const SECRETO = randomBytes(16).toString('hex');
+const ENTORNO = { ...process.env, WHATSAPP_APP_SECRET: SECRETO, PYTHONPATH: [SERVIDOR, process.env.PYTHONPATH].filter(Boolean).join(':'), PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
 const python = (...args) => execFileSync(PY, args, { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 24 }).toString();
 const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(SERVIDOR, 'scripts/siembra_app.py'), ...args).trim().split('\n').pop());
 
@@ -42,8 +44,6 @@ const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(
 python('-m', 'alembic', 'upgrade', 'head');
 const mundo = siembra(`p${Date.now().toString(36)}`);
 const base = () => siembra('lee', mundo.org); // lo que la base guarda AHORA
-/** Un mensaje que entra ahora, con las órdenes ya en marcha. */
-const llega = (nombre, texto) => siembra('llega', mundo.org, nombre, texto);
 
 const puerto = await new Promise((ya) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ya(port)); }); });
 const diario = join(mkdtempSync(join(tmpdir(), 'veta-')), 'servidor.log');
@@ -55,6 +55,18 @@ for (let i = 0; ; i++) {
   if (await fetch(URL_APP).then((r) => r.ok, () => false)) break;
   if (i > 150 || api.exitCode !== null) { console.error(readFileSync(diario, 'utf8').slice(-3000)); process.exit(2); }
   await new Promise((ya) => setTimeout(ya, 200));
+}
+
+/** Un mensaje que entra ahora para lo que no mira la entrada: lo apunta la siembra, sin pasar por el webhook. */
+const llega = (nombre, texto) => siembra('llega', mundo.org, nombre, texto);
+/** Un mensaje suyo que entra en directo por el webhook de WhatsApp, firmado como lo firma Meta. El 200 llega antes de leerlo. */
+async function llegaEnDirecto(nombre, texto) {
+  const de = mundo.telefonos[nombre];
+  const mensaje = { from: de, id: `wamid.${randomUUID()}`, timestamp: String(Math.ceil(Date.now() / 1000)), type: 'text', text: { body: texto } };
+  const valor = { messaging_product: 'whatsapp', metadata: { phone_number_id: mundo.canal }, contacts: [{ wa_id: de, profile: { name: nombre } }], messages: [mensaje] };
+  const cuerpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'pruebas', changes: [{ field: 'messages', value: valor }] }] });
+  const r = await fetch(new URL('/webhooks/whatsapp', URL_APP), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': `sha256=${createHmac('sha256', SECRETO).update(cuerpo).digest('hex')}` }, body: cuerpo });
+  exige(r.status === 200, `el webhook ha contestado ${r.status}`);
 }
 
 // ── Utilidades ───────────────────────────────────────────────────────────────────────────────
@@ -1079,7 +1091,7 @@ prueba('manana', 'agente', async (p) => {
   return `${carta[0]}: hoy no está, mañana vuelve sola y se puede volver a apartar (${antes.length} tarjetas)`;
 });
 
-// Va delante de `aprendido`: ahí se le envía el mensaje a Aina y, sin canal en este mundo, deja de llevarla alguien.
+// Va delante de `aprendido`: ahí se le envía el mensaje a Aina y cambia lo que consta de quién la lleva.
 prueba('llama', 'agente', async (p) => {
   const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
   await p.ficha('Gil Ficticio');
@@ -1217,15 +1229,24 @@ prueba('ensaya', 'agente', async (p) => {
   await p.foto('ensaya-sin_casos');
 
   const frase = 'Nos mudamos a Valencia por trabajo el mes que viene.';
-  llega('Gil Ficticio', frase);
+  await llegaEnDirecto('Aina Ficticia', frase); // por el webhook: nadie apunta el caso a mano
   await p.page.waitForTimeout(10.5e3); // lo que tarda en darse por viejo lo que ya se leyó
+  const contesta = luego(p.page.waitForResponse((r) => r.url().endsWith('/ensayo') && r.ok(), { timeout: 20000 }));
   await abre();
+  const { hace } = await (await contesta).json();
   const visto = await p.texto('.ensayo');
-  for (const x of [desde, frase, 'Gil Ficticio', t('ensayo.habria').split('{')[0]]) exige(visto.includes(x), `no se lee «${x}» («${visto}»)`);
+  const enBase = base().contactos['Aina Ficticia'].mensajes.find((m) => m.texto === frase);
+  exige(enBase, 'el mensaje que entró por el webhook no está en la base');
+  for (const x of [desde, t('ensayo.directo'), t('ensayo.habria', { hace })]) exige(visto.includes(x), `no se lee «${x}» («${visto}»)`);
   exige(!visto.includes(t('ensayo.ninguno')), 'dice que no hay casos y los enseña');
   igual(await p.page.locator('.ensayo .casos > li').count(), 1, 'un caso');
+  const caso = p.page.locator('.ensayo .casos > li');
+  igual(await caso.locator('.caso-quien strong').textContent(), 'Aina Ficticia', 'de quién es el caso');
+  igual((await caso.locator('.cita-texto').textContent()).trim(), frase, 'su frase');
+  const pie = await caso.locator('.cita small').textContent();
+  exige(elDia(enBase.fecha).test(pie), `no lleva la fecha del mensaje (${enBase.fecha}): «${pie}»`);
   await p.foto('ensaya-caso');
-  return `sin casos, desde cuándo · con uno, su frase y qué habría hecho`;
+  return `sin casos, desde cuándo y que solo apunta en directo · entra por el webhook: Aina, «${frase}», ${pie} y «${hace}»`;
 });
 
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
