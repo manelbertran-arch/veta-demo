@@ -401,14 +401,14 @@ select.habla-piso option{color:#171614}
   /* La ficha sube: la vuelta, la cara y los gestos ocupan lo justo. */
   .ficha .barra{width:48px;margin:0 0 -52px -10px;background:none}
   .ficha .barra .redondo{background:var(--fondo)}
-  .ficha-cara{margin:0 0 10px 38px;gap:11px;min-height:52px}
-  .ficha-cara>div{flex:1;min-width:0;container-type:inline-size}
-  .ficha-cara .avatar{--t:44px!important}
-  .ficha-cara h1{font-size:1.4706rem}
-  .ficha-cara p{margin-top:1px;font-size:0.8529rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+  .ficha .ficha-cara{margin:0 0 10px 38px;gap:11px;min-height:52px}
+  .ficha .ficha-cara>div{flex:1;min-width:0;container-type:inline-size}
+  .ficha .ficha-cara .avatar{--t:44px!important}
+  .ficha .ficha-cara h1{font-size:1.4706rem}
+  .ficha .ficha-cara p{margin-top:1px;font-size:0.8529rem;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
   /* Con la letra grande (la columna mide pocas letras) el subtítulo se parte, no se corta. */
-  @container (max-width:10em){.ficha-cara p{-webkit-line-clamp:4}}
-  .ficha-cara .vendra-aqui{display:none}
+  @container (max-width:10em){.ficha .ficha-cara p{-webkit-line-clamp:4}}
+  .ficha .ficha-cara .vendra-aqui{display:none}
   .ficha-gestos,.ficha-gestos.uno,.ficha-gestos.dos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
   .ficha-gestos button,.ficha-gestos.uno button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 8px;border-radius:22px;font-size:0.8529rem;white-space:nowrap}
   .ficha-gestos .icono{width:19px;height:19px}
