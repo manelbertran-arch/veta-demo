@@ -1054,9 +1054,13 @@ prueba('reparte', 'direccion', async (p) => {
 prueba('manana', 'agente', async (p) => {
   const { page } = p;
   let cola = [];
+  let nombres = [];
   let dejada = null;
   page.on('response', async (r) => {
-    if (r.ok() && r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/v1/hoy') cola = (await r.json()).tarjetas.map((x) => x.id);
+    if (!r.ok() || r.request().method() !== 'GET' || new URL(r.url()).pathname !== '/api/v1/hoy') return;
+    const { tarjetas } = await r.json();
+    cola = tarjetas.map((x) => x.id);
+    nombres = tarjetas.map((x) => x.nombre || t('sin_nombre'));
   });
   page.on('request', (r) => {
     const m = r.method() === 'POST' && new URL(r.url()).pathname.match(/\/hoy\/([^/]+)\/estado$/);
@@ -1074,22 +1078,30 @@ prueba('manana', 'agente', async (p) => {
   await page.reload();
   await p.quieta();
   exige(cola.length > 0, 'Hoy no tiene ninguna tarjeta que dejar para mañana');
-  const [antes, carta] = [[...cola], await delante()];
+  const [antes, carta, deQuien] = [[...cola], await delante(), [...nombres].sort()];
+  const sinElla = deQuien.toSpliced(deQuien.indexOf(carta[0]), 1); // alguien puede tener dos: falta una, no todas
+  igual(await pintadas(p), deQuien, 'en pantalla, las tarjetas de la cola');
   await aparta();
   igual(dejada, antes[0], 'la tarjeta que se aparta');
   await vuelve();
   igual(cola, antes.slice(1), 'hoy ya no está');
+  igual(await pintadas(p), sinElla, 'la apartada sigue pintada en la pantalla');
   exige(base().contactos[carta[0]].tarjetas.some((x) => x.estado === 'snoozed'), 'la base no la guarda como aplazada');
 
   siembra('ayer', mundo.org);
   await vuelve();
   igual(cola, antes, 'mañana vuelve a su sitio de la cola');
   igual(await delante(), carta, 'y se ve sin recargar');
+  igual(await pintadas(p), deQuien, 'mañana vuelve a la pantalla');
   await aparta();
   await vuelve();
   igual(cola, antes.slice(1), 'devuelta, se puede volver a dejar para mañana');
+  igual(await pintadas(p), sinElla, 'y vuelve a no estar en la pantalla');
   return `${carta[0]}: hoy no está, mañana vuelve sola y se puede volver a apartar (${antes.length} tarjetas)`;
 });
+
+/** De quién son las tarjetas pintadas en Hoy: la grande y las de «Después», sin lo vigilado ni lo hecho. */
+const pintadas = async (p) => [...await p.page.locator('.hoy-ahora .piedra-quien strong').allTextContents(), ...await p.page.locator('.hoy-lista .tramo:not(.hecho) li.fila:not(.vigila) .fila-texto strong').allTextContents()].sort();
 
 // Va delante de `aprendido`: ahí se le envía el mensaje a Aina y cambia lo que consta de quién la lleva.
 prueba('llama', 'agente', async (p) => {
