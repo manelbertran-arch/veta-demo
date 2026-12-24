@@ -59,6 +59,12 @@ export default {
   'hoy.en_marcha_n': ['Tengo {n} cosas en marcha. Si alguna te necesita, la verás aquí.', 'Tinc {n} coses en marxa. Si alguna et necessita, la veuràs aquí.', 'I have {n} things under way. If one needs you, you’ll see it here.'],
   'hoy.hecho_1': ['Una cosa hecha hoy', 'Una cosa feta avui', 'One thing done today'],
   'hoy.hecho_n': ['{N} cosas hechas hoy', '{N} coses fetes avui', '{N} things done today'],
+  'hecho.enviada': ['Enviado', 'Enviat', 'Sent'],
+  'hecho.hecha': ['Hecho', 'Fet', 'Done'],
+  'hecho.para-manana': ['Para mañana', 'Per demà', 'For tomorrow'],
+  'hecho.mal': ['Estaba mal', 'Estava malament', 'It was wrong'],
+  'hecho.no-hace-falta': ['No hacía falta', 'No calia', 'Not needed'],
+  'hecho.resuelto': ['Resuelto por tu cuenta', 'Resolt pel teu compte', 'Handled yourself'],
 
   'motivo.promesa': ['Se lo prometiste y sigue pendiente.', 'L’hi vas prometre i segueix pendent.', 'You promised it and it’s still pending.'],
   'motivo.fresca': ['Lo dijo hace menos de una semana.', 'Ho va dir fa menys d’una setmana.', 'They said this less than a week ago.'],

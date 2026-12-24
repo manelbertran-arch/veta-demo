@@ -1035,6 +1035,47 @@ prueba('reparte', 'direccion', async (p) => {
   return `${primero} → ${olga} · ${segundo}: «${t('error.ya_tiene')}»`;
 });
 
+// Lo que deja para mañana no está hoy y mañana vuelve solo, con la app abierta. «Mañana» = lo dejado, un día atrás.
+prueba('manana', 'agente', async (p) => {
+  const { page } = p;
+  let cola = [];
+  let dejada = null;
+  page.on('response', async (r) => {
+    if (r.ok() && r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/v1/hoy') cola = (await r.json()).tarjetas.map((x) => x.id);
+  });
+  page.on('request', (r) => {
+    const m = r.method() === 'POST' && new URL(r.url()).pathname.match(/\/hoy\/([^/]+)\/estado$/);
+    if (m) dejada = decodeURIComponent(m[1]);
+  });
+  /** Como quien vuelve a la app al rato: se vuelve a pedir lo que se ve, sin recargar la página. */
+  const vuelve = async () => {
+    await page.evaluate(() => { const reloj = Date.now; Date.now = () => reloj() + 3600e3; document.dispatchEvent(new Event('visibilitychange')); });
+    await p.quieta();
+  };
+  const delante = async () => [await p.texto('.hoy-ahora .piedra-quien strong'), await p.texto('.hoy-ahora .piedra-borrador')];
+  const boton = () => page.locator('.hoy-ahora').getByRole('button', { name: t('piedra.manana'), exact: true });
+  const aparta = async () => igual(await p.manda(boton(), /\/hoy\/[^/]+\/estado$/), 200, 'dejarlo para mañana');
+
+  await page.reload();
+  await p.quieta();
+  exige(cola.length > 0, 'Hoy no tiene ninguna tarjeta que dejar para mañana');
+  const [antes, carta] = [[...cola], await delante()];
+  await aparta();
+  igual(dejada, antes[0], 'la tarjeta que se aparta');
+  await vuelve();
+  igual(cola, antes.slice(1), 'hoy ya no está');
+  exige(base().contactos[carta[0]].tarjetas.some((x) => x.estado === 'snoozed'), 'la base no la guarda como aplazada');
+
+  siembra('ayer', mundo.org);
+  await vuelve();
+  igual(cola, antes, 'mañana vuelve a su sitio de la cola');
+  igual(await delante(), carta, 'y se ve sin recargar');
+  await aparta();
+  await vuelve();
+  igual(cola, antes.slice(1), 'devuelta, se puede volver a dejar para mañana');
+  return `${carta[0]}: hoy no está, mañana vuelve sola y se puede volver a apartar (${antes.length} tarjetas)`;
+});
+
 // Lo que corrige y envía ella queda apuntado con su frase; lo que envía tal cual, no. Con teléfono se abre WhatsApp; sin él, se copia.
 // Va la última: al enviar lo único pendiente de alguien, el servidor deja de contarlo como suyo y cambia lo que ven las demás.
 prueba('aprendido', 'agente', async (p) => {
