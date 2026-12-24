@@ -1134,6 +1134,77 @@ prueba('aprendido', 'agente', async (p) => {
   return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
 });
 
+prueba('llama', 'agente', async (p) => {
+  const boton = () => p.page.getByRole('button', { name: t('ficha.llamar'), exact: true });
+  await p.ficha('Gil Ficticio');
+  igual(await boton().count(), 0, 'sin teléfono guardado no hay botón');
+  await p.ficha('Aina Ficticia');
+  const cuerpos = [];
+  const apunta = (r) => r.url().includes('/api/v1/') && r.status() < 300 && cuerpos.push(r.text().catch(() => ''));
+  const todas = p.page.context(); // el vale se cambia en una ventana aparte
+  todas.on('response', apunta);
+  const antes = p.page.url();
+  const [vale, marcador] = await Promise.all([
+    todas.waitForEvent('response', (r) => r.url().endsWith('/llamar')),
+    todas.waitForEvent('response', (r) => r.url().endsWith('/abrir/llamada')),
+    boton().click(),
+  ]);
+  igual([vale.status(), marcador.status()], [200, 303], 'el vale y el marcador');
+  igual((await marcador.allHeaders()).location, 'tel:+34600000001', 'lo que se le pasa al marcador');
+  await p.quieta();
+  todas.off('response', apunta);
+  igual(p.page.url(), antes, 'la ficha no se ha movido');
+  igual(await p.texto('.ficha-cara h1'), 'Aina Ficticia', 'la ficha sigue ahí');
+  exige(!(await Promise.all(cuerpos)).concat(await vale.text(), await p.texto()).some((x) => x.includes('600000001')), 'el número sale en un cuerpo o en la pantalla');
+  await p.foto('llama');
+  await p.page.waitForTimeout(4.5e3);
+  igual(todas.pages().length, 1, 'no queda una ventana en blanco');
+  // Con un toque de verdad, no con un cambio de dirección: después de llamar la app tiene que seguir respondiendo.
+  await p.page.getByRole('button', { name: t('atras') }).first().click({ timeout: 5000 });
+  await p.page.locator('.ficha-cara').waitFor({ state: 'detached', timeout: 5000 });
+  return 'Aina: `tel:` por la cabecera, sin ventana de más y la app sigue respondiendo · Gil, sin teléfono: sin botón';
+});
+
+// Una orden en marcha enseña lo que habría hecho: primero nada, con desde cuándo mira; luego el caso, con su frase.
+prueba('ensaya', 'agente', async (p) => {
+  await p.va('hoy');
+  await p.va('habla');
+  // Se espera al botón: si va detrás de otra comprobación, la pantalla puede tardar en pintarlo.
+  await p.page.getByRole('button', { name: new RegExp(t('habla.abre.orden')) }).click();
+  await p.dice('Que nadie escriba a un cliente después de las ocho');
+  p.esperaba(422);
+  await p.page.locator('.habla-temas button', { hasText: t('tema.mudanza_traslado').slice(1) }).click();
+  await p.page.locator('.entendido').waitFor();
+  await p.quieta();
+  await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+  const abre = async () => {
+    await p.va('hoy');
+    await p.va('veta');
+    await p.page.locator('.regla-fila button', { hasText: 'mud' }).first().click();
+    await p.quieta();
+  };
+  await abre();
+  igual(await p.page.locator('.ensayo').count(), 0, 'sin poner en marcha no ensaya');
+  await p.manda(p.page.getByRole('button', { name: t('regla.prueba') }), /\/probar$/);
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, 'encenderla');
+  await abre();
+  const desde = t('ensayo.desde').split('{')[0];
+  const vacio = await p.texto('.ensayo');
+  for (const x of [t('ensayo.titulo'), desde, t('ensayo.ninguno')]) exige(vacio.includes(x), `recién encendida no se lee «${x}» («${vacio}»)`);
+  await p.foto('ensaya-sin_casos');
+
+  const frase = 'Nos mudamos a Valencia por trabajo el mes que viene.';
+  llega('Gil Ficticio', frase);
+  await p.page.waitForTimeout(10.5e3); // lo que tarda en darse por viejo lo que ya se leyó
+  await abre();
+  const visto = await p.texto('.ensayo');
+  for (const x of [desde, frase, 'Gil Ficticio', t('ensayo.habria').split('{')[0]]) exige(visto.includes(x), `no se lee «${x}» («${visto}»)`);
+  exige(!visto.includes(t('ensayo.ninguno')), 'dice que no hay casos y los enseña');
+  igual(await p.page.locator('.ensayo .casos > li').count(), 1, 'un caso');
+  await p.foto('ensaya-caso');
+  return `sin casos, desde cuándo · con uno, su frase y qué habría hecho`;
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
 const sesiones = {};

@@ -2,7 +2,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, porQue } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, refresca, olvida } from '../nucleo/datos.js';
-import { puede } from '../nucleo/version.js';
+import { puede, CONECTADA, FUNCIONAL } from '../nucleo/version.js';
 import { avisa, usaEstado, sustituye, abreHoja, cierraHoja } from '../nucleo/estado.js';
 import { Barra, Boton, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Casos, FaltanCasos } from '../piezas/respuesta.js';
@@ -19,6 +19,16 @@ export function Vara({ de }) {
   return html`<div class="vara"><h3>${t('vara.titulo')}</h3><p>${t('vara.f1')} ${hueco('denominador_previsto', 'vara.casos')} ${t('vara.f2')} ${hueco('disparos_esperados', 'vara.veces')}${t('vara.f3')} ${hueco('aciertos_minimos', 'vara.aciertos')} ${t('vara.f4')} ${hueco('falsos_positivos_max', 'vara.fallos')} ${t('vara.f5')}</p></div>`;
 }
 
+/** Los casos que la orden ha visto pasar. Cero casos no quiere decir que no hubiera hecho nada: se dice desde cuándo mira. */
+function Ensayo({ e, anonimo }) {
+  return html`<${Grupo} clase="ensayo" titulo=${t('ensayo.titulo')} nota=${e.desde && t('ensayo.desde', { dia: fechaLarga(e.desde) })}>
+    ${!e.se_apunta ? html`<p class="nota-pie izquierda">${t('ensayo.no_se_apunta')}</p>`
+      : e.casos.length ? html`<p class="nota-pie izquierda">${t('ensayo.habria', { hace: e.hace })}</p><${Casos} casos=${e.casos} anonimo=${anonimo} />`
+        : html`<p class="nota-pie izquierda">${t('ensayo.ninguno')}</p>`}
+    <${FaltanCasos} de=${e} />
+    ${e.sin_cita > 0 && html`<p class="nota-pie izquierda">${tn('ensayo.sin_cita', e.sin_cita)}</p>`}<//>`;
+}
+
 export function Regla({ id }) {
   const { sesion } = usaEstado();
   const r = usaDatos(`reglas/${encodeURIComponent(id)}`);
@@ -27,6 +37,8 @@ export function Regla({ id }) {
   const direccion = sesion?.yo.papel === 'direccion';
   // Lo que ha visto desde que está en marcha: solo lo pide quien puede subirla, y solo si el servidor dice qué cabe (`puede`).
   const visto = usaDatos(direccion && r.datos?.puede && r.datos.estado === 'activa' && !r.datos.prohibe && puede('escalon') ? `reglas/${encodeURIComponent(id)}/evidencia` : null).datos;
+  // Lo apuntado en silencio desde que está en marcha. En la demostración congelada no está.
+  const ensayo = usaDatos(r.datos?.estado === 'activa' && !r.datos.prohibe && puede('ensaya') && !(FUNCIONAL && !CONECTADA) ? `reglas/${encodeURIComponent(id)}/ensayo` : null);
   if (r.cargando) return html`<div class="pagina"><${Barra} padre="veta" /><${Cargando} /></div>`;
   if (!r.datos) return html`<div class="pagina"><${Barra} padre="veta" /><${Tropiezo} ...${r} /></div>`;
   const x = r.datos;
@@ -72,6 +84,8 @@ export function Regla({ id }) {
     ${prueba && !casos.length && !prueba.ocultos && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
     ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} anonimo=${direccion} accion=${(c) => !direccion && cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
     ${prueba && html`<${FaltanCasos} de=${prueba} />`}
+    ${ensayo.datos && html`<${Ensayo} e=${ensayo.datos} anonimo=${direccion} />`}
+    ${ensayo.error && html`<${Tropiezo} ...${ensayo} />`}
     ${cabe('parar') && html`<div class="regla-para"><${Boton} icono="para" ancho onClick=${para}>${t('regla.para')}<//><p class="nota-pie">${t('regla.para.nota')}</p></div>`}
     ${x.oficina && !direccion && html`<p class="nota-pie">${t('regla.de_oficina')}</p>`}
     <${Vendra} ids=${['tiempos', 'ensaya', 'reanuda']} />
