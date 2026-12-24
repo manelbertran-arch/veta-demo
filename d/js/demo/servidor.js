@@ -184,8 +184,7 @@ const RUTAS = [
   ['GET', 'reglas/:id/ensayo', ({ id }) => {
     const r = m.reglas.find((x) => x.regla === id);
     if (!r) throw noExiste();
-    const casos = r.casos.filter((c) => c.cita.fecha > r.dictada);
-    return { regla: id, desde: r.dictada, se_apunta: true, hace: r.hace, casos, ocultos: 0, sin_cita: 0 };
+    return { regla: id, desde: r.dictada, se_apunta: true, hace: r.hace, casos: r.ensayados ?? (r.veces ? r.casos : []), ocultos: 0, sin_cita: 0 };
   }],
   ['POST', 'reglas/:id/parar', ({ id }) => cambiaRegla(id, 'parada')],
   ['POST', 'reglas/:id/excepcion', ({ id }, c) => {

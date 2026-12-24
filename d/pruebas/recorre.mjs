@@ -153,6 +153,13 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
       await p.evaluate(() => { location.hash = 'hoy'; }); await p.waitForTimeout(40); await p.evaluate(() => { location.hash = 'habla'; }); await p.waitForSelector('.habla-ejemplos');
     }
   }
+  // Un caso sale una sola vez, y solo ensaya la orden que aún no trabaja.
+  if (version === 'completa' && papel === 'agente') for (const [regla, n] of [['volver', 3], ['dossier', 0]]) {
+    await ve(`regla-${regla}`);
+    const frases = await p.locator('.casos > li > p:first-of-type').allInnerTexts();
+    cierto(new Set(frases).size === frases.length, `${donde} · ${regla}: enseña dos veces el mismo caso`);
+    cierto(await p.locator('.ensayo .casos > li').count() === n, `${donde} · ${regla}: el ensayo no enseña ${n} casos`);
+  }
   const r = await p.evaluate(async (raiz) => ({ pedidas: [...(await import(`${raiz}js/nucleo/datos.js`)).pedidas], faltan: [...(await import(`${raiz}js/nucleo/texto.js`)).faltan] }), casa.url);
   for (const k of r.faltan) mal(`${donde}: falta la frase ${k}`);
   if (version === 'funcional') for (const x of r.pedidas) cierto(existe(x), `${donde}: ha pedido ${x}, que el servidor no tiene`);
