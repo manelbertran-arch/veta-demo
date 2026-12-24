@@ -157,6 +157,11 @@ const PUERTAS = [
   ['POST', 'reglas/:id/parar', 'para', deRegla],
   ['GET', 'reglas/:id/evidencia', 'escalon', (d) => ({ ...d, casos: aLaVista(d.casos) })],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
+  // Lo que ha apuntado en silencio. Un caso sin nombre ni texto no se pinta, pero se cuenta.
+  ['GET', 'reglas/:id/ensayo', 'ensaya', (d) => {
+    const casos = aLaVista(d.casos);
+    return { ...d, casos, ocultos: d.ocultos + d.casos.length - casos.length };
+  }],
   // Trae dos cosas: lo que no supe hacer de lo que me pediste (va con las órdenes) y lo aprendido (su propia capacidad).
   ['GET', 'aprendido', 'orden', (d) => ({ aprendido: d.aprendido.map(aprendido).filter((x) => x.texto), sin_entender: d.sin_entender.filter((x, i, xs) => xs.findIndex((y) => y.frase === x.frase) === i) })],
   ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta).filter((p) => p.casos.length) })],

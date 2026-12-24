@@ -181,6 +181,12 @@ const RUTAS = [
     return { regla: id, total: r.casos.length, casos: r.casos, sin_poder_mirar: 0 };
   }],
   ['POST', 'reglas/:id/activar', ({ id }) => cambiaRegla(id, 'activa')],
+  ['GET', 'reglas/:id/ensayo', ({ id }) => {
+    const r = m.reglas.find((x) => x.regla === id);
+    if (!r) throw noExiste();
+    const casos = r.casos.filter((c) => c.cita.fecha > r.dictada);
+    return { regla: id, desde: r.dictada, se_apunta: true, hace: r.hace, casos, ocultos: 0, sin_cita: 0 };
+  }],
   ['POST', 'reglas/:id/parar', ({ id }) => cambiaRegla(id, 'parada')],
   ['POST', 'reglas/:id/excepcion', ({ id }, c) => {
     const r = m.reglas.find((x) => x.regla === id);

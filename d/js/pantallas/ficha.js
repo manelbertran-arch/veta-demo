@@ -114,15 +114,21 @@ function Llamar({ id }) {
   const [ocupado, pon] = useState(false);
   const llama = async () => {
     if (demostracion()) return avisa(t('ficha.llamar.demo'));
+    // En ventana aparte: enviado desde la propia app, el `tel:` la deja sin responder a los toques. Y se abre en el
+    // mismo toque: si se espera a la respuesta, el teléfono la bloquea.
+    const ventana = window.open('', 'veta_llamada');
     pon(true);
     try {
       const { abrir, vale } = await pide('POST', `clientes/${encodeURIComponent(id)}/llamar`);
-      const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir });
+      const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir, target: ventana ? 'veta_llamada' : '_self' });
       f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'vale', value: vale }));
       document.body.append(f);
       f.submit();
       f.remove();
+      // El marcador no cambia la ventana: si sigue en blanco, sobra. Si el servidor puso una página de aviso, se queda.
+      setTimeout(() => { try { if (ventana.location.href === 'about:blank') ventana.close(); } catch { /* ya no está */ } }, 4000);
     } catch (e) {
+      ventana?.close();
       avisa(porQue(e), { tono: 'mal', segundos: 5 });
     }
     pon(false);
