@@ -54,6 +54,8 @@ export function Hoy() {
   if (hoy.cargando) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Cargando} /></div>`;
   if (!hoy.datos) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Tropiezo} ...${hoy} /></div>`;
 
+  // Lo que el servidor ya no sirve deja de estar oculto: si vuelve (lo dejado para mañana), se ve sin recargar.
+  for (const id of ocultas) if (!hoy.datos.tarjetas.some((x) => x.id === id)) ocultas.delete(id);
   const quedan = hoy.datos.tarjetas.filter((x) => !ocultas.has(x.id));
   const primera = quedan.find((x) => x.id === elegida) || quedan[0];
   const resto = quedan.filter((x) => x !== primera);

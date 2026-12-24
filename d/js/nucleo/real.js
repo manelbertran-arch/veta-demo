@@ -116,6 +116,7 @@ const PUERTAS = [
   ['POST', 'hoy/:id/enviado', 'whatsapp'],
   ['POST', 'hoy/:id/aprender', 'whatsapp'],
   ['POST', 'hoy/:id/estado', 'cierra'],
+  ['GET', 'hoy/hecho', 'hechas', ({ hechas }) => ({ hechas: hechas.map((x) => ({ ...x, texto: `${t(`hecho.${x.estado}`)} · ${x.texto}` })) })],
   ['GET', 'veta-hoy', 'cierra'],
   ['GET', 'leido', 'entra'],
 
