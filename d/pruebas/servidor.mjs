@@ -8,12 +8,14 @@
 // VETA_SIEMBRA permite usar otro programa de siembra.
 // VETA_APP_DIR permite servir otra copia de `d/` (para comprobar que la prueba falla si se rompe algo) y
 // VETA_FOTOS=<carpeta> guarda una foto de la pantalla en la que acaba cada comprobación.
+// VETA_ASGI (y PYTHONPATH) permiten arrancar el mismo servidor con un oído de mentira, que oye lo que ponga el fichero
+// VETA_OIDO (`!cae`: se cae; vacío: no entiende nada; sin fichero: no hay quien oiga). Sin ellos solo se prueba el oído que tenga.
 // Para añadir una comprobación: una línea `prueba(capacidad, papel, async (p) => …)` al final.
 import { createRequire } from 'node:module';
 import { execFileSync, execSync, spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdtempSync, openSync, readFileSync } from 'node:fs';
+import { mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +34,7 @@ if (!SERVIDOR || !process.env.DATABASE_URL) {
 }
 const PY = process.env.VETA_PYTHON || 'python3';
 const APP = process.env.VETA_APP_DIR || fileURLToPath(new URL('..', import.meta.url));
-const ENTORNO = { ...process.env, PYTHONPATH: SERVIDOR, PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
+const ENTORNO = { ...process.env, PYTHONPATH: [SERVIDOR, process.env.PYTHONPATH].filter(Boolean).join(':'), PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
 const python = (...args) => execFileSync(PY, args, { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 24 }).toString();
 const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(SERVIDOR, 'scripts/siembra_app.py'), ...args).trim().split('\n').pop());
 
@@ -46,7 +48,7 @@ const llega = (nombre, texto) => siembra('llega', mundo.org, nombre, texto);
 const puerto = await new Promise((ya) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ya(port)); }); });
 const diario = join(mkdtempSync(join(tmpdir(), 'veta-')), 'servidor.log');
 const salida = openSync(diario, 'w');
-const api = spawn(PY, ['-m', 'uvicorn', 'apps.api.main:app', '--host', '127.0.0.1', '--port', String(puerto)], { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', salida, salida] });
+const api = spawn(PY, ['-m', 'uvicorn', process.env.VETA_ASGI || 'apps.api.main:app', '--host', '127.0.0.1', '--port', String(puerto)], { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', salida, salida] });
 process.on('exit', () => api.kill());
 const URL_APP = `http://127.0.0.1:${puerto}/v/funcional/`;
 for (let i = 0; ; i++) {
@@ -79,7 +81,7 @@ const promesasVivas = (papel) => contactos(papel).filter(([, c]) => c.duena === 
 const esperan = (papel) => contactos(papel).filter(([, c]) => c.mensajes.at(-1).de === 'contact').map(([nombre, c]) => ({ nombre, ...c.mensajes.at(-1) }));
 
 // ── El navegador ─────────────────────────────────────────────────────────────────────────────
-const navegador = await playwright.chromium.launch();
+const navegador = await playwright.chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream'] }); // con un micrófono que pita, y que hay que permitir
 async function entra(papel) {
   const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
   const page = await contexto.newPage();
@@ -443,6 +445,113 @@ prueba('visita', 'agente', async (p) => {
   await p.ficha('Bru Ficticio');
   igual((await p.page.locator('.historia .visita strong').allTextContents()).map(plano), [t('ficha.visita.no', { piso: 'Ático' })], 'en su ficha');
   return 'Bru Ficticio, elegido a mano: visita que no se hizo';
+});
+
+prueba('voz', 'agente', async (p) => {
+  const { page } = p;
+  const nota = () => p.texto('.habla-cuerpo > .habla-nota');
+  const micro = page.getByRole('button', { name: t('habla.micro'), exact: true });
+  /** Graba un momento y espera a que el servidor conteste; devuelve lo que ha contestado. */
+  const graba = async () => {
+    await micro.click();
+    await page.locator('.fase-oye').waitFor();
+    exige((await p.texto('.habla-cuerpo')).includes(t('habla.toca_al_acabar')), 'no dice cómo se acaba');
+    await page.waitForTimeout(900);
+    if (!graba.foto) { graba.foto = true; await p.foto('voz-oye'); }
+    const contesta = page.waitForResponse((r) => /\/voz$/.test(new URL(r.url()).pathname), { timeout: 20000 });
+    await page.getByRole('button', { name: t('habla.listo'), exact: true }).click();
+    const r = await contesta;
+    await page.locator('.fase-espera').waitFor();
+    await p.quieta();
+    return { status: r.status(), ...(await r.json()) };
+  };
+  /** Un «no»: se dice cuál, y se puede escribir ahí mismo. */
+  const no = async (motivo) => {
+    const r = await graba();
+    p.esperaba(422);
+    igual([r.status, r.error?.motivo], [422, motivo], 'lo que contesta');
+    igual(await nota(), t(`error.${motivo}`), 'lo que se dice');
+    exige(await page.locator('#habla').evaluate((x) => x === document.activeElement), `${motivo}: no deja escribirlo`);
+  };
+
+  // Sin permiso para el micrófono, se escribe.
+  await p.habla('orden');
+  await page.context().clearPermissions();
+  await micro.click();
+  await page.locator('.fase-espera').waitFor();
+  await page.waitForFunction((x) => document.querySelector('.habla-cuerpo > .habla-nota')?.textContent === x, t('habla.sin_permiso'));
+  exige(await page.locator('#habla').isVisible(), 'sin permiso no deja escribir');
+  await page.context().grantPermissions(['microphone']);
+
+  // Lo que el micrófono de aquí no puede provocar: se manda a mano, y cada «no» tiene su frase.
+  const raros = await page.evaluate(async () => {
+    const { token } = JSON.parse(sessionStorage.veta_v_sesion);
+    const manda = async (x) => {
+      const cuerpo = new FormData();
+      cuerpo.append('audio', new Blob(x), 'voz');
+      return (await (await fetch('/api/v1/voz', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: cuerpo })).json()).error?.motivo;
+    };
+    return [await manda([]), await manda(['esto no es una grabación']), await manda(['OggS', new Uint8Array(15 * 1024 * 1024)])];
+  });
+  p.esperaba(422);
+  igual(raros, ['audio_vacio', 'formato_no_admitido', 'audio_grande'], 'los otros «no»');
+  for (const x of [...raros, 'audio_ilegible']) exige(textos[`error.${x}`], `falta la frase de ${x}`);
+
+  const oido = process.env.VETA_OIDO;
+  if (!oido) { await no('sin_voz'); return 'sin permiso y sin oído: se dice y se escribe (falta un oído para probar lo demás)'; }
+  const oye = (x) => (x == null ? rmSync(oido, { force: true }) : writeFileSync(oido, x));
+  oye(null); await no('sin_voz'); await p.foto('voz-sin_voz');
+  oye('!cae'); await no('voz_caida');
+  oye(''); await no('no_se_entiende');
+  oye('a'.repeat(2100)); await no('demasiado_largo');
+
+  // Lo oído se enseña, se puede cambiar, y no hay ninguna orden hasta que se manda.
+  const reglas = base().dictadas.length;
+  oye('Cuando prometa algo y no llegue en dos días, déjame escrito un mensage');
+  igual((await graba()).status, 200, 'pasarlo a texto');
+  igual(await page.inputValue('#habla'), 'Cuando prometa algo y no llegue en dos días, déjame escrito un mensage', 'lo oído, escrito');
+  igual(await nota(), t('habla.he_oido'), 'se pide mirarlo');
+  igual(base().dictadas.length, reglas, 'lo oído todavía no es una orden');
+  await p.foto('voz-oido');
+  const cuerpos = [];
+  page.on('request', (r) => r.url().endsWith('/reglas/dictar') && cuerpos.push(r.postDataJSON()));
+  await p.dice('Cuando prometa algo y no llegue en dos días, déjame escrito un mensaje');
+  igual(cuerpos.map((x) => [x.texto.endsWith('un mensaje'), typeof x.audio]), [[true, 'string']], 'va lo corregido, y que fue de viva voz');
+  igual(await page.locator('.habla-caso h2').textContent(), t('habla.entendido'), 'lo entiende como orden');
+  igual(base().dictadas.length, reglas + 1, 'ahora sí hay una orden por confirmar');
+  await p.foto('voz-entendida');
+
+  // Si la grabación ya no vale, se dice, y mandarlo otra vez funciona.
+  await p.habla('orden');
+  oye('Cuando prometa algo y no llegue en tres días, déjame escrito un mensaje');
+  await page.route('**/api/v1/voz', async (r) => { const de = await r.fetch(); await r.fulfill({ response: de, json: { ...(await de.json()), audio: 'v1.caducado' } }); });
+  await graba();
+  await page.press('#habla', 'Enter');
+  await page.waitForFunction((x) => document.querySelector('.habla-cuerpo > .habla-nota')?.textContent === x, t('error.audio_no_vale'));
+  p.esperaba(422);
+  await page.press('#habla', 'Enter');
+  await page.locator('.fase-dicho').waitFor();
+  igual(cuerpos.slice(1).map((x) => typeof x.audio), ['string', 'undefined'], 'la segunda vez va sin la grabación');
+  await page.unroute('**/api/v1/voz');
+
+  // Una visita, de viva voz.
+  await p.habla('visita');
+  oye('Vengo de ver el piso de Verdi. Le ha gustado la luz');
+  await graba();
+  await page.press('#habla', 'Enter');
+  await page.locator('.fase-dicho').waitFor();
+  exige((await p.texto('.habla-caso')).includes(t('habla.visita')), 'la visita dicha no se entiende');
+
+  // Cerrar a medias apaga el micrófono y no manda nada.
+  await p.habla('orden');
+  let mandadas = 0;
+  page.on('request', (r) => r.url().endsWith('/voz') && mandadas++);
+  await micro.click();
+  await page.locator('.fase-oye').waitFor();
+  await page.getByRole('button', { name: t('cerrar') }).click();
+  await p.quieta();
+  igual(mandadas, 0, 'cerrar a medias no manda la grabación');
+  return 'sin permiso, cuatro «no» dichos, lo oído a la vista antes de usarse, y sin la grabación si caduca';
 });
 
 prueba('informe', 'agente', async (p) => {

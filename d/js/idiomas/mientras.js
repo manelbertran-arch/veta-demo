@@ -13,7 +13,6 @@ export default {
   'ficha.contar': ['recordatorio', 'Contar una visita', 'Explica una visita', 'Tell me about a viewing'],
   'habla.titulo': ['entiende_sola', '¿Qué es?', 'Què és?', 'What is it?'],
   'habla.nota_corta': ['entiende_sola', 'Dímelo antes y te entiendo a la primera.', 'Digues-m’ho abans i t’entenc a la primera.', 'Tell me first and I’ll get it right away.'],
-  'habla.sin_voz': ['voz', 'Todavía no te oigo. Escríbelo, o dicta con el micrófono de tu teclado.', 'Encara no et sento. Escriu-ho, o dicta amb el micròfon del teclat.', 'I can’t hear you yet. Write it, or dictate with your keyboard’s microphone.'],
   'habla.orden.lista': ['tiempos', 'En marcha. Cuando pase, te lo dejo escrito.', 'En marxa. Quan passi, t’ho deixo escrit.', 'It’s on. When it happens, I’ll leave it written for you.'],
   'habla.no_se_hacer': ['entiende_sola', 'No la he entendido entera', 'No l’he entesa sencera', 'I didn’t get all of it'],
   'habla.no_se_hacer.nota': ['entiende_sola', 'A medias no la doy por buena. Dímela de otra forma o elige de qué va.', 'A mitges no la dono per bona. Digues-me-la d’una altra manera o tria de què va.', 'I won’t take it half understood. Say it another way or choose what it’s about.'],

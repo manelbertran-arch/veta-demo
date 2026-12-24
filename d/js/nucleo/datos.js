@@ -41,6 +41,7 @@ export async function pide(metodo, ruta, cuerpo) {
 
 async function alServidor(metodo, ruta, cuerpo) {
   apunta(metodo, ruta);
+  const audio = cuerpo instanceof FormData; // una grabación va tal cual: el navegador le pone su cabecera
   if (demo) return demo.atiende(metodo, ruta, cuerpo, estado);
   let r;
   try {
@@ -48,11 +49,11 @@ async function alServidor(metodo, ruta, cuerpo) {
       method: metodo,
       headers: {
         'Accept-Language': estado.idioma, // el que se ha elegido en la app, no el del navegador
-        ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
+        ...(cuerpo && !audio ? { 'Content-Type': 'application/json' } : {}),
         ...(estado.sesion ? { Authorization: `Bearer ${estado.sesion.token}` } : {}),
       },
-      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-      keepalive: metodo !== 'GET',
+      body: audio ? cuerpo : cuerpo ? JSON.stringify(cuerpo) : undefined,
+      keepalive: metodo !== 'GET' && !audio, // una grabación no cabe en lo que se manda al cerrar
       cache: 'no-store',
     });
   } catch {

@@ -173,6 +173,7 @@ const RUTAS = [
     ].map((h) => ({ ...h, cita: segun(h.cita, id, s) })).sort((a, b) => a.fecha.localeCompare(b.fecha));
     return { cliente: id, nombre: c.nombre, hechos, sin_fecha: 0 };
   }],
+  ['POST', 'voz', () => { throw falla('datos_mal', 'Ahora no puedo pasar la voz a texto. Escríbelo.', 'sin_voz'); }],
   ['GET', 'clientes/:id/informe', ({ id }, _, s) => {
     const { nombre } = suyo(id, s);
     const visitas = visitasA(id);

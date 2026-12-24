@@ -141,6 +141,7 @@ const PUERTAS = [
   // El texto trae a veces el código interno de una visita: fuera de la vista, y entonces solo se copia (lo que se deja en Hoy lo llevaría).
   ['GET', 'clientes/:id/informe', 'informe', (d) => ({ ...d, borrador: d.borrador && d.borrador.replace(CODIGO, ''), entero: !d.borrador?.match(CODIGO) })],
   ['POST', 'clientes/:id/informe', 'informe'],
+  ['POST', 'voz', 'voz'],
   ['POST', 'visitas', 'visita', visita, (c) => ({ ocurrida: 'si', consentimiento: false, ...c })],
   ['POST', 'reglas/dictar', 'orden', entendida],
   ['POST', 'reglas/dictadas/:id/corregir', 'orden', entendida],

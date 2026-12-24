@@ -10,8 +10,6 @@ export const CONECTADA = !consulta.has('demo') && (location.pathname.startsWith(
 export const FUNCIONAL = CONECTADA || raiz.dataset.version === 'funcional';
 /** Con ?todo se prueban también las puertas que están a punto de abrirse. */
 const TODO = consulta.has('todo');
-/** Veta ya lo hace, pero su ruta aún no está escrita: ni con ?todo se abre. Cuando la tenga, se quita de aquí. */
-const SIN_RUTA = ['voz'];
 /** Dónde está la otra versión (`data-otra` en la página). Sin ella, no hay enlace. */
 export const OTRA = raiz.dataset.otra || null;
 /** La carpeta de la app: las dos páginas comparten imágenes. */
@@ -21,5 +19,5 @@ export const RAIZ = new URL('../../', import.meta.url).href;
 export function puede(id) {
   const x = capacidad(id);
   if (!x) throw new Error(`No conozco la capacidad «${id}»`);
-  return !FUNCIONAL || x.estado === 'funciona' || (TODO && x.estado === 'conectar' && !SIN_RUTA.includes(id));
+  return !FUNCIONAL || x.estado === 'funciona' || (TODO && x.estado === 'conectar');
 }
