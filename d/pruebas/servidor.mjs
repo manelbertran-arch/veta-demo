@@ -53,8 +53,9 @@ for (let i = 0; ; i++) {
 }
 
 // ── Utilidades ───────────────────────────────────────────────────────────────────────────────
-/** La frase de la app tal como se lee en castellano. */
-const t = (clave, datos = {}) => Object.entries(datos).reduce((s, [k, v]) => s.replace(`{${k}}`, v), clave.startsWith('mientras.') ? mientras[clave.slice(9)][1] : (textos[clave] || mientras[clave].slice(1))[0]);
+/** La frase de la app tal como se lee: en castellano, salvo mientras una prueba cambia de idioma (0 es, 1 ca, 2 en). */
+let lengua = 0;
+const t = (clave, datos = {}) => Object.entries(datos).reduce((s, [k, v]) => s.replace(`{${k}}`, v), clave.startsWith('mientras.') ? mientras[clave.slice(9)][lengua + 1] : (textos[clave] || mientras[clave].slice(1))[lengua]);
 const exige = (cierto, que) => { if (!cierto) throw new Error(que); };
 const igual = (visto, hay, que) => exige(JSON.stringify(visto) === JSON.stringify(hay), `${que}\n      en pantalla: ${JSON.stringify(visto)}\n      en la base:  ${JSON.stringify(hay)}`);
 const plano = (s) => s.replace(/\s+/g, ' ').trim();
@@ -441,6 +442,7 @@ prueba('visita', 'agente', async (p) => {
 
 const EJEMPLO = 'Cuando alguien pida una valoración, prepárale el dossier';
 const OTRA_FRASE = 'Cuando prometa algo y no llegue en dos días, déjame escrito un mensaje';
+const VENDER = 'Cuando alguien quiera vender, déjame escrito un mensaje.';
 for (const papel of ['agente', 'direccion']) {
   prueba('orden', papel, async (p) => {
     const reglas = () => base().ordenes.length;
@@ -449,29 +451,35 @@ for (const papel of ['agente', 'direccion']) {
     const nuevos = () => intentos().slice(desde);
     const n = reglas();
 
-    // Lo que no entiende lo dice, con dos que sí entiende a un toque.
+    // Los ejemplos: solo lo que entiende y no tiene ya. La valoración la cubre una orden de la oficina.
     await p.habla('orden');
+    igual(await p.page.locator('.habla-ejemplos button').allTextContents(), [OTRA_FRASE], 'los ejemplos, sin repetir una orden puesta');
+    exige(!/toda la oficina/.test((await p.texto('.habla')).replace(t('habla.nota.direccion'), '')), 'promete una orden para toda la oficina');
+
+    // Lo que no entiende entero lo dice y no lo guarda a medias; se cambia la frase o se elige de qué va.
     await p.dice('Que nadie escriba a un cliente después de las ocho');
     p.esperaba(422);
     const no = await p.texto('.habla-caso');
-    for (const x of [t('habla.no_se_hacer'), t('mientras.habla.no_se_hacer.nota'), EJEMPLO, OTRA_FRASE]) exige(no.includes(x), `ante lo que no entiende no se lee «${x}»`);
+    for (const x of [t('mientras.habla.no_se_hacer'), t('mientras.habla.no_se_hacer.nota'), t('habla.de_que_va'), 'Vender']) exige(no.includes(x), `ante lo que no entiende no se lee «${x}»`);
     igual([nuevos(), reglas()], [[], n], 'no ha quedado nada por confirmar');
     await p.foto('orden-no_la_entiende');
 
+    igual(await p.page.locator('.habla-acciones .boton-oro').allTextContents(), [t('habla.cambio_frase')], 'la acción principal');
+
     // Dictar no crea nada.
-    await p.page.locator('.habla-ejemplos button', { hasText: EJEMPLO }).click();
+    await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();
     await p.page.locator('.entendido').waitFor();
     await p.quieta();
     const entendido = await p.texto('.entendido');
-    exige(entendido.includes('pidió valoración') && entendido.includes('dossier'), `no enseña cómo la ha entendido: «${entendido}»`);
-    igual([nuevos(), reglas()], [[[EJEMPLO, 'pendiente_confirmacion']], n], 'dictada y sin crear');
+    exige(/^Cuando .*quiere vender Antes miro .* Entonces Preparar un seguimiento$/.test(entendido), `no enseña cómo la ha entendido: «${entendido}»`);
+    igual([nuevos(), reglas()], [[[VENDER, 'pendiente_confirmacion']], n], 'dictada y sin crear');
     await p.foto('orden-entendida');
 
     // Cambiar la frase corrige la que había, no deja dos.
     await p.page.getByRole('button', { name: t('habla.no_es_eso') }).click();
     await p.page.getByRole('button', { name: t('habla.cambio_frase') }).click();
     await p.dice(OTRA_FRASE);
-    igual([nuevos(), reglas()], [[[EJEMPLO, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
+    igual([nuevos(), reglas()], [[[VENDER, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
 
     exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/confirmar$/)) === 200, 'confirmar no ha ido bien');
     igual(await p.texto('.habla-hecho h1'), t('habla.guardada.sin'), 'dice que queda guardada y sin poner en marcha');
@@ -497,6 +505,52 @@ for (const papel of ['agente', 'direccion']) {
     return '422 explicado · dictada, corregida y confirmada (por activar, suya) · dos descartadas';
   });
 }
+
+// Manda el idioma elegido en la app, no el del navegador (que aquí va en castellano): se entiende y se contesta en él.
+prueba('ordenes_idiomas', 'agente', async (p) => {
+  const dice = [
+    ['Castellano', 'es', [EJEMPLO, 'Alguien pide una valoración', 'Preparar el envío del dossier'], [OTRA_FRASE, 'Prometes algo a un cliente y en 2 días no consta que se haya cumplido']],
+    ['Català', 'ca', ['Quan algú demani una valoració, prepara-li el dossier', 'Algú demana una valoració', 'Preparar l’enviament del dossier'], [textos['habla.ej.orden.promesa'][1], 'Promets una cosa a un client i en 2 dies no consta que s’hagi complert']],
+    ['English', 'en', ['When someone asks for a valuation, prepare the dossier', 'Someone asks for a valuation', 'Prepare the dossier to be sent'], [textos['habla.ej.orden.promesa'][2], 'You promise a client something and after 2 days there’s no record it was done']],
+  ];
+  const mandados = new Set();
+  const mira = async (r) => { if (r.url().includes('/api/v1/')) mandados.add((await r.allHeaders())['accept-language']); };
+  const cambia = async (nombre) => { await p.va('cuenta'); await p.page.getByRole('radio', { name: nombre, exact: true }).click(); await p.quieta(); };
+  try {
+    for (const [i, [nombre, sigla, ...frases]] of dice.entries()) {
+      await cambia(nombre);
+      lengua = i;
+      mandados.clear();
+      p.page.on('request', mira);
+      for (const [frase, ...espera] of frases) {
+        await p.habla('orden');
+        await p.dice(frase);
+        const visto = await p.texto('.habla-caso');
+        for (const x of [t('habla.entendido'), ...espera]) exige(visto.includes(x), `${nombre}: ante «${frase}» no se lee «${x}» («${visto}»)`);
+        exige(!/PROH|FORBIDS|(Cuando|Quan|When) (cuando|quan|when)/i.test(visto), `${nombre}: repite un rótulo o grita: «${visto}»`);
+        if (frase === frases[0][0]) await p.foto(`idioma-${sigla}`);
+        await p.manda(p.page.getByRole('button', { name: t('habla.dejalo') }), /\/descartar$/);
+      }
+      // Las órdenes que ya había también se leen en el idioma de la app.
+      await p.va('veta');
+      await p.page.locator('.regla-fila button', { hasText: 'dossier' }).first().click();
+      await p.quieta();
+      exige((await p.texto('.regla .entendido')).includes(frases[0][1]), `${nombre}: la orden guardada no se lee en su idioma`);
+      // Y lo que no entiende, también lo dice en él.
+      await p.habla('orden');
+      await p.dice(['¿Y si llueve el martes?', 'I si plou dimarts?', 'What if it rains on Tuesday?'][i]);
+      p.esperaba(422);
+      exige((await p.texto('.habla-caso')).includes(t('mientras.habla.no_se_hacer')), `${nombre}: no dice que no la ha entendido`);
+      p.page.off('request', mira);
+      igual([...mandados], [sigla], `${nombre}: el idioma que va en las peticiones`);
+    }
+  } finally {
+    p.page.off('request', mira);
+    await cambia('Castellano');
+    lengua = 0;
+  }
+  return 'valoración y promesa entendidas y contadas en castellano, català y English · cabecera es, ca, en con el navegador en castellano';
+});
 
 prueba('equipo', 'direccion', async (p) => {
   await p.va('hoy');

@@ -10,7 +10,7 @@ import { Hilo } from '../piezas/veta.js';
 import { Vendra } from '../piezas/vendra.js';
 import { PASOS } from './veta.js';
 
-export const Entendido = ({ e }) => html`<dl class="entendido">${[['cuando', e.cuando], ['comprueba', e.comprueba], ['hace', e.hace], ['excepto', (e.excepto || []).map((x) => x.nombre || x.texto || x).join(', ') || null]]
+export const Entendido = ({ e }) => html`<dl class="entendido">${[['cuando', e.cuando], ['comprueba', e.comprueba], ['hace', e.hace], ['excepto', (e.excepto || []).map((x) => x.nombre || x.texto || x).join(', ') || null], ['ademas', (e.ademas || []).join('. ') || null]]
   .filter(([, v]) => v).map(([k, v]) => html`<div key=${k}><dt>${t(`regla.${k}`)}</dt><dd>${v}</dd></div>`)}</dl>`;
 
 /** Lo que se espera de una regla antes de ponerla en marcha: una frase con cuatro huecos ya rellenos. Cambia `de`. */

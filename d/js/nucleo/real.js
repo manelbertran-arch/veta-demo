@@ -1,7 +1,7 @@
 // El único sitio que conoce el servidor de verdad: sus rutas, sus códigos, sus frases cerradas y sus nulos.
 // Traduce entre su contrato y el de la app, así que las pantallas son las mismas en las dos versiones.
 // Cada puerta dice de qué capacidad es: si esa capacidad no está abierta, la petición no llega a salir.
-import { t, tn, enMasculino, dia, elDia, hora, sinComillas, hay } from './texto.js';
+import { t, tn, mayus, enMasculino, dia, elDia, hora, sinComillas, hay } from './texto.js';
 import { puede } from './version.js';
 
 // ── Lo que dice, dicho como lo diría Veta. Lo que no conozco, no lo afirmo. ──────────────────
@@ -47,13 +47,29 @@ const respuesta = (d) => {
     respuestas: reglas ? [] : d.respuestas.map((r) => ({ ...caso(r), texto: DICE[d.intencion]?.(r.texto) || '' })),
   };
 };
-const entendida = ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: { ...e, excepto: e.excepto || [] } });
 // De una regla solo se ofrece lo que hoy se puede mandar, y si una parte llega como código suyo y no como frase, se calla.
 const PIDE = { confirmar: ['orden', 'para'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], subir: ['escalon'] };
-const enCristiano = (s) => (s && !/[_{}]|^—$/.test(s) ? s : null);
-const deRegla = (r) => ({
-  ...r, probada: r.prueba === 'probada' ? true : null, excepto: r.excepto || [],
+// Sus frases llegan enteras y en el idioma de la app; el rótulo de cada fila ya dice «Cuando», «Antes miro» y «Entonces».
+const ROTULO = /(^|[.] )(?:cuando|quan|when|antes miro|abans miro|first i check(?: that)?) (.)/gi;
+const NO_SABE = /[_{}]|^—$|^(no sé (contar|explicar)|i can['’]t describe)/i;
+const enCristiano = (s) => {
+  if (!s || NO_SABE.test(s)) return null;
+  const x = s.replace(ROTULO, (_, antes, c) => antes + c.toUpperCase()).replace(/^(PROHÍBE|PROHIBEIX|FORBIDS): /, (_, v) => (v === 'FORBIDS' ? 'don’t ' : 'no ')).replace(/[.]$/, '').replace(/'/g, '’');
+  return mayus(x);
+};
+// Lo que queda fuera: un cliente (sin decir cuál, porque el servidor no lo dice) o una condición.
+const FUERA = /^(no incluir a un cliente|no incloure un client|leave out a client)/;
+const salvo = (xs) => {
+  const clientes = xs.filter((x) => FUERA.test(x)).length;
+  return clientes ? [tn('regla.excepto.cliente', clientes)] : [];
+};
+const partes = (r) => ({
   cuando: enCristiano(r.cuando), comprueba: enCristiano(r.comprueba), hace: enCristiano(r.hace),
+  excepto: salvo(r.excepto || []), ademas: (r.excepto || []).filter((x) => !FUERA.test(x)).map(enCristiano).filter(Boolean),
+});
+const entendida = ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: partes(e) });
+const deRegla = (r) => ({
+  ...r, ...partes(r), probada: r.prueba === 'probada' ? true : null,
   puede: r.puede && r.puede.filter((g) => PIDE[g]?.every((capacidad) => puede(capacidad))),
 });
 // De la historia solo entra lo que es un hecho: visitas, lo prometido y el primer mensaje. Sus señales, estados y

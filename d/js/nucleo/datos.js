@@ -47,6 +47,7 @@ async function alServidor(metodo, ruta, cuerpo) {
     r = await fetch(BASE + ruta, {
       method: metodo,
       headers: {
+        'Accept-Language': estado.idioma, // el que se ha elegido en la app, no el del navegador
         ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
         ...(estado.sesion ? { Authorization: `Bearer ${estado.sesion.token}` } : {}),
       },

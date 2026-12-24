@@ -1,6 +1,6 @@
 // Habla: una orden, una pregunta, una visita o un recordatorio. Veta dice qué ha entendido antes de guardar nada.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t, tn, elDia, hora, porQue } from '../nucleo/texto.js';
+import { t, tn, elDia, hora, mayus, porQue } from '../nucleo/texto.js';
 import { pide, usaDatos, gesto, refresca } from '../nucleo/datos.js';
 import { CONECTADA, OTRA, puede } from '../nucleo/version.js';
 import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
@@ -45,6 +45,11 @@ function usaVoz({ idioma, alOir, alAcabar, alFallar }) {
 let porDictar = null;
 export const dictaAlAbrir = (frase) => { porDictar = frase; };
 
+/** Lo que entiende solo con la frase: [tema, ejemplo, cómo se reconoce una orden que ya lo hace]. */
+const ENTIENDE = [['pidio_valoracion', 'habla.ej.orden.ya', /valora|valua|tasaci|taxaci/i], ['promesa', 'habla.ej.orden.promesa', /prom[eèi][stm]/i]];
+/** Lo que entiende si además se le dice de qué va. */
+const TEMAS = ['intencion_venta_directa', 'mudanza_traslado', 'herencia_divorcio_cambio_vital', 'menciona_hipoteca_carestia'];
+
 const DE_HABLA = ['visita', 'orden', 'recordatorio', 'voz', 'entiende_sola', 'tiempos', 'ordenes_idiomas'];
 export const Habla = (x) => (puede('orden') ? html`<${Conversa} ...${x} />` : html`<${Pronto} />`);
 
@@ -74,6 +79,8 @@ function Conversa({ id, extra }) {
   const sola = puede('entiende_sola');
   const [tipo, ponTipo] = useState(sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
   // Una visita contada desde aquí no sabe de quién es: se ofrece decirlo. Sin cliente no sale en ninguna ficha.
+  // Los ejemplos salen de lo que entiende sin ayuda, y no repiten una orden que ya tiene.
+  const puestas = usaDatos(!sola && tipo === 'orden' && puede('ordenes') ? 'reglas' : null);
   const mios = usaDatos(!sola && !cliente && tipo === 'visita' ? 'clientes' : null);
   const eligeAntes = !sola && !tipo;
   const campo = useRef(null);
@@ -108,7 +115,7 @@ function Conversa({ id, extra }) {
   const denuevo = (conTexto = '') => { ponTurno(null); ponNota(null); ponTexto(conTexto); ponFase('espera'); };
 
   /** Mira lo que has dicho. `como` es la corrección de la persona: manda más que lo que adivine Veta. */
-  async function entiende(frase, como) {
+  async function entiende(frase, como, tema) {
     const limpia = frase.trim();
     if (!limpia) return;
     ponTexto(limpia);
@@ -121,7 +128,7 @@ function Conversa({ id, extra }) {
       const x = { frase: limpia, ...h };
       if (x.intencion === 'orden')
         try {
-          x.orden = await pide('POST', pendiente.current ? dictada('corregir') : 'reglas/dictar', { texto: limpia, ...(clase ? { clase } : {}) });
+          x.orden = await pide('POST', pendiente.current ? dictada('corregir') : 'reglas/dictar', { texto: limpia, ...(tema || clase ? { clase: tema || clase } : {}) });
           pendiente.current = x.orden.orden;
         } catch (e) { if (e.motivo !== 'no_la_entiendo') throw e; x.intencion = 'no_se_hacer'; }
       else descarta();
@@ -165,16 +172,21 @@ function Conversa({ id, extra }) {
     termina('habla.recuerdo.listo', ['hoy'], { dia: elDia(turno.recordatorio.cuando) });
   };
 
+  const reescribe = () => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); };
+  const vivas = (puestas.datos?.reglas || []).filter((r) => r.estado !== 'parada').map((r) => r.frase);
+  const libres = puestas.cargando ? [] : ENTIENDE.filter(([, , ya]) => !vivas.some((f) => ya.test(f)));
+  /** De qué puede ir una orden: cada tema trae una frase que entiende entera. */
+  const temas = [...libres.map(([c, clave]) => [c, t(clave)]), ...TEMAS.map((c) => [c, t('ensename.idea', { cuando: t(`cuando.${c}`) }), c])];
   // Sin intención entendida las opciones se ven solas; acertando, caben en una línea.
   const NoEsEso = ({ salvo }) => html`<div class="no-es-eso">${salvo && html`<button type="button" class="no-es-eso-abre" aria-expanded=${otros} onClick=${() => ponOtros(!otros)}>${t('habla.no_es_eso')}<${Icono} de="baja" tam="16" /></button>`}${(otros || !salvo) && html`<div>${[['orden', 'habla.es_orden'], ['pregunta', 'habla.es_pregunta'], ['visita', 'habla.es_visita'], ['recordatorio', 'habla.es_recuerdo']]
     .filter(([k]) => k !== salvo && (k !== 'recordatorio' || puede('recordatorio')) && !(direccion && (k === 'visita' || k === 'pregunta'))).map(([k, c]) => html`<button type="button" key=${k} onClick=${() => corrige(k)}>${t(c)}</button>`)}
-    <button type="button" onClick=${() => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); }}>${t('habla.cambio_frase')}</button></div>`}</div>`;
+    <button type="button" onClick=${reescribe}>${t('habla.cambio_frase')}</button></div>`}</div>`;
   const Dicho = () => html`<p class="habla-frase">«${turno.frase}»</p>`;
 
   const dicho = {
     orden: () => html`<${Dicho} /><h2>${t(turno.orden.prohibe ? 'habla.limite' : 'habla.entendido')}</h2><${Entendido} e=${turno.orden.entendido} /><${NoEsEso} salvo="orden" />`,
     no_se_hacer: () => html`<${Dicho} /><h2>${t('habla.no_se_hacer')}</h2><p class="habla-nota">${t('habla.no_se_hacer.nota')}</p>
-      ${!sola && html`<div class="habla-ejemplos">${['habla.ej.orden.ya', 'habla.ej.orden.promesa'].map((k) => html`<button type="button" key=${k} onClick=${() => entiende(t(k), 'orden')}>${t(k)}</button>`)}</div>`}<${NoEsEso} salvo="orden" />`,
+      ${!sola && html`<div class="no-es-eso habla-temas"><h3>${t('habla.de_que_va')}</h3><div>${temas.map(([k, frase, c]) => html`<button type="button" key=${k} onClick=${() => entiende(frase, 'orden', c)}>${mayus(t(`tema.${k}`))}</button>`)}</div></div>`}${(sola || !direccion) && html`<${NoEsEso} salvo="orden" />`}`,
     pregunta: () => html`<${Dicho} /><${Respuesta} datos=${turno.respuesta} /><${NoEsEso} salvo="pregunta" />`,
     pregunta_direccion: () => html`<${Dicho} /><h2>${t('habla.direccion')}</h2><p class="habla-nota">${t('habla.direccion.nota')}</p>`,
     visita: () => {
@@ -198,11 +210,11 @@ function Conversa({ id, extra }) {
   // Lo que se puede hacer ahora, siempre abajo y siempre como mucho dos botones.
   const otra = [t(turno?.intencion === 'pregunta' ? 'habla.otra_pregunta' : 'habla.otra'), () => denuevo()];
   const acciones = fase === 'dicho'
-    ? { orden: [[t('habla.si'), confirma, 'hecho'], [t('habla.dejalo'), () => { descarta(); denuevo(); }]], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: [[t('habla.vale'), guardaRecuerdo, 'hecho']] }[turno.intencion] || [null, otra]
+    ? { orden: [[t('habla.si'), confirma, 'hecho'], [t('habla.dejalo'), () => { descarta(); denuevo(); }]], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: [[t('habla.vale'), guardaRecuerdo, 'hecho']], no_se_hacer: !sola && [[t('habla.cambio_frase'), reescribe], otra] }[turno.intencion] || [null, otra]
     : fase === 'casos' ? [[t('habla.activa'), activa, 'hecho'], [t('habla.ahora_no'), () => termina('habla.guardada', ['regla', turno.regla])]]
     : fase === 'hecho' ? [turno.ir && [t(`habla.ver.${turno.ir[0]}`), () => ve(...turno.ir)], otra] : null;
 
-  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.vender'), t('habla.ej.prometido')], orden: [t('habla.ej.orden.ya')] };
+  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.vender'), t('habla.ej.prometido')], orden: libres.map(([, clave]) => t(clave)) };
   const ejemplos = !sola && !leccion ? DE_TIPO[tipo] || [] : leccion ? leccion.ideas || [] : direccion ? [t('habla.ej.limite'), t('habla.ej.orden'), t('habla.ej.recuerdo')]
     : cliente ? [t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }), t('habla.ej.pregunta_de', { nombre: primero(ficha.datos?.nombre) })]
     : [t('habla.ej.orden'), t('habla.ej.pregunta'), t('habla.ej.visita'), t('habla.ej.recuerdo')];

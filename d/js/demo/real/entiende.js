@@ -21,10 +21,10 @@ const MENSAJE = L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', '
 
 export function interpreta(texto, clase) {
   const s = llano(texto);
-  const escribe = /(mand|envi|escrib|escri|prepar|dejame|deixa|write|send|leave)/.test(s);
+  const escribe = /(mand|envi|escrib|escri|prepar|dejame|deixa|recorda|recuerda|write|send|leave|remind)/.test(s);
   // Lo que no sé leer, no lo doy por entendido: una hora, una semana, una excepción.
   if (!escribe || /(\bhora|\bhour|las ocho|les vuit|after eight|semana|setmana|week|menos (los|las|a|con)|excepte|except )/.test(s)) return null;
-  if (/(promet|promis)/.test(s) && /(no (me |ha )?lleg|no (m )?arrib|not? arriv)/.test(s))
+  if (/(promet|promes|promis)/.test(s) && /(no (me |ha )?lleg|no (m )?arrib|not? arriv|hasn t arriv|doesn t arriv)/.test(s))
     return {
       clase: 'promesa', prohibe: false,
       cuando: L('Prometes algo y no llega a tiempo', 'Promets una cosa i no arriba a temps', 'You promise something and it doesn’t arrive in time'),
