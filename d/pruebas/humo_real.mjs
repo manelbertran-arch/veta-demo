@@ -19,4 +19,5 @@ for (const f of ['A los que pidan valoración, mándales el dossier al día sigu
 for (const f of ['¿Quién ha preguntado por una terraza?','¿Qué le prometí a Elena?','¿Quién habla de la hipoteca?','¿Quién busca en Sants?']) { const x = p('preguntas', { texto: f }); console.log(f, '→', x.titular, x.respuestas.map(y=>y.nombre).join(', ')) }
 console.log(JSON.stringify(p('visitas/leer', { dictado: 'Vengo de ver el piso de Verdi con Jordi. Le ha gustado la luz, pero le frena el baño. Le mando el plano el jueves' })));
 console.log(JSON.stringify(g('decisiones', D).decisiones.map(x=>[x.nombre,x.linea])), p('decisiones/toni/asignar', { a: 'marc' }, D), g('decisiones', D).abiertas);
+console.log('evidencia', JSON.stringify(['hipoteca', 'venta'].map((x) => { const e = g(`reglas/${x}/evidencia`, D); return [x, e.casos.length, e.ocultos, e.puede, e.motivo]; })), p('reglas/venta/peldano', { paso: 3 }, D).paso);
 console.log(JSON.stringify(g('vigilo').cosas.map(x=>[x.clase,x.nombre,x.dias,x.vencida])), CENSO.length);

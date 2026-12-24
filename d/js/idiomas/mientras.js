@@ -18,7 +18,6 @@ export default {
   'habla.no_se_hacer': ['entiende_sola', 'No la he entendido entera', 'No l’he entesa sencera', 'I didn’t get all of it'],
   'habla.no_se_hacer.nota': ['entiende_sola', 'A medias no la doy por buena. Dímela de otra forma o elige de qué va.', 'A mitges no la dono per bona. Digues-me-la d’una altra manera o tria de què va.', 'I won’t take it half understood. Say it another way or choose what it’s about.'],
   'reglas.ninguna': ['orden', 'Todavía no hay ninguna.', 'Encara no n’hi ha cap.', 'There are none yet.'],
-  'regla.siguiente': ['escalon', 'El siguiente todavía no se aprueba desde aquí.', 'El següent encara no s’aprova des d’aquí.', 'The next step can’t be approved from here yet.'],
   'regla.veces_1': ['ensancha', 'ha pasado una vez', 'ha passat una vegada', 'has come up once'],
   'regla.veces_n': ['ensancha', 'ha pasado {n} veces', 'ha passat {n} vegades', 'has come up {n} times'],
   'regla.desde_entonces_1': ['ensancha', 'Desde entonces ha pasado una vez.', 'Des de llavors ha passat una vegada.', 'It has come up once since.'],

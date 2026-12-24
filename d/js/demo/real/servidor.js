@@ -94,16 +94,23 @@ const reglasDe = (s) => m.reglas.filter((r) => (r.duena === quienMira(s) || r.of
 const manda = (r, s) => r.duena === quienMira(s);
 const puede = (r, s) => (!manda(r, s) || r.estado === 'parada' ? [] : {
   por_confirmar: ['confirmar', 'parar'], por_activar: ['probar', ...(r.prueba === 'probada' ? ['activar'] : []), 'excepcion', 'parar'],
-  activa: ['probar', 'excepcion', 'parar', ...(deDireccion(s) && r.paso && r.paso < 4 ? ['subir'] : [])],
+  activa: ['probar', 'excepcion', 'parar', ...(deDireccion(s) && r.paso && !visto(r, s).motivo ? ['subir'] : [])],
 }[r.estado]);
-const casosDe = (r, s) => {
+const casosDe = (r, de) => {
   const casos = [];
-  for (const c of suyos(s)) {
+  for (const c of de) {
     if (r.excepto.includes(c.nombre)) continue;
     const x = [...m.mensajes[c.id]].reverse().find((y) => y.de === (r.clase === 'promesa' ? 'agente' : 'contacto') && FAMILIAS[r.clase].test(llano(y.texto)));
     if (x) casos.push({ cliente: c.id, nombre: c.nombre, cita: cita(c.id, x), de: x.de });
   }
   return casos.sort((a, b) => b.cita.fecha.localeCompare(a.cita.fecha));
+};
+/** Lo que ha hecho saltar una orden en marcha, y qué le falta para subir (nada, si `motivo` es null). */
+const visto = (r, s) => {
+  const casos = casosDe(r, Object.values(m.clientes).filter((c) => r.oficina || c.lleva === r.duena));
+  const suyosYa = casos.filter((x) => m.clientes[x.cliente].lleva === quienMira(s));
+  const ocultos = casos.length - suyosYa.length;
+  return { casos: suyosYa, ocultos, motivo: r.paso >= 4 ? 'tope' : r.estado !== 'activa' ? 'sin_activar' : ocultos ? 'casos_ocultos' : null };
 };
 const reglaSuya = (id, s) => halla(m.reglas, (r) => r.regla === id && manda(r, s));
 const enLista = (r) => solo(r, 'regla', 'frase', 'dictada', 'paso', 'estado', 'prohibe', 'veces', 'oficina');
@@ -197,7 +204,7 @@ const RUTAS = [
   ['POST', 'reglas/:id/probar', ({ id }, _, s) => {
     const r = reglaSuya(id, s);
     r.prueba = 'probada';
-    const casos = casosDe(r, s);
+    const casos = casosDe(r, suyos(s).filter((c) => !deNadie(c.id, s)));
     return { regla: id, total: casos.length, casos, ocultos: 0, sin_poder_mirar: 0 };
   }],
   ['POST', 'reglas/:id/activar', ({ id }, c, s) => {
@@ -205,6 +212,7 @@ const RUTAS = [
     if (r.prueba !== 'probada') throw falla('conflicto', 'Antes de ponerla en marcha hay que probarla.', 'sin_probar');
     if (!(c.disparos_esperados <= c.denominador_previsto && c.aciertos_minimos >= 1 && c.aciertos_minimos <= c.disparos_esperados && c.falsos_positivos_max <= c.disparos_esperados)) throw falla('datos_mal', 'Esos números no cuadran entre sí.');
     r.estado = 'activa';
+    r.esperado = c;
     m.reglas = m.reglas.filter((x) => x === r || x.familia !== r.familia);
     return entera(r, s);
   }],
@@ -223,15 +231,19 @@ const RUTAS = [
     for (const x of m.reglas) if (x.familia === r.familia) x.estado = 'parada'; // todas sus versiones
     return entera(r, s);
   }],
+  // Lo que ha visto desde que está en marcha. Sube solo quien puede leer todos los casos.
   ['GET', 'reglas/:id/evidencia', ({ id }, _, s) => {
     if (!deDireccion(s)) throw falla('sin_permiso', 'Esto lo decide dirección.');
     const r = reglaSuya(id, s);
-    const casos = casosDe(r, { sesion: { yo: { papel: 'agente' } } });
-    return { regla: id, paso: r.paso, siguiente: r.paso && r.paso < 4 ? r.paso + 1 : null, casos: [], ocultos: casos.length, puede: false, motivo: 'casos_ocultos' };
+    const { casos, ocultos, motivo } = visto(r, s);
+    return { regla: id, paso: r.paso, siguiente: r.paso && r.paso < 4 ? r.paso + 1 : null, predicho: r.esperado || null, casos, ocultos, puede: !motivo, motivo };
   }],
   ['POST', 'reglas/:id/peldano', ({ id }, c, s) => {
     const r = reglaSuya(id, s);
-    if (!deDireccion(s) || c.paso !== r.paso + 1 || c.paso > 4) throw falla('conflicto', 'Se sube un paso cada vez.');
+    if (!deDireccion(s)) throw falla('sin_permiso', 'Esto lo decide dirección.');
+    if (c.paso !== r.paso + 1 || c.paso > 4) throw falla('conflicto', 'Se sube un paso cada vez.', 'de_uno_en_uno');
+    const { motivo } = visto(r, s);
+    if (motivo) throw falla('conflicto', 'Hay casos que no puedes leer: así no se sube.', motivo);
     r.paso = c.paso;
     return entera(r, s);
   }],

@@ -69,7 +69,8 @@ async function alServidor(metodo, ruta, cuerpo) {
 }
 
 // ── Lectura con memoria: se enseña lo último que se sabe y se refresca por detrás ───────────
-const memoria = new Map(); // ruta → { datos, error, pidiendo }
+const memoria = new Map(); // ruta → { datos, error, pidiendo, cuando }
+const FRESCO = 10e3; // lo que pasa de aquí se vuelve a pedir al abrir una pantalla o volver a la app
 const oyentes = new Set();
 const suena = () => oyentes.forEach((f) => f());
 
@@ -90,10 +91,13 @@ function carga(ruta) {
   const ficha = { ...antes, pidiendo: true };
   memoria.set(ruta, ficha);
   pide('GET', ruta)
-    .then((datos) => memoria.set(ruta, { datos }))
-    .catch((error) => memoria.set(ruta, { datos: antes.datos, error }))
+    .then((datos) => memoria.set(ruta, { datos, cuando: Date.now() }))
+    .catch((error) => memoria.set(ruta, { datos: antes.datos, error, cuando: Date.now() }))
     .finally(suena);
 }
+
+const vieja = (ruta) => !demo && Date.now() - memoria.get(ruta)?.cuando > FRESCO;
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && [...memoria.keys()].filter(vieja).forEach(carga));
 
 /** Lo que dice una ruta GET. `ruta` a null = todavía no hace falta. */
 export function usaDatos(ruta) {
@@ -103,6 +107,7 @@ export function usaDatos(ruta) {
     oyentes.add(f);
     return () => oyentes.delete(f);
   }, []);
+  useEffect(() => { if (ruta && vieja(ruta)) carga(ruta); }, [ruta]);
   if (ruta && !memoria.has(ruta)) carga(ruta);
   const m = (ruta && memoria.get(ruta)) || {};
   return { datos: m.datos, error: m.error, cargando: !!ruta && !m.datos && !m.error, recarga: () => refresca(ruta) };

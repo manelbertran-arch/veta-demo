@@ -93,6 +93,8 @@ export function creaMundo() {
     lucia: [
       [-10, '10:05', 'c', 'Hola Montse, al final nos quedamos en el piso de siempre. ¡Gracias por todo!'],
       [-10, '10:20', 'a', 'Gracias a ti, Lucía. Aquí me tienes para lo que haga falta.'],
+      [-4, '17:10', 'c', 'Montse, lo hemos vuelto a hablar y sí: queremos vender el piso.'],
+      [-4, '17:32', 'a', 'Me alegro, Lucía. Lo vemos juntas esta semana.'],
     ],
   };
   const mensajes = {};
@@ -162,6 +164,11 @@ export function creaMundo() {
       regla: 'hipoteca', clase: 'menciona_hipoteca_carestia', frase: 'Cuando alguien hable de la hipoteca, déjame escrito un mensaje.', dictada: el(-41, '20:14'), paso: 2, veces: 18, oficina: true, duena: 'montse',
       cuando: L('Alguien habla de la hipoteca', 'Algú parla de la hipoteca', 'Someone brings up the mortgage'),
       hace: L('Deja escrito el mensaje a quien lleva al cliente', 'Deixa escrit el missatge a qui porta el client', 'Leaves the message written for whoever handles the client'),
+    }),
+    regla({
+      regla: 'venta', clase: 'intencion_venta_directa', frase: 'Cuando alguien quiera vender, déjame escrito un mensaje.', dictada: el(-20, '09:30'), paso: 2, veces: 1, duena: 'montse', esperado: { denominador_previsto: 10, disparos_esperados: 2, aciertos_minimos: 1, falsos_positivos_max: 1 },
+      cuando: L('Alguien quiere vender', 'Algú vol vendre', 'Someone wants to sell'),
+      hace: L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written'),
     }),
     regla({
       regla: 'herencia', clase: 'herencia_divorcio_cambio_vital', frase: 'A quien acaba de heredar, no le mandes el dossier.', dictada: el(-96, '20:40'), paso: null, prohibe: true, oficina: true, duena: 'montse',

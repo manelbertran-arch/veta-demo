@@ -16,7 +16,7 @@ try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
   'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'GET reglas', 'GET reglas/*', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
-  'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar'].map((x) => `POST reglas/*/${x}`), ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
+  'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
@@ -243,6 +243,10 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
 }), sinCaer('todo, dirección', async () => {
   const { p, ctx, ve, mira } = await abre({ base: 'funcional/?todo', papel: 'direccion', tema: 'light', tamano: TAMANOS[0], donde: 'todo, dirección' });
   for (const x of ['hoy', 'clientes', 'veta', 'regla-hipoteca', 'habla', 'cuenta']) await ve(x);
+  // Subir un escalón: con todos los casos a la vista. Si alguno no se puede leer, se dice y no se ofrece.
+  await ve('regla-hipoteca'); cierto((await p.locator('.escalera .boton').count()) === 0 && (await p.locator('.escalera').innerText()).includes(textos['regla.siguiente.casos_ocultos'][0]), 'una orden con casos que no se pueden leer se deja subir');
+  await ve('regla-venta'); await p.click('.escalera .boton-tinta'); await p.waitForSelector('.regla-vistos .cita'); await mira('los casos');
+  await p.click('.regla-vistos .boton-tinta'); await p.waitForSelector('.aviso'); await p.waitForFunction((x) => document.querySelector('.escalera .ahora strong').textContent === x, textos['paso.3'][0]); await mira('subida');
   await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién');
   await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
   await ctx.close();

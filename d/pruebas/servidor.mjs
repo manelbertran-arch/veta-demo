@@ -5,6 +5,7 @@
 //   VETA_PYTHON=<python con sus dependencias> node d/pruebas/servidor.mjs [capacidad …]
 //
 // Cada pasada siembra una oficina inventada nueva (con `scripts/siembra_app.py` del servidor) y no borra nada: úsala solo con una base de pruebas.
+// VETA_SIEMBRA permite usar otro programa de siembra.
 // VETA_APP_DIR permite servir otra copia de `d/` (para comprobar que la prueba falla si se rompe algo) y
 // VETA_FOTOS=<carpeta> guarda una foto de la pantalla en la que acaba cada comprobación.
 // Para añadir una comprobación: una línea `prueba(capacidad, papel, async (p) => …)` al final.
@@ -33,12 +34,14 @@ const PY = process.env.VETA_PYTHON || 'python3';
 const APP = process.env.VETA_APP_DIR || fileURLToPath(new URL('..', import.meta.url));
 const ENTORNO = { ...process.env, PYTHONPATH: SERVIDOR, PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
 const python = (...args) => execFileSync(PY, args, { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 24 }).toString();
-const siembra = (...args) => JSON.parse(python(join(SERVIDOR, 'scripts/siembra_app.py'), ...args).trim().split('\n').pop());
+const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(SERVIDOR, 'scripts/siembra_app.py'), ...args).trim().split('\n').pop());
 
 // ── El mundo: migraciones, siembra y servidor ────────────────────────────────────────────────
 python('-m', 'alembic', 'upgrade', 'head');
 const mundo = siembra(`p${Date.now().toString(36)}`);
 const base = () => siembra('lee', mundo.org); // lo que la base guarda AHORA
+/** Un mensaje que entra ahora, con las órdenes ya en marcha. */
+const llega = (nombre, texto) => siembra('llega', mundo.org, nombre, texto);
 
 const puerto = await new Promise((ya) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ya(port)); }); });
 const diario = join(mkdtempSync(join(tmpdir(), 'veta-')), 'servidor.log');
@@ -660,6 +663,62 @@ prueba('para', 'agente', async (p) => {
   await p.va('veta');
   igual([await fila.count(), (await fila.first().innerText()).includes(t('regla.parada'))], [1, true], 'en la lista, una sola vez y parada');
   return `sin ${fuera}: confirmada, probada y en marcha · parada entera`;
+});
+
+// Sube con los casos delante: sin ninguno, o con alguno que no puede leer, dice por qué y no lo ofrece.
+prueba('escalon', 'direccion', async (p) => {
+  const enciende = async (frase) => {
+    await p.va('hoy');
+    await p.va('veta');
+    await p.page.locator('.regla-fila button', { hasText: frase }).first().click();
+    await p.quieta();
+    await p.manda(p.page.getByRole('button', { name: t('regla.prueba') }), /\/probar$/);
+    igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, `encender «${frase}»`);
+  };
+  const escalera = () => p.texto('.escalera');
+  const paso = () => p.texto('.escalera .ahora strong');
+
+  await p.habla('orden');
+  await p.dice('Que nadie escriba a un cliente después de las ocho');
+  p.esperaba(422);
+  await p.page.locator('.habla-temas button', { hasText: t('tema.herencia_divorcio_cambio_vital').slice(1) }).click();
+  await p.page.locator('.entendido').waitFor();
+  await p.quieta();
+  await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+  await p.page.locator('.fase-casos').waitFor();
+  exige(!(await p.texto('.habla-caso')).includes('Dora Ficticia'), 'a dirección, los casos van sin nombre');
+  await enciende('hered');
+  exige((await escalera()).includes(t('regla.siguiente.sin_casos')), 'sin casos, no dice que falta ver alguno');
+  igual([await paso(), await p.page.locator('.escalera .boton').count()], [t('paso.2'), 0], 'sin casos no se sube');
+  await p.foto('escalon-sin_casos');
+
+  const suya = 'También hemos heredado un local de mi tía.';
+  llega('Dora Ficticia', suya);
+  await p.page.waitForTimeout(10.5e3); // lo que tarda en darse por viejo lo que ya se leyó
+  await p.va('veta');
+  await p.page.locator('.regla-fila button', { hasText: 'hered' }).first().click();
+  await p.quieta();
+  await p.page.locator('.escalera').getByRole('button', { name: t('decide.casos') }).click();
+  await p.page.locator('.regla-vistos').waitFor();
+  const hoja = await p.texto('.hoja');
+  for (const x of [t('decide.pasaria', { paso: t('paso.3') }), t('regla.vistos_1'), suya]) exige(hoja.includes(x), `antes de subirla no se lee «${x}» («${hoja}»)`);
+  exige(!hoja.includes('Dora'), 'el caso dice de quién es');
+  await p.foto('escalon-casos');
+  igual(await p.manda(p.page.locator('.hoja').getByRole('button', { name: t('regla.sube') }), /\/peldano$/), 200, 'subirla');
+  igual(await paso(), t('paso.3'), 'el escalón en el que está');
+  await p.foto('escalon-subida');
+
+  // La de la oficina salta con un cliente que no lleva: se dice, sin decir quién, y no se sube.
+  await enciende('pida una valoración');
+  llega('Aina Ficticia', '¿Me podéis hacer una valoración del parking?');
+  await p.page.waitForTimeout(10.5e3);
+  await p.va('veta');
+  await p.page.locator('.regla-fila button', { hasText: 'pida una valoración' }).first().click();
+  await p.quieta();
+  exige((await escalera()).includes(t('regla.siguiente.casos_ocultos')), `no dice por qué no se sube: «${await escalera()}»`);
+  igual(await p.page.locator('.escalera .boton').count(), 0, 'no se ofrece subirla');
+  await p.foto('escalon-casos_ocultos');
+  return `sin casos no · con uno suyo, de «${t('paso.2')}» a «${t('paso.3')}» · con uno que no puede leer, no`;
 });
 
 prueba('equipo', 'direccion', async (p) => {

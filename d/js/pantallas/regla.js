@@ -3,7 +3,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, porQue } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, refresca, olvida } from '../nucleo/datos.js';
 import { puede } from '../nucleo/version.js';
-import { avisa, usaEstado, sustituye } from '../nucleo/estado.js';
+import { avisa, usaEstado, sustituye, abreHoja, cierraHoja } from '../nucleo/estado.js';
 import { Barra, Boton, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Casos, FaltanCasos } from '../piezas/respuesta.js';
 import { Hilo } from '../piezas/veta.js';
@@ -24,10 +24,12 @@ export function Regla({ id }) {
   const r = usaDatos(`reglas/${encodeURIComponent(id)}`);
   const [probando, pon] = useState(false);
   const [prueba, ponPrueba] = useState(null); // lo que salió al probarla, si el servidor no lo guarda
+  const direccion = sesion?.yo.papel === 'direccion';
+  // Lo que ha visto desde que está en marcha: solo lo pide quien puede subirla, y solo si el servidor dice qué cabe (`puede`).
+  const visto = usaDatos(direccion && r.datos?.puede && r.datos.estado === 'activa' && !r.datos.prohibe && puede('escalon') ? `reglas/${encodeURIComponent(id)}/evidencia` : null).datos;
   if (r.cargando) return html`<div class="pagina"><${Barra} padre="veta" /><${Cargando} /></div>`;
   if (!r.datos) return html`<div class="pagina"><${Barra} padre="veta" /><${Tropiezo} ...${r} /></div>`;
   const x = r.datos;
-  const direccion = sesion?.yo.papel === 'direccion';
   const probada = x.probada != null;
   // Qué se le puede hacer ahora: si el servidor lo dice, manda él.
   const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { probar: x.estado !== 'activa' && !probada, activar: x.estado !== 'activa' && probada, excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
@@ -51,11 +53,18 @@ export function Regla({ id }) {
     olvida(`reglas/${encodeURIComponent(id)}`);
   } });
   const sube = () => gesto({ texto: t('regla.subida'), manda: () => pide('POST', `reglas/${encodeURIComponent(id)}/peldano`, { paso: x.paso + 1 }) });
+  const casosVistos = () => abreHoja({
+    titulo: t('decide.pasaria', { paso: t(`paso.${x.paso + 1}`) }), nota: t(`paso.${x.paso + 1}.nota`),
+    cuerpo: html`<div class="regla-vistos"><h3>${tn('regla.vistos', visto.casos.length)}</h3>${visto.predicho && html`<p class="hoja-nota">${t('regla.esperabas', { n: visto.predicho.disparos_esperados, m: visto.predicho.denominador_previsto })}</p>`}
+      <${Casos} casos=${visto.casos} anonimo /><${Boton} tipo="tinta" ancho onClick=${() => { cierraHoja(); sube(); }}>${t('regla.sube')}<//></div>`,
+  });
+  // Sube con los casos delante: sin ninguno todavía, o con alguno que no se puede leer, se dice y no se ofrece.
+  const alSiguiente = !direccion ? 'regla.siguiente.pide' : !x.puede || (visto?.puede && visto.casos.length) ? 'regla.siguiente' : x.estado !== 'activa' ? 'regla.siguiente.sin_activar' : !visto ? null : `regla.siguiente.${visto.motivo || 'sin_casos'}`;
   return html`<div class="pagina regla"><${Barra} padre="veta" titulo="" />
     <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong>${x.estado === 'por_confirmar' && html`. ${t('regla.por_confirmar.nota')}`}</p>`}</header>
     ${x.paso && !x.prohibe && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
-      ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && html`<em>${t(direccion ? 'regla.siguiente' : 'regla.siguiente.pide')}</em>`}</span>
-      ${cabe('subir') && n === x.paso + 1 && html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>`}</li>`)}</ol></section>`}
+      ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && alSiguiente && html`<em>${t(alSiguiente)}</em>`}</span>
+      ${cabe('subir') && n === x.paso + 1 && (!x.puede ? html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>` : !!visto?.casos.length && html`<${Boton} tipo="tinta" onClick=${casosVistos}>${t('decide.casos')}<//>`)}</li>`)}</ol></section>`}
     <${Entendido} e=${direccion ? { ...x, excepto: [] } : x} />
     ${cabe('confirmar') && html`<div class="regla-activa"><${Boton} tipo="tinta" icono="hecho" ancho disabled=${probando} onClick=${confirma}>${t('prueba.confirma')}<//></div>`}
     ${cabe('probar') && !prueba && !cabe('activar') && html`<div class="regla-activa"><${Boton} tipo=${x.estado === 'activa' ? 'linea' : 'tinta'} ancho disabled=${probando} onClick=${laPrueba}>${t(x.estado === 'activa' ? 'regla.ver_casos' : 'regla.prueba')}<//></div>`}

@@ -148,6 +148,7 @@ const PUERTAS = [
   ['POST', 'reglas/:id/activar', 'prueba', deRegla],
   ['POST', 'reglas/:id/excepcion', 'para', deRegla],
   ['POST', 'reglas/:id/parar', 'para', deRegla],
+  ['GET', 'reglas/:id/evidencia', 'escalon', (d) => ({ ...d, casos: aLaVista(d.casos) })],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
   ['GET', 'aprendido', 'aprendido', (d) => ({ ...d, aprendido: d.aprendido.map(aprendido).filter((x) => x.texto) })],
   ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta) })],
