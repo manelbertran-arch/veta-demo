@@ -204,6 +204,15 @@ export function creaMundo() {
       excepto: [], casos: [caso('jordi', 3)],
     },
     {
+      // Recién dictada: todavía no hace nada, solo apunta con quién lo habría hecho.
+      regla: 'volver', frase: 'Si alguien quiere volver a ver un piso, proponle dos horas.', dictada: el(-4, '19:10'), por: 'Laura',
+      paso: 2, estado: 'activa', prohibe: false, veces: 0, oficina: false,
+      cuando: L('Alguien pide ver otra vez un piso', 'Algú demana tornar a veure un pis', 'Someone asks to see a flat again'),
+      comprueba: L('Que ya lo haya visitado', 'Que ja l’hagi visitat', 'That they have been there before'),
+      hace: L('Te deja escrito el mensaje con dos horas libres', 'Et deixa escrit el missatge amb dues hores lliures', 'Leaves the message written with two free slots'),
+      excepto: [], casos: [], ensayados: [caso('jordi', 5), caso('laia', 4), caso('emma', 3)],
+    },
+    {
       regla: 'noche', frase: 'No escribas a nadie después de las ocho.', dictada: el(-96, '20:40'), por: 'Laura',
       paso: null, estado: 'activa', prohibe: true, veces: null, oficina: true,
       cuando: L('Son más de las ocho', 'Són més de les vuit', 'It’s past eight'),

@@ -47,6 +47,10 @@ export function Regla({ id }) {
   // Qué se le puede hacer ahora: si el servidor lo dice, manda él.
   const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { probar: x.estado !== 'activa' && !probada, activar: x.estado !== 'activa' && probada, excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
   const casos = prueba?.casos || x.casos || [];
+  // Un caso no sale dos veces: los que ya están arriba no se repiten en el ensayo, y si estaban todos, sobra el apartado.
+  const arriba = new Set(casos.map((c) => c.cita?.mensaje).filter(Boolean));
+  const callados = ensayo.datos?.casos.filter((c) => !arriba.has(c.cita?.mensaje));
+  const ensaya = callados && (callados.length || !ensayo.datos.casos.length) && { ...ensayo.datos, casos: callados };
   // Sin esto, una orden que no está en marcha y sin botones parecería que ya actúa.
   const parada = x.estado !== 'activa' && t(x.estado === 'parada' ? 'regla.parada' : x.estado === 'por_confirmar' ? 'regla.por_confirmar' : 'regla.sin_activar');
   const intenta = async (hace) => {
@@ -85,7 +89,7 @@ export function Regla({ id }) {
     ${prueba && !casos.length && !prueba.ocultos && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
     ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} anonimo=${direccion} accion=${(c) => !direccion && cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
     ${prueba && html`<${FaltanCasos} de=${prueba} />`}
-    ${ensayo.datos && html`<${Ensayo} e=${ensayo.datos} anonimo=${direccion} />`}
+    ${ensaya && html`<${Ensayo} e=${ensaya} anonimo=${direccion} />`}
     ${ensayo.error && html`<${Tropiezo} ...${ensayo} />`}
     ${cabe('parar') && html`<div class="regla-para"><${Boton} icono="para" ancho onClick=${para}>${t('regla.para')}<//><p class="nota-pie">${t('regla.para.nota')}</p></div>`}
     ${x.oficina && !direccion && html`<p class="nota-pie">${t('regla.de_oficina')}</p>`}
