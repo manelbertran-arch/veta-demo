@@ -116,7 +116,7 @@ export function vuelve(padre = 'hoy', id) {
 export function usaRuta() {
   const [r, pon] = useState(ruta);
   useEffect(() => {
-    const f = () => pon(ruta());
+    const f = () => { if (estado.hoja) cambia({ hoja: null }); pon(ruta()); }; // «Atrás» no deja una hoja encima de otra pantalla
     addEventListener('hashchange', f);
     return () => removeEventListener('hashchange', f);
   }, []);

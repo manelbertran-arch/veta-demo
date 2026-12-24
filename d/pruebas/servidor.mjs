@@ -602,6 +602,8 @@ prueba('informe', 'agente', async (p) => {
   igual(await p.page.getByRole('button', { name: t('informe.deja') }).count(), 0, 'no deja en Hoy un texto con un código dentro');
   exige(await p.page.getByRole('button', { name: t('piedra.copiar') }).isVisible(), 'no se puede copiar');
   await p.foto('informe-copia');
+  await p.va('hoy');
+  igual(await p.page.locator('.informe').count(), 0, 'al cambiar de pantalla no se queda la hoja encima');
   return `${dueno}: «${escrito}» · con alguien interesado, solo copiar`;
 });
 
@@ -890,6 +892,8 @@ for (const [papel, [clase, una, otra, quien]] of Object.entries(REPITEN))
   prueba('ensena', papel, async (p) => {
     llega('Bru Ficticio', una);
     llega(quien, otra);
+    await p.page.waitForTimeout(10.5e3); // lo leído vale diez segundos: al volver, se pide otra vez
+    await p.va('hoy');
     await p.va('veta');
     const pregunta = p.page.locator('.pregunta');
     igual(await pregunta.count(), 1, 'cuántas cosas pregunta a la vez');
