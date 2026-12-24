@@ -80,6 +80,9 @@ const contactos = (papel, verdad = mundo) => Object.entries(verdad.contactos).fi
 const promesasVivas = (papel) => contactos(papel).filter(([, c]) => c.duena === papel).flatMap(([nombre, c]) => c.promesas.filter((p) => p.estado === 'pending').map((p) => ({ nombre, texto: p.mensaje, fecha: p.fecha })));
 const esperan = (papel) => contactos(papel).filter(([, c]) => c.mensajes.at(-1).de === 'contact').map(([nombre, c]) => ({ nombre, ...c.mensajes.at(-1) }));
 
+/** Una espera que se pide antes de pulsar: si el pulsar falla, su rechazo no tumba la pasada (quien la aguarde lo recibe). */
+const luego = (espera) => { espera.catch(() => {}); return espera; };
+
 // ── El navegador ─────────────────────────────────────────────────────────────────────────────
 const navegador = await playwright.chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream'] }); // con un micrófono que pita, y que hay que permitir
 async function entra(papel) {
@@ -99,8 +102,8 @@ async function entra(papel) {
   p.esperaba = (status) => errores.splice(0, errores.length, ...errores.filter((e) => !e.startsWith(`${status} `) && !e.includes(`status of ${status}`)));
   /** Pulsa y espera a que el servidor conteste a esa petición (los gestos salen pasado un margen). */
   p.manda = async (boton, ruta) => {
-    const contesta = page.waitForResponse((r) => r.request().method() === 'POST' && ruta.test(new URL(r.url()).pathname), { timeout: 20000 });
-    await boton.click();
+    const contesta = luego(page.waitForResponse((r) => r.request().method() === 'POST' && ruta.test(new URL(r.url()).pathname), { timeout: 20000 }));
+    await boton.click({ timeout: 10000 }).catch((e) => { throw new Error(`no se ha podido pulsar ${boton}: ${e.message.split('\n')[0]}`); });
     const r = await contesta;
     await p.quieta();
     return r.status();
@@ -246,7 +249,7 @@ for (const papel of ['agente', 'direccion']) {
     await p.ficha(x.nombre);
     await p.vigiladas();
     const fila = p.page.locator('li.vigila', { hasText: x.texto });
-    const contesta = p.page.waitForResponse((r) => r.request().method() === 'POST' && /\/vigilo\/[^/]+\/cerrar$/.test(r.url()), { timeout: 15000 });
+    const contesta = luego(p.page.waitForResponse((r) => r.request().method() === 'POST' && /\/vigilo\/[^/]+\/cerrar$/.test(r.url()), { timeout: 15000 }));
     await fila.getByRole('button', { name: t(boton) }).click();
     exige((await contesta).status() === 200, 'cerrar no ha ido bien');
     await p.quieta();
@@ -459,7 +462,7 @@ prueba('voz', 'agente', async (p) => {
     exige((await p.texto('.habla-cuerpo')).includes(t('habla.toca_al_acabar')), 'no dice cómo se acaba');
     await page.waitForTimeout(900);
     if (!graba.foto) { graba.foto = true; await p.foto('voz-oye'); }
-    const contesta = page.waitForResponse((r) => /\/voz$/.test(new URL(r.url()).pathname), { timeout: 20000 });
+    const contesta = luego(page.waitForResponse((r) => /\/voz$/.test(new URL(r.url()).pathname), { timeout: 20000 }));
     await page.getByRole('button', { name: t('habla.listo'), exact: true }).click();
     const r = await contesta;
     await page.locator('.fase-espera').waitFor();
@@ -800,7 +803,7 @@ prueba('prueba', 'direccion', async (p) => {
   await p.va('veta');
   await p.page.locator('.regla-fila button', { hasText: 'pida una valoración' }).first().click();
   await p.quieta();
-  const contesta = p.page.waitForResponse((r) => /\/probar$/.test(new URL(r.url()).pathname));
+  const contesta = luego(p.page.waitForResponse((r) => /\/probar$/.test(new URL(r.url()).pathname)));
   await p.page.getByRole('button', { name: t('regla.prueba') }).click();
   const d = await (await contesta).json();
   await p.quieta();
@@ -1000,8 +1003,8 @@ prueba('reparte', 'direccion', async (p) => {
   const veia = await agente.texto();
   exige(veia.includes(primero), `la agente no ve a ${primero}`);
   await p.foto('reparte-a_quien');
-  const dice = p.page.getByText(t('decide.dado', { nombre: primero.split(' ')[0], a: olga.split(' ')[0] })).first().waitFor({ timeout: 4000 });
-  const enviado = p.manda(aOlga, /\/asignar$/);
+  const dice = luego(p.page.getByText(t('decide.dado', { nombre: primero.split(' ')[0], a: olga.split(' ')[0] })).first().waitFor({ timeout: 4000 }));
+  const enviado = luego(p.manda(aOlga, /\/asignar$/));
   await dice;
   exige((await enviado) === 200, 'repartir no ha ido bien');
   igual([base().contactos[primero].duena, sueltos()], ['otra', antes.filter((x) => x !== primero)], `${primero} queda con ${olga}`);
@@ -1149,7 +1152,7 @@ prueba('aprendido', 'agente', async (p) => {
       igual(await p.manda(page.getByRole('button', { name: t('piedra.guardar') }), /\/borrador$/), 200, 'guardar el cambio');
     }
     const texto = await page.locator('.piedra-borrador').first().innerText();
-    const ventana = page.waitForEvent('popup');
+    const ventana = luego(page.waitForEvent('popup'));
     const abre = await p.manda(page.getByRole('button', { name: t('piedra.abrir') }), /\/wa-link$/);
     if (abre === 409) {
       p.esperaba(409);
