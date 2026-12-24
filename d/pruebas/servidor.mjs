@@ -627,63 +627,6 @@ prueba('informe', 'agente', async (p) => {
   return `${dueno}: «${escrito}» · una sola tarjeta en Hoy, al día, y sin fecha donde nadie la dijo`;
 });
 
-// Lo que corrige y envía ella queda apuntado con su frase; lo que envía tal cual, no. Con teléfono se abre WhatsApp; sin él, se copia.
-prueba('aprendido', 'agente', async (p) => {
-  const { page } = p;
-  const lista = () => page.locator('.aprendido li', { hasText: t('aprendido.correccion') });
-  const deBase = (nombre) => base().contactos[nombre].tarjetas.filter((x) => x.enviada);
-  let abierto = '';
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  page.context().on('request', (r) => { if (/^https:\/\/wa\.me\//.test(r.url())) abierto = r.url(); }); // adónde manda el servidor, sin llegar a cargarlo
-  const envia = async (nombre, cambio) => {
-    await p.va('hoy');
-    for (let i = 0; !(await p.texto('.hoy-ahora')).includes(nombre); i++) {
-      exige(i < 12 && (await page.locator('.hoy-lista .fila-toca').count()), `no hay tarjeta de ${nombre}`);
-      await page.locator('.hoy-lista .fila-toca').filter({ hasText: nombre }).first().click();
-      await p.quieta();
-    }
-    if (cambio) {
-      await page.getByRole('button', { name: t('piedra.cambiar') }).click();
-      await page.fill('#borrador', cambio);
-      igual(await p.manda(page.getByRole('button', { name: t('piedra.guardar') }), /\/borrador$/), 200, 'guardar el cambio');
-    }
-    const texto = await page.locator('.piedra-borrador').first().innerText();
-    const ventana = page.waitForEvent('popup');
-    const abre = await p.manda(page.getByRole('button', { name: t('piedra.abrir') }), /\/wa-link$/);
-    if (abre === 409) {
-      p.esperaba(409);
-      await p.foto('aprendido-sin_telefono');
-      exige((await p.texto('.hoy-ahora')).includes(t('piedra.sin_telefono')), 'no dice por qué no se abre WhatsApp');
-      await page.getByRole('button', { name: t('piedra.copiar') }).click();
-      igual(plano(await page.evaluate(() => navigator.clipboard.readText())), plano(texto), 'lo copiado');
-    } else {
-      for (let i = 0; !abierto && i < 50; i++) await page.waitForTimeout(100);
-      exige(abierto && plano(new URL(abierto).searchParams.get('text')) === plano(texto), `WhatsApp no se abre con el mensaje: ${abierto}`);
-      await (await ventana).close();
-    }
-    const si = page.getByRole('button', { name: t('piedra.si_enviado') });
-    if (cambio) await si.click();
-    igual(await p.manda(cambio ? page.getByRole('button', { name: t('aprende.vez') }) : si, /\/enviado$/), 200, 'marcarlo enviado');
-    return abre;
-  };
-  await p.va('veta');
-  igual(await lista().count(), 0, 'sin corregir nada, nada aprendido');
-  igual(await envia('Aina Ficticia'), 200, 'con teléfono se abre WhatsApp');
-  igual(deBase('Aina Ficticia').map((x) => x.corregida), [false], 'enviada tal cual, en la base');
-  await p.va('veta');
-  igual(await lista().count(), 0, 'enviar el mensaje tal cual no es corregirlo');
-
-  const frase = '¡Hola! Te llamo esta tarde a las seis y lo vemos con calma.';
-  igual(await envia('Eloi Ficticio', frase), 409, 'sin teléfono no se abre');
-  igual(deBase('Eloi Ficticio').map((x) => [x.texto, x.corregida]), [[frase, true]], 'corregida y enviada, en la base');
-  await p.va('veta');
-  igual(await lista().count(), 1, 'una corrección, apuntada una vez');
-  const fila = plano(await lista().innerText());
-  exige(fila.includes(frase) && elDia(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).test(fila), `no enseña su frase con su día: ${fila}`);
-  await p.foto('aprendido');
-  return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
-});
-
 const EJEMPLO = 'Cuando alguien pida una valoración, prepárale el dossier';
 const OTRA_FRASE = 'Cuando prometa algo y no llegue en dos días, déjame escrito un mensaje';
 const VENDER = 'Cuando alguien quiera vender, déjame escrito un mensaje.';
@@ -1074,6 +1017,64 @@ prueba('reparte', 'direccion', async (p) => {
   await p.foto('reparte-ya_tiene');
   igual(base().contactos[segundo].duena, 'direccion', 'no se ha pisado');
   return `${primero} → ${olga} · ${segundo}: «${t('error.ya_tiene')}»`;
+});
+
+// Lo que corrige y envía ella queda apuntado con su frase; lo que envía tal cual, no. Con teléfono se abre WhatsApp; sin él, se copia.
+// Va la última: al enviar lo único pendiente de alguien, el servidor deja de contarlo como suyo y cambia lo que ven las demás.
+prueba('aprendido', 'agente', async (p) => {
+  const { page } = p;
+  const lista = () => page.locator('.aprendido li', { hasText: t('aprendido.correccion') });
+  const deBase = (nombre) => base().contactos[nombre].tarjetas.filter((x) => x.enviada);
+  let abierto = '';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  page.context().on('request', (r) => { if (/^https:\/\/wa\.me\//.test(r.url())) abierto = r.url(); }); // adónde manda el servidor, sin llegar a cargarlo
+  const envia = async (nombre, cambio) => {
+    await p.va('hoy');
+    for (let i = 0; !(await p.texto('.hoy-ahora')).includes(nombre); i++) {
+      exige(i < 12 && (await page.locator('.hoy-lista .fila-toca').count()), `no hay tarjeta de ${nombre}`);
+      await page.locator('.hoy-lista .fila-toca').filter({ hasText: nombre }).first().click();
+      await p.quieta();
+    }
+    if (cambio) {
+      await page.getByRole('button', { name: t('piedra.cambiar') }).click();
+      await page.fill('#borrador', cambio);
+      igual(await p.manda(page.getByRole('button', { name: t('piedra.guardar') }), /\/borrador$/), 200, 'guardar el cambio');
+    }
+    const texto = await page.locator('.piedra-borrador').first().innerText();
+    const ventana = page.waitForEvent('popup');
+    const abre = await p.manda(page.getByRole('button', { name: t('piedra.abrir') }), /\/wa-link$/);
+    if (abre === 409) {
+      p.esperaba(409);
+      await p.foto('aprendido-sin_telefono');
+      exige((await p.texto('.hoy-ahora')).includes(t('piedra.sin_telefono')), 'no dice por qué no se abre WhatsApp');
+      await page.getByRole('button', { name: t('piedra.copiar') }).click();
+      igual(plano(await page.evaluate(() => navigator.clipboard.readText())), plano(texto), 'lo copiado');
+    } else {
+      for (let i = 0; !abierto && i < 50; i++) await page.waitForTimeout(100);
+      exige(abierto && plano(new URL(abierto).searchParams.get('text')) === plano(texto), `WhatsApp no se abre con el mensaje: ${abierto}`);
+      await (await ventana).close();
+    }
+    const si = page.getByRole('button', { name: t('piedra.si_enviado') });
+    if (cambio) await si.click();
+    igual(await p.manda(cambio ? page.getByRole('button', { name: t('aprende.vez') }) : si, /\/enviado$/), 200, 'marcarlo enviado');
+    return abre;
+  };
+  await p.va('veta');
+  igual(await lista().count(), 0, 'sin corregir nada, nada aprendido');
+  igual(await envia('Aina Ficticia'), 200, 'con teléfono se abre WhatsApp');
+  igual(deBase('Aina Ficticia').map((x) => x.corregida), [false], 'enviada tal cual, en la base');
+  await p.va('veta');
+  igual(await lista().count(), 0, 'enviar el mensaje tal cual no es corregirlo');
+
+  const frase = '¡Hola! Te llamo esta tarde a las seis y lo vemos con calma.';
+  igual(await envia('Gil Ficticio', frase), 409, 'sin teléfono no se abre');
+  igual(deBase('Gil Ficticio').map((x) => [x.texto, x.corregida]), [[frase, true]], 'corregida y enviada, en la base');
+  await p.va('veta');
+  igual(await lista().count(), 1, 'una corrección, apuntada una vez');
+  const fila = plano(await lista().innerText());
+  exige(fila.includes(frase) && elDia(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).test(fila), `no enseña su frase con su día: ${fila}`);
+  await p.foto('aprendido');
+  return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
 });
 
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
