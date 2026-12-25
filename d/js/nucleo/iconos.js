@@ -40,4 +40,4 @@ export const Icono = ({ de, tam = 24, grueso = 1.75 }) => html`<svg
 
 /** El símbolo: dos trazos rotos que se encuentran en una chispa. */
 export const Marca = ({ tam = 26 }) => html`<svg class="marca" width=${tam} height=${tam * 0.8} viewBox="0 0 300 240" aria-hidden="true">
-  <path d="M14 14h36l52 76-6 14 46 42 6 18 18 44Z" /><path d="M286 14h-36l-42 70 2 18-34 38-8 20-2 48Z" /></svg>`;
+  <path d="M18 16h50l92 208h-24Z" /><path class="marca-hebra" d="M282 16h-16l-118 184 10 24Z" /></svg>`;

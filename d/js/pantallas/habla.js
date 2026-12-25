@@ -61,10 +61,10 @@ export const Habla = (x) => (puede('orden') ? html`<${Conversa} ...${x} />` : ht
 /** Mientras no sepa escuchar, lo dice, cuenta qué hará y lleva a verlo. */
 function Pronto() {
   return html`<main class="habla habla-pronto" data-fase="pronto"><header><button type="button" class="redondo" onClick=${() => vuelve('hoy')} aria-label=${t('cerrar')}><${Icono} de="cierra" /></button></header>
-    <div class="habla-cuerpo"><h1>${t('habla.pronto')}</h1><p class="habla-nota">${t('habla.pronto.nota')}</p><${VetaPorVenir} semilla="pronto" parte=${0} alto=${70} />
+    <div class="habla-cuerpo"><h1>${t('habla.pronto')}</h1><p class="habla-nota">${t('habla.pronto.nota')}</p><${VetaPorVenir} parte=${0} />
       ${DE_HABLA.map((c) => html`<${Vendra} key=${c} ids=${[c]} clase="suelta" />`)}</div>
-    <${Aviso} /><div class="habla-acciones">${OTRA ? html`<${Boton} tipo="piedra" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//><a class="boton boton-oro" href=${`${OTRA}#habla`}><span>${t('version.a_completa')}</span></a>`
-      : html`<${Boton} tipo="oro" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
+    <${Aviso} /><div class="habla-acciones">${OTRA ? html`<${Boton} tipo="piedra" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//><a class="boton boton-principal" href=${`${OTRA}#habla`}><span>${t('version.a_completa')}</span></a>`
+      : html`<${Boton} tipo="principal" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
 }
 
 /** El último día que admite un recordatorio: dentro de un año. */
@@ -288,7 +288,7 @@ function Conversa({ id, extra }) {
     <${Aviso} />
     ${acciones && html`<div class="habla-acciones" key=${`${fase}${turno.intencion}`}>
       ${acciones[1] && html`<${Boton} tipo="piedra" ancho onClick=${acciones[1][1]}>${acciones[1][0]}<//>`}
-      ${acciones[0] && html`<${Boton} tipo="oro" icono=${acciones[0][2]} ancho onClick=${acciones[0][1]}>${acciones[0][0]}<//>`}</div>`}
+      ${acciones[0] && html`<${Boton} tipo="principal" icono=${acciones[0][2]} ancho onClick=${acciones[0][1]}>${acciones[0][0]}<//>`}</div>`}
     ${(fase === 'espera' || fase === 'oye') && !eligeAntes && html`<form class="habla-pie" onSubmit=${(e) => { e.preventDefault(); fase === 'oye' ? voz.para() : entiende(texto); }}>
       ${fase === 'espera' && html`<textarea id="habla" ref=${campo} rows="1" maxlength="2000" enterkeyhint="send" aria-label=${t('habla.escribe')} placeholder=${t('habla.escribe')} value=${texto}
         onInput=${(e) => { if (!e.target.value.trim()) sello.current = null; ponTexto(e.target.value); }} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); entiende(texto); } }} />`}

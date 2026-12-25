@@ -36,7 +36,7 @@ const delNavegador = (navigator.language || 'es').slice(0, 2);
 
 export const estado = {
   idioma: IDIOMAS.includes(pref.idioma) ? pref.idioma : IDIOMAS.includes(delNavegador) ? delNavegador : 'es',
-  tema: ['noche', 'papel'].includes(pref.tema) ? pref.tema : 'auto',
+  tema: ['noche', 'papel'].includes(pref.tema) ? pref.tema : 'papel',
   sesion: guardada, // { token, yo } — en la demostración, token = 'demo'
   aviso: null,
   hoja: null,
@@ -71,16 +71,11 @@ export function usaEstado() {
 }
 
 // ── Tema ────────────────────────────────────────────────────────────────────────────────────
-const oscuro = window.matchMedia('(prefers-color-scheme: dark)');
+// Claro siempre, tenga el teléfono lo que tenga: el oscuro solo sale si la persona lo elige en su cuenta.
 export function pintaTema() {
-  const raiz = document.documentElement;
-  const deFuera = raiz.getAttribute('data-theme'); // quien aloja la página también puede decidirlo
-  const t = estado.tema === 'auto' ? ((deFuera ? deFuera === 'dark' : oscuro.matches) ? 'noche' : 'papel') : estado.tema;
-  raiz.setAttribute('data-tema', t);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'noche' ? '#0B0A08' : '#F4EFE6');
+  document.documentElement.setAttribute('data-tema', estado.tema);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', estado.tema === 'noche' ? '#1C2333' : '#F6F7F9');
 }
-oscuro.addEventListener?.('change', pintaTema);
-new MutationObserver(pintaTema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 // ── Rutas: `#nombre` o `#nombre-id` ─────────────────────────────────────────────────────────
 // Quien aloja la página solo deja pasar letras, cifras y guiones, y el guion separa las partes.

@@ -143,7 +143,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
       <p class="piedra-borrador">${texto}</p>
       ${!tarjeta.borrador_integro && html`<p class="piedra-aviso">${t('piedra.no_integro')}</p>`}
       ${tarjeta.audio_revisado === false && html`<p class="piedra-aviso">${t('piedra.audio')}</p>`}
-      <div class="piedra-accion"><${Boton} tipo="oro" ancho icono=${enviable && !sinTelefono ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable && !sinTelefono ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
+      <div class="piedra-accion"><${Boton} tipo="principal" ancho icono=${enviable && !sinTelefono ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable && !sinTelefono ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
       ${enviable && html`<p class="piedra-nota" role=${sinTelefono ? 'status' : null}>${t(sinTelefono ? 'piedra.sin_telefono' : 'piedra.no_sale')}</p>`}
       <div class="piedra-otros">
         ${editable && html`<button type="button" onClick=${() => ponFase('cambia')}>${t('piedra.cambiar')}</button>`}
@@ -153,10 +153,10 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
     cambia: html`<label class="piedra-rotulo" for="borrador">${t('piedra.cambia_aqui')}</label>
       <textarea id="borrador" class="piedra-campo" ref=${campo} rows="4" maxlength="4000">${texto}</textarea>
       <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.dejalo')}<//>
-      <${Boton} tipo="oro" disabled=${ocupada} onClick=${guarda}>${t('piedra.guardar')}<//></div>`,
+      <${Boton} tipo="principal" disabled=${ocupada} onClick=${guarda}>${t('piedra.guardar')}<//></div>`,
     vuelta: html`<h3>${t('piedra.enviaste', { nombre: quien })}</h3>
       <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.aun_no')}<//>
-      <${Boton} tipo="oro" icono="hecho" onClick=${() => (cambiado ? ponFase('aprende') : enviado())}>${t('piedra.si_enviado')}<//></div>`,
+      <${Boton} tipo="principal" icono="hecho" onClick=${() => (cambiado ? ponFase('aprende') : enviado())}>${t('piedra.si_enviado')}<//></div>`,
     aprende: html`<h3>${t('aprende.titulo')}</h3><p class="piedra-nota izquierda">${t('aprende.nota')}</p>
       <ul class="piedra-lista"><li><button type="button" onClick=${() => enviado('siempre')}>${t('aprende.siempre')}</button></li>
       ${quien && html`<li><button type="button" onClick=${() => enviado('solo_este_cliente')}>${t('aprende.solo', { nombre: quien })}</button></li>`}

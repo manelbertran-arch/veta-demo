@@ -408,7 +408,6 @@ export default {
   'cuenta.idioma': ['Idioma', 'Idioma', 'Language'],
   'cuenta.idioma.nota': ['Cambia cómo hablo yo. Lo que escribe un cliente se queda como lo escribió.', 'Canvia com parlo jo. El que escriu un client es queda com ho va escriure.', 'It changes how I speak. What a client writes stays as they wrote it.'],
   'cuenta.tema': ['Aspecto', 'Aspecte', 'Look'],
-  'tema.auto': ['Automático', 'Automàtic', 'Automatic'],
   'tema.papel': ['Claro', 'Clar', 'Light'],
   'tema.noche': ['Oscuro', 'Fosc', 'Dark'],
   'cuenta.leo': ['Qué leo', 'Què llegeixo', 'What I read'],

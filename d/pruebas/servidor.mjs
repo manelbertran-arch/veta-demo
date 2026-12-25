@@ -672,7 +672,7 @@ for (const papel of ['agente', 'direccion']) {
     igual([nuevos(), reglas()], [[], n], 'no ha quedado nada por confirmar');
     await p.foto('orden-no_la_entiende');
 
-    igual(await p.page.locator('.habla-acciones .boton-oro').allTextContents(), [t('habla.cambio_frase')], 'la acción principal');
+    igual(await p.page.locator('.habla-acciones .boton-principal').allTextContents(), [t('habla.cambio_frase')], 'la acción principal');
 
     // Dictar no crea nada.
     await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();

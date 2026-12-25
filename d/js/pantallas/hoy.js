@@ -94,9 +94,9 @@ export function Hoy() {
       : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length || recados.hoy.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
           abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : recados.hoy.length ? html`<h2>${t('hoy.queda.recados')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
-      ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}
+      ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}
         ${pendientes.map((x) => html`<${Vigilado} key=${x.id || `${x.cliente}-${x.clase}`} x=${x} />`)}</ul></section>`}
-      ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} semilla="vigilo" modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}
+      ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}
       ${!!hechas.length && html`<section class="tramo hecho"><button type="button" class="hecho-toca" aria-expanded=${verHecho} onClick=${() => ponVerHecho(!verHecho)}>
         <span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span><strong>${tn('hoy.hecho', hechas.length)}</strong><${Icono} de="baja" tam="18" /></button>
         ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)}>

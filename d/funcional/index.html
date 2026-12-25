@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Veta funcional">
-<meta name="theme-color" content="#0B0A08">
+<meta name="theme-color" content="#F6F7F9">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="../assets/icono-180.png">
@@ -22,8 +22,7 @@
 <script>
 /* El tema antes del primer pintado: sin destello. Lo mismo que hace js/nucleo/estado.js. */
 (function(){var r=document.documentElement,p={};try{p=JSON.parse(localStorage.getItem('veta_d_pref')||'{}')||{}}catch(e){}
-var o=r.getAttribute('data-theme'),t=p.tema;if(t!=='noche'&&t!=='papel')t=(o?o==='dark':matchMedia('(prefers-color-scheme: dark)').matches)?'noche':'papel';
-r.setAttribute('data-tema',t);if(p.idioma)r.lang=p.idioma})();
+r.setAttribute('data-tema',p.tema==='noche'?'noche':'papel');if(p.idioma)r.lang=p.idioma})();
 </script>
 </head>
 <body>

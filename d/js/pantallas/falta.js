@@ -15,7 +15,7 @@ const EN_LA_COMPLETA = { direccion: 'hoy' }; // dónde se ve cada zona; las dem�
 /** La losa que lo resume: cuánto hago, cuánto me falta y la veta que pasa de llena a puntos. */
 export function LosaCuentas({ children }) {
   const { hechas, faltan, parte } = cuentas();
-  return html`<section class="losa losa-cuentas"><h2>${tn('falta.hago', hechas.length)}</h2><${VetaPorVenir} semilla="cuentas" parte=${parte} grosor=${8} alto=${74} />
+  return html`<section class="losa losa-cuentas"><h2>${tn('falta.hago', hechas.length)}</h2><${VetaPorVenir} parte=${parte} />
     <h2 class="falta-cuantas">${tn('falta.me_faltan', faltan.length)}</h2>${children}</section>`;
 }
 
@@ -27,12 +27,12 @@ function Zona({ zona, abierta, senalada, alTocar }) {
   const { hechas, faltan, parte } = cuentas(zona);
   const conectar = faltan.filter((x) => x.estado === 'conectar');
   const construir = faltan.filter((x) => x.estado === 'construir');
-  const tramo = (clave, xs, modo, pinta) => !!xs.length && html`<div class=${`falta-tramo falta-${clave}`}><${Hilo} semilla=${`${zona}${clave}`} modo=${modo} eje=${11} grosor=${3} />
+  const tramo = (clave, xs, modo, pinta) => !!xs.length && html`<div class=${`falta-tramo falta-${clave}`}><${Hilo} modo=${modo} eje=${11} />
     <h3>${t(`falta.${clave}`)}</h3><ul>${xs.map(pinta)}</ul></div>`;
   const pinta = (x) => html`<${PorVenir} key=${x.id} x=${x} senalada=${x.id === senalada} />`;
   return html`<section class=${`falta-zona${abierta ? ' abierta' : ''}`}><button type="button" aria-expanded=${abierta} onClick=${alTocar}>
       <h2>${t(`falta.zona.${zona}`)}</h2><${Icono} de="baja" tam="20" /><span>${[hechas.length && tn('falta.zona_hago', hechas.length), tn('falta.zona_faltan', faltan.length)].filter(Boolean).join(' ')}</span>
-      <${VetaPorVenir} semilla=${zona} parte=${parte} grosor=${4} alto=${30} /></button>
+      <${VetaPorVenir} parte=${parte} /></button>
     <div class="falta-dentro" hidden=${!abierta}>${tramo('hecho', hechas, 'llena', (x) => html`<${Hecha} key=${x.id} x=${x} />`)}${tramo('conectar', conectar, 'punteada', pinta)}${tramo('construir', construir, 'punteada', pinta)}
       ${OTRA && html`<a class="enlace" href=${`${OTRA}#${EN_LA_COMPLETA[zona] || zona}`}>${t(zona === 'direccion' ? 'falta.verlo.direccion' : 'falta.verlo')}<${Icono} de="fuera" tam="18" /></a>`}</div></section>`;
 }
@@ -49,5 +49,5 @@ export function Falta({ id }) {
   const toca = (z) => pon((a) => { const b = new Set(a); if (!b.delete(z)) b.add(z); return b; });
   return html`<div class="pagina falta"><${Barra} padre="veta" titulo="" /><header class="falta-cara"><h1>${t('falta.titulo')}</h1><p>${t('falta.nota')}</p></header>
     <div class="falta-zonas">${ZONAS.map((z) => html`<${Zona} key=${z} zona=${z} abierta=${abiertas.has(z)} senalada=${senalada} alTocar=${() => toca(z)} />`)}</div>
-    <div class="falta-losa"><${LosaCuentas}>${OTRA && html`<a class="boton boton-oro ancho" href=${OTRA}><${Icono} de="fuera" tam="20" /><span>${t('falta.completa')}</span></a><p class="piedra-nota">${t('falta.completa.nota')}</p>`}<//></div></div>`;
+    <div class="falta-losa"><${LosaCuentas}>${OTRA && html`<a class="boton boton-principal ancho" href=${OTRA}><${Icono} de="fuera" tam="20" /><span>${t('falta.completa')}</span></a><p class="piedra-nota">${t('falta.completa.nota')}</p>`}<//></div></div>`;
 }

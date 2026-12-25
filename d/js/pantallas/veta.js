@@ -48,7 +48,7 @@ export function Veta() {
       <${Ensancha} semanas=${ss} rotuloTu=${t(oficina ? 'semana.equipo' : 'semana.tu')} rotuloVeta=${t(oficina ? 'semana.solas' : 'semana.veta')} /></section>`
       : html`<section class="losa losa-pronto"><h2>${t('semana.pronto')}</h2><p>${s?.motivo || t('semana.pronto.nota')}</p></section>`}
     ${ensename.datos?.preguntas?.[0] && html`<${Pregunta} key=${ensename.datos.preguntas[0].clase} p=${ensename.datos.preguntas[0]} anonimo=${oficina} />`}
-    ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><${Hilo} semilla="ya-hago" grosor=${3.4} /><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
+    ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><${Hilo} /><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
       : html`<${Grupo} titulo=${t('reglas.titulo')} nota=${t('reglas.nota')}>
       ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}

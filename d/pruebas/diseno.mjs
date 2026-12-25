@@ -295,7 +295,7 @@ await apartado(8, 'lo que vigila no es lo que te toca, y el oro señala lo hecho
   cierto(/espera tu respuesta/i.test(await p.locator('.hoy-lista').innerText()), 'funcional: quien espera tu respuesta ha desaparecido de Hoy');
   cierto(!/aquí te diré/i.test(await p.locator('.hoy-ahora').innerText()), 'funcional: la tarjeta lleva el hueco de lo que aún no hace');
   await va('veta');
-  cierto(!(await p.locator('.losa-cuentas .boton-oro').count()), 'funcional: el botón de oro lleva a lo que falta');
+  cierto(!(await p.locator('.losa-cuentas .boton-principal').count()), 'funcional: el botón principal lleva a lo que falta');
   await ctx.close();
   const completa = await abre('');
   await completa.va('veta');

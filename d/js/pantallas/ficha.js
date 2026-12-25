@@ -98,7 +98,7 @@ export function Ficha({ id }) {
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
     ${!!cosas.length && html`<${Grupo} titulo=${t('vigilo.titulo')}><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${FUNCIONAL && puede('informe') && !callado && !!suPiso.length && html`<${Informe} id=${id} visitas=${suPiso} />`}
-    ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} semilla=${`h${id}`} grosor=${2.2} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
+    ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
       const nuevo = i === 0 || fechaLarga(h.fecha) !== fechaLarga(hechos[i - 1].fecha);
       return html`<li key=${i} class=${nuevo ? 'dia-nuevo' : ''}>${nuevo && html`<time>${dia(h.fecha)}</time>`}
         ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${rotuloVisita(h.v)}</strong>${h.v.contada && html`<p class="visita-contada">${t('ficha.visita.contada')}</p>`}

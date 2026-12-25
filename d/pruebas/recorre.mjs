@@ -133,17 +133,17 @@ await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Obje
     await p.keyboard.press('Escape'); await p.waitForSelector('.hoja', { state: 'detached' });
     await p.click('.piedra-otros button'); await mira('cambia');
     await p.fill('#borrador', 'Hola! Et truco avui a la tarda. Laura');
-    await p.click('.piedra-dos .boton-oro');
-    await p.click('.piedra-accion .boton-oro'); await mira('whatsapp');
+    await p.click('.piedra-dos .boton-principal');
+    await p.click('.piedra-accion .boton-principal'); await mira('whatsapp');
     await p.click('.wa footer button'); await p.waitForSelector('.piedra-fase h3'); await mira('vuelta');
-    await p.click('.piedra-dos .boton-oro'); await mira('aprende');
+    await p.click('.piedra-dos .boton-principal'); await mira('aprende');
     await p.click('.piedra-lista button'); await p.waitForSelector('.aviso'); await mira('aviso');
     await p.click('.aviso button'); // Deshacer: el asunto vuelve
     await p.waitForSelector('.piedra-quien');
     for (let n = 0; n < 9 && !(await p.$('.piedra-fin')); n++) { await p.click('.piedra-otros button:nth-child(2)'); await p.waitForTimeout(60); }
     await p.waitForSelector('.piedra-fin'); await mira('fin del día');
   } else if (version === 'funcional') {
-    await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién'); await recoge(p);
+    await ve('hoy'); await p.click('.piedra-accion .boton-principal'); await p.waitForSelector('.opciones'); await mira('a quién'); await recoge(p);
     await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
   }
   if (version === 'completa') {
@@ -227,13 +227,13 @@ if (toca('red')) for (const papel of ['agente', 'direccion']) await sinCaer(`por
   };
   const donde = `por la red, ${papel}`;
   const { p, ctx, ve } = await abre({ base: 'funcional/?api', papel, tema: 'light', tamano: TAMANOS[0], donde, api });
-  await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-oro');
+  await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal');
   await p.waitForSelector('.piedra-quien');
   for (const x of PANTALLAS.funcional[papel]) { await ve(x); await p.waitForTimeout(60); }
   await ve('hoy');
   if (papel === 'agente') {
     await p.waitForSelector('.piedra-otros button');
-    await p.click('.piedra-otros button'); await p.fill('#borrador', 'Hola!'); await p.click('.piedra-dos .boton-oro');
+    await p.click('.piedra-otros button'); await p.fill('#borrador', 'Hola!'); await p.click('.piedra-dos .boton-principal');
     await p.waitForSelector('.piedra-otros button');
     await p.click('.piedra-otros button:nth-child(2)'); await p.waitForSelector('.aviso');
     await ve('clientes'); await p.click('.menu-pastilla button'); await ve('cuenta');
@@ -262,9 +262,9 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   await ve('hoy'); await p.locator('.vigila .fila-toca').last().click(); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
   await ve('clientes'); await p.fill('#busca', '¿Quién habla de la hipoteca?'); await p.click('.pregunta-a-veta'); await p.waitForSelector('.respuesta .cita'); await mira('respuesta');
   await ve('habla'); await p.click('.habla-tipos button'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await mira('visita');
-  await p.click('.habla-acciones .boton-oro'); await p.waitForSelector('.fase-hecho'); await mira('visita guardada');
-  await ve('habla-ensename-mudanzaZ5ftraslado'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await p.click('.habla-acciones .boton-oro');
-  await p.waitForSelector('.vara'); await mira('casos'); await p.click('.habla-acciones .boton-oro'); await p.waitForSelector('.fase-hecho'); await p.click('.habla-acciones .boton-oro');
+  await p.click('.habla-acciones .boton-principal'); await p.waitForSelector('.fase-hecho'); await mira('visita guardada');
+  await ve('habla-ensename-mudanzaZ5ftraslado'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await p.click('.habla-acciones .boton-principal');
+  await p.waitForSelector('.vara'); await mira('casos'); await p.click('.habla-acciones .boton-principal'); await p.waitForSelector('.fase-hecho'); await p.click('.habla-acciones .boton-principal');
   await p.waitForSelector('.escalera'); await mira('regla nueva');
   await p.click('.regla-activa .boton'); await p.waitForSelector('.casos .enlace'); await p.click('.casos .enlace');
   await p.waitForFunction(() => /v2/.test(location.hash)); await espera(p); await mira('excepción');
@@ -278,7 +278,7 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   await ve('regla-hipoteca'); cierto((await p.locator('.escalera .boton').count()) === 0 && (await p.locator('.escalera').innerText()).includes(textos['regla.siguiente.casos_ocultos'][0]), 'una orden con casos que no se pueden leer se deja subir');
   await ve('regla-venta'); await p.click('.escalera .boton-tinta'); await p.waitForSelector('.regla-vistos .cita'); await mira('los casos');
   await p.click('.regla-vistos .boton-tinta'); await p.waitForSelector('.aviso'); await p.waitForFunction((x) => document.querySelector('.escalera .ahora strong').textContent === x, textos['paso.3'][0]); await mira('subida');
-  await ve('hoy'); await p.click('.piedra-accion .boton-oro'); await p.waitForSelector('.opciones'); await mira('a quién');
+  await ve('hoy'); await p.click('.piedra-accion .boton-principal'); await p.waitForSelector('.opciones'); await mira('a quién');
   await p.click('.opciones button'); await p.waitForSelector('.aviso'); await mira('repartido');
   await ctx.close();
 })]);
