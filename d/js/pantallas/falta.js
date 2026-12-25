@@ -7,7 +7,6 @@ import { quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Barra } from '../piezas/comunes.js';
 import { VetaPorVenir, cuentas, dice } from '../piezas/vendra.js';
-import { Hilo } from '../piezas/veta.js';
 
 const ZONAS = ['hoy', 'clientes', 'habla', 'veta', 'direccion', 'cuenta'];
 const EN_LA_COMPLETA = { direccion: 'hoy' }; // dónde se ve cada zona; las demás se llaman igual
@@ -19,15 +18,15 @@ export function LosaCuentas({ children }) {
     <h2 class="falta-cuantas">${tn('falta.me_faltan', faltan.length)}</h2>${children}</section>`;
 }
 
-const Hecha = ({ x }) => html`<li class="cosa cosa-hecha"><i /><p>${dice(x.que)}</p></li>`;
-const PorVenir = ({ x, senalada }) => html`<li class=${`cosa cosa-${x.estado}${senalada ? ' senalada' : ''}`} id=${`falta-${x.id}`} data-capacidad=${x.id}><i /><p>${dice(x.que)}</p>
+const Hecha = ({ x }) => html`<li class="cosa cosa-hecha"><p>${dice(x.que)}</p></li>`;
+const PorVenir = ({ x, senalada }) => html`<li class=${`cosa cosa-${x.estado}${senalada ? ' senalada' : ''}`} id=${`falta-${x.id}`} data-capacidad=${x.id}><p>${dice(x.que)}</p>
   <em>${x.estado === 'construir' && x.falta ? dice(x.falta) : t('falta.conectar.linea')}</em></li>`;
 
 function Zona({ zona, abierta, senalada, alTocar }) {
   const { hechas, faltan, parte } = cuentas(zona);
   const conectar = faltan.filter((x) => x.estado === 'conectar');
   const construir = faltan.filter((x) => x.estado === 'construir');
-  const tramo = (clave, xs, modo, pinta) => !!xs.length && html`<div class=${`falta-tramo falta-${clave}`}><${Hilo} modo=${modo} eje=${11} />
+  const tramo = (clave, xs, modo, pinta) => !!xs.length && html`<div class=${`falta-tramo falta-${clave}`}>
     <h3>${t(`falta.${clave}`)}</h3><ul>${xs.map(pinta)}</ul></div>`;
   const pinta = (x) => html`<${PorVenir} key=${x.id} x=${x} senalada=${x.id === senalada} />`;
   return html`<section class=${`falta-zona${abierta ? ' abierta' : ''}`}><button type="button" aria-expanded=${abierta} onClick=${alTocar}>

@@ -1,11 +1,10 @@
-// La piedra: el asunto que toca ahora. Arriba, lo que dijo el cliente. La grieta de oro. Abajo, lo que Veta ha escrito.
+// El asunto que toca ahora: quién y qué pasa, lo que dijo, y lo que Veta ha escrito, con su hilo fino al lado.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, porQue } from '../nucleo/texto.js';
 import { Icono } from '../nucleo/iconos.js';
 import { pide, gesto, refresca, demostracion } from '../nucleo/datos.js';
 import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
 import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
-import { Grieta } from './veta.js';
 import { ChatDeMentira } from './whatsapp.js';
 import { Vendra } from './vendra.js';
 
@@ -13,22 +12,9 @@ import { Vendra } from './vendra.js';
 export const lineaDe = (x) => x.motivo || (x.cita?.texto ? html`<span class="en-corto">${x.cita.de === 'agente' && html`${t('ficha.tu')}: `}«${x.cita.texto}»</span>` : x.quien_es || x.porque || null);
 
 /** La losa sola: la usan el asunto del agente, las decisiones de dirección y el final del día. */
-// En un móvil con poca altura (o con las barras del navegador a la vista) la veta ocupa la mitad.
-const CORTA = '(max-height:740px) and (max-width:979px)';
-function usaCorta() {
-  const [si, pon] = useState(() => matchMedia(CORTA).matches);
-  useEffect(() => {
-    const q = matchMedia(CORTA);
-    const f = () => pon(q.matches);
-    q.addEventListener('change', f);
-    return () => q.removeEventListener('change', f);
-  }, []);
-  return si;
-}
-
-export function Losa({ semilla, arriba, abajo, clase = '', cerrando, alto }) {
+export function Losa({ arriba, abajo, clase = '', cerrando }) {
   return html`<article class=${`piedra ${clase}${cerrando ? ' piedra-cierra' : ''}`}><div class="piedra-dentro">
-    <div class="piedra-arriba">${arriba}</div><${Grieta} semilla=${semilla} alto=${alto} /><div class="piedra-abajo">${abajo}</div>
+    <div class="piedra-arriba">${arriba}</div><div class="piedra-abajo">${abajo}</div>
   </div></article>`;
 }
 
@@ -38,7 +24,6 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
   const [ocupada, ponOcupada] = useState(false);
   const [cambiado, ponCambiado] = useState(false);
   const [sinTelefono, ponSinTelefono] = useState(false); // lo dice el servidor al ir a abrir WhatsApp
-  const corta = usaCorta();
   const sello = useRef(tarjeta.borrador_sello);
   const campo = useRef(null);
   const nombre = tarjeta.nombre;
@@ -123,9 +108,10 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
 
   const mas = () => abreHoja({
     titulo: nombre || t('sin_nombre'),
-    cuerpo: html`<${Opciones} de=${[
+    cuerpo: html`${enviable && html`<p class="hoja-nota">${t('piedra.no_sale')}</p>`}<${Opciones} de=${[
+      { icono: 'hecho', titulo: t('piedra.hecho'), hace: () => estado('hecha', 'piedra.hecho.aviso') },
       { icono: 'cierra', titulo: t('piedra.mal'), nota: t('piedra.mal.nota'), hace: () => estado('mal', 'piedra.mal.hecho') },
-      { icono: 'hecho', titulo: t('piedra.muerto'), nota: t('piedra.muerto.nota'), hace: () => estado('no-hace-falta', 'piedra.muerto.hecho') },
+      { icono: 'para', titulo: t('piedra.muerto'), nota: t('piedra.muerto.nota'), hace: () => estado('no-hace-falta', 'piedra.muerto.hecho') },
       { icono: 'copia', titulo: t('piedra.copiar'), hace: async () => avisa(t((await copiaTexto(texto)) ? 'piedra.copiado' : 'piedra.no_copia')) },
       chat && { icono: 'clientes', titulo: t('piedra.ver', { nombre: quien || t('sin_nombre') }), hace: () => ve('cliente', chat) },
     ]} /><${Vendra} ids=${['envio', 'manana']} />`,
@@ -133,21 +119,20 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
 
   const arriba = html`
     <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>
-      <${Avatar} nombre=${nombre} tam="44" /><strong>${nombre || t('sin_nombre')}</strong>${chat && html`<${Icono} de="sigue" tam="18" />`}</button>
+      <${Avatar} nombre=${nombre} tam="36" /><strong>${nombre || t('sin_nombre')}</strong></button>
     ${tarjeta.motivo ? html`<h2 data-titular tabindex="-1">${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
       : tarjeta.cita ? html`<p class="piedra-porque" data-titular tabindex="-1">${tarjeta.porque}</p><${Cita} cita=${tarjeta.cita} piedra=${true} clase=${(tarjeta.cita.texto || '').length < 170 ? 'cita-grande' : ''} />`
       : html`<h2 data-titular tabindex="-1">${tarjeta.porque}</h2>`}`;
 
   const cuerpo = {
-    lista: html`<p class="piedra-rotulo">${t(tarjeta.tipo === 'recordatorio' ? 'piedra.nota' : cambiado ? 'piedra.tuyo' : 'piedra.escrito')}</p>
+    lista: html`<p class=${`piedra-rotulo${tarjeta.tipo === 'recordatorio' ? '' : ' solo-lector'}`}>${t(tarjeta.tipo === 'recordatorio' ? 'piedra.nota' : cambiado ? 'piedra.tuyo' : 'piedra.escrito')}</p>
       <p class="piedra-borrador">${texto}</p>
       ${!tarjeta.borrador_integro && html`<p class="piedra-aviso">${t('piedra.no_integro')}</p>`}
       ${tarjeta.audio_revisado === false && html`<p class="piedra-aviso">${t('piedra.audio')}</p>`}
-      <div class="piedra-accion"><${Boton} tipo="principal" ancho icono=${enviable && !sinTelefono ? 'fuera' : 'copia'} disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable && !sinTelefono ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
-      ${enviable && html`<p class="piedra-nota" role=${sinTelefono ? 'status' : null}>${t(sinTelefono ? 'piedra.sin_telefono' : 'piedra.no_sale')}</p>`}
+      <div class="piedra-accion"><${Boton} tipo="principal" ancho disabled=${ocupada} onClick=${abreWhatsApp}>${t(enviable && !sinTelefono ? 'piedra.abrir' : 'piedra.copiar')}<//></div>
+      ${enviable && sinTelefono && html`<p class="piedra-nota" role="status">${t('piedra.sin_telefono')}</p>`}
       <div class="piedra-otros">
         ${editable && html`<button type="button" onClick=${() => ponFase('cambia')}>${t('piedra.cambiar')}</button>`}
-        <button type="button" onClick=${() => estado('hecha', 'piedra.hecho.aviso')}>${t('piedra.hecho')}</button>
         <button type="button" onClick=${() => estado('para-manana', 'piedra.manana.aviso')}>${t('piedra.manana')}</button>
         <button type="button" class="piedra-mas" onClick=${mas} aria-label=${t('piedra.mas')}><${Icono} de="mas" /></button></div>`,
     cambia: html`<label class="piedra-rotulo" for="borrador">${t('piedra.cambia_aqui')}</label>
@@ -163,7 +148,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
       <li><button type="button" onClick=${() => enviado('vez')}>${t('aprende.vez')}</button></li></ul>`,
   };
   const vista = fase === 'whatsapp' ? 'lista' : fase === 'cierra' ? (cambiado ? 'aprende' : 'lista') : fase;
-  return html`<${Losa} semilla=${tarjeta.id} alto=${corta ? 34 : undefined} cerrando=${fase === 'cierra'} arriba=${arriba}
+  return html`<${Losa} cerrando=${fase === 'cierra'} arriba=${arriba}
       abajo=${html`<div class="piedra-fase" key=${vista}>${cuerpo[vista]}</div>`} />
     ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${chat || tarjeta.id} texto=${texto}
       alCerrar=${() => ponFase('lista')} alEnviar=${() => { toque(14); ponFase('vuelta'); }} />`}`;

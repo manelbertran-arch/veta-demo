@@ -1,16 +1,14 @@
 // Dirección: solo lo que nadie más puede decidir. Los nombres salen al elegir a quién, sin cifras.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, tn, saludo, breve, dia, hora } from '../nucleo/texto.js';
+import { t, tn, saludo, dia, hora } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, olvida } from '../nucleo/datos.js';
 import { puede } from '../nucleo/version.js';
 import { usaEstado, ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Boton, Cita, Cargando, Fila, Grupo, Opciones, Tropiezo, primero } from '../piezas/comunes.js';
 import { Losa } from '../piezas/piedra.js';
-import { Hilo } from '../piezas/veta.js';
 import { Vendra } from '../piezas/vendra.js';
 import { alTitular } from './hoy.js';
-import { Pasos } from './veta.js';
 import { usaRecados, Recados } from './recados.js';
 
 const ocultas = new Set();
@@ -52,7 +50,7 @@ function Decision({ d, equipo, alCerrar, alAbrir }) {
 
   const partes = {
     contacto_sin_dueno: () => ({
-      arriba: html`<button type="button" class="piedra-quien" disabled=${!suCliente} onClick=${() => ve('cliente', suCliente)}><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre || t('sin_nombre')}</strong>${suCliente && html`<${Icono} de="sigue" tam="18" />`}</button>
+      arriba: html`<button type="button" class="piedra-quien" disabled=${!suCliente} onClick=${() => ve('cliente', suCliente)}><${Avatar} nombre=${d.nombre} tam="36" /><strong>${d.nombre || t('sin_nombre')}</strong></button>
         <h2 data-titular tabindex="-1">${t('decide.sin_dueno')}</h2><p class="piedra-linea">${linea}</p><${Cita} cita=${{ oculta: true }} />`,
       abajo: d.propuesta
         ? html`<p class="piedra-rotulo">${t('decide.propongo')}</p><div class="propuesta"><${Avatar} nombre=${d.propuesta.nombre} tam="46" /><span><strong>${d.propuesta.nombre}</strong><em>${d.propuesta.porque}</em></span></div>
@@ -65,19 +63,19 @@ function Decision({ d, equipo, alCerrar, alAbrir }) {
       arriba: html`<p class="piedra-rotulo">${t('decide.regla')}</p><h2 class="regla-en-piedra" data-titular tabindex="-1">«${d.nombre.replace(/[.]$/, '')}»</h2>`,
       abajo: html`<p class="piedra-borrador">${d.linea}.</p>
         ${!!pruebas.length && html`<ul class="pruebas">${pruebas.map((c, i) => html`<li key=${i}><${Cita} cita=${c.cita} piedra=${true} sinIr=${true} /></li>`)}</ul>`}
-        <ol class="escalon"><li><${Pasos} paso=${d.paso - 1} />${t('decide.ahora', { paso: t(`paso.${d.paso - 1}`) })}</li><li class="nuevo"><${Pasos} paso=${d.paso} />${t('decide.pasaria', { paso: t(`paso.${d.paso}`) })}<em>${t(`paso.${d.paso}.nota`)}</em></li></ol>
+        <ol class="escalon"><li>${t('decide.ahora', { paso: t(`paso.${d.paso - 1}`) })}</li><li class="nuevo">${t('decide.pasaria', { paso: t(`paso.${d.paso}`) })}<em>${t(`paso.${d.paso}.nota`)}</em></li></ol>
         <div class="piedra-accion"><${Boton} tipo="principal" ancho onClick=${() => termina(t('regla.subida'), () => pide('POST', `reglas/${encodeURIComponent(d.regla)}/peldano`, { paso: d.paso }))}>${t('decide.sube')}<//></div>
         <div class="piedra-otros centro"><button type="button" onClick=${() => ve('regla', d.regla)}>${t('decide.casos')}</button><button type="button" onClick=${deja}>${t('decide.deja')}</button></div>`,
     }),
     baja: () => ({
-      arriba: html`<div class="piedra-quien"><${Avatar} nombre=${d.nombre} tam="44" /><strong>${d.nombre}</strong></div><h2 data-titular tabindex="-1">${d.linea}</h2>`,
+      arriba: html`<div class="piedra-quien"><${Avatar} nombre=${d.nombre} tam="36" /><strong>${d.nombre}</strong></div><h2 data-titular tabindex="-1">${d.linea}</h2>`,
       abajo: html`<p class="piedra-rotulo">${t('decide.reparto')}</p><ul class="reparto">${reparto.map((r, i) => html`<li key=${r.cliente}><button type="button" onClick=${() => eligePersona(t('decide.quien_lleva', { nombre: primero(r.nombre) }), equipo, (p) => ponReparto(reparto.map((x, k) => (k === i ? { ...x, a: p.persona, porque: null } : x))), r.a)}>
           <span><strong>${r.nombre}</strong>${r.porque && html`<em>${r.porque}</em>`}</span><b>${nombreDe(r.a)}<${Icono} de="baja" tam="16" /></b></button></li>`)}</ul>
         <div class="piedra-accion"><${Boton} tipo="principal" ancho onClick=${() => termina(t('decide.repartido'), () => pide('POST', `decisiones/${encodeURIComponent(d.asunto)}/asignar`, { reparto: reparto.map(({ cliente, a }) => ({ cliente, a })) }))}>${t('decide.reparte')}<//></div>`,
     }),
   };
   const p = (partes[d.tipo] || partes.contacto_sin_dueno)();
-  return html`<${Losa} semilla=${d.asunto} cerrando=${cerrando} arriba=${p.arriba} abajo=${p.abajo} />`;
+  return html`<${Losa} cerrando=${cerrando} arriba=${p.arriba} abajo=${p.abajo} />`;
 }
 
 export function HoyDireccion() {
@@ -101,9 +99,9 @@ export function HoyDireccion() {
     <${Recados} filas=${recados.hoy} titulo=${t('recado.hoy')} cierra=${recados.cierra} />
     ${recados.error && !recados.datos && html`<${Tropiezo} ...${recados} />`}
     <div class="hoy-ahora">${primera ? html`<${Decision} key=${primera.asunto} d=${primera} equipo=${eq.datos} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
-      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('decide.fin')}</h2><p>${t('decide.fin.nota')}</p>`} />`}</div>
+      : html`<${Losa} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('decide.fin')}</h2><p>${t('decide.fin.nota')}</p>`} />`}</div>
     <div class="hoy-lista">
-      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} /><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea || t('decide.sin_contestar')} dato=${d.desde && breve(d.desde)} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
+      ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea || t('decide.sin_contestar')} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
       ${!!lineas.length && html`<${Grupo} titulo=${t('decide.semana')} clase="semana-lineas"><ul>${lineas.map(([i, x]) => html`<li key=${i}><${Icono} de=${i} tam="22" /><p>${x}.</p></li>`)}</ul><//>`}
       <${Recados} filas=${recados.proximas} titulo=${t('recado.proximas')} cierra=${recados.cierra} />
       <${Vendra} ids=${['pide_subir', 'baja', 'persona']} titulo=${t('vendra.decide')} clase="hondo" /><${Vendra} ids=${['semana_oficina']} titulo=${t('decide.semana')} clase="hondo" />

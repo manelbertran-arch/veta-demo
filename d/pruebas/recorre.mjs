@@ -73,7 +73,7 @@ const MIRA = () => {
     if (e.closest('svg,canvas') || !seVe(e)) continue;
     const r = e.getBoundingClientRect();
     if (e.matches('button,a[href],input,textarea') && (r.width < 43.9 || r.height < 43.9)) fallos.push(`botón de ${Math.round(r.width)}×${Math.round(r.height)}: ${e.className || e.id} «${e.textContent.trim().slice(0, 30)}»`);
-    if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.por-venir,.onda,.grieta,.hilo') && e.children.length === 0) fallos.push(`se sale: ${e.className || e.tagName}`);
+    if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.por-venir,.onda') && e.children.length === 0) fallos.push(`se sale: ${e.className || e.tagName}`);
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.closest(':disabled')) continue;
     const c = nums(getComputedStyle(e).color);
     const peor = Math.min(...fondos(e).map((f) => contraste(sobre(c, f), f)));
@@ -259,7 +259,7 @@ if (toca('todo')) await Promise.all([sinCaer('todo, agente', async () => {
   for (const x of puertas) cierto((await p.locator(`.cosa-conectar[data-capacidad="${x.id}"]`).count()) === (x.abierta ? 0 : 1), `con ?todo, ${x.id} no está donde toca en #falta`);
   bien(`con ?todo se abren ${puertas.filter((x) => x.abierta).length} de ${puertas.length}; siguen por venir ${puertas.filter((x) => !x.abierta).map((x) => x.id).join(', ')}`);
   for (const x of ['hoy', 'clientes', 'cliente-jordi', 'veta', 'habla', 'cuenta', 'falta']) { await ve(x); await abreTodo(p); await mira(`#${x} abierta`); }
-  await ve('hoy'); await p.locator('.vigila .fila-toca').last().click(); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
+  await ve('hoy'); await p.click('.vigilo-toca'); await p.locator('.vigila .fila-toca').last().click(); await p.click('.vigila-acciones .boton-tinta'); await p.waitForSelector('.aviso'); await mira('vigilado');
   await ve('clientes'); await p.fill('#busca', '¿Quién habla de la hipoteca?'); await p.click('.pregunta-a-veta'); await p.waitForSelector('.respuesta .cita'); await mira('respuesta');
   await ve('habla'); await p.click('.habla-tipos button'); await p.click('.habla-ejemplos button'); await p.waitForSelector('.fase-dicho'); await mira('visita');
   await p.click('.habla-acciones .boton-principal'); await p.waitForSelector('.fase-hecho'); await mira('visita guardada');

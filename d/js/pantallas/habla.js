@@ -280,7 +280,7 @@ function Conversa({ id, extra }) {
       ${fase === 'espera' && eligeAntes && html`<div class="habla-tipos">${tipos.map((k) => html`<button type="button" key=${k} onClick=${() => { ponTipo(k); setTimeout(() => campo.current?.focus(), 60); }}><strong>${t(`habla.abre.${k}`)}</strong><em>${t(`habla.abre.${k}.nota`)}</em></button>`)}</div>
         <${Vendra} ids=${['recordatorio', 'entiende_sola', 'voz', 'tiempos', 'ordenes_idiomas']} />`}
       ${fase === 'espera' && !sola && tipo && !leccion && tipos.length > 1 && html`<${Elige} rotulo=${t('habla.tipo')} valor=${tipo} de=${tipos.map((k) => [k, t(`habla.tipo.${k}`)])} alElegir=${ponTipo} />`}
-      ${quieta && !eligeAntes && html`<${Onda} modo=${fase === 'escribe' ? 'piensa' : fase} />`}
+      ${quieta && fase !== 'espera' && html`<${Onda} modo=${fase === 'escribe' ? 'piensa' : fase} />`}
       ${fase === 'oye' && (CONECTADA ? html`<p class="habla-nota">${t('habla.toca_al_acabar')}</p>` : html`<p class="habla-oido">${texto || ' '}</p>`)}
       ${fase === 'piensa' && html`<p class="habla-oido">${texto}</p>`}
       ${fase === 'espera' && !!ejemplos.length && html`<div class="habla-ejemplos"><p>${t('habla.ejemplos')}</p>${ejemplos.map((x) => html`<button type="button" key=${x} onClick=${() => entiende(x)}>${x}</button>`)}</div>`}

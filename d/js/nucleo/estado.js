@@ -74,7 +74,7 @@ export function usaEstado() {
 // Claro siempre, tenga el teléfono lo que tenga: el oscuro solo sale si la persona lo elige en su cuenta.
 export function pintaTema() {
   document.documentElement.setAttribute('data-tema', estado.tema);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', estado.tema === 'noche' ? '#1C2333' : '#F6F7F9');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', estado.tema === 'noche' ? '#1C2333' : '#FFFFFF');
 }
 
 // ── Rutas: `#nombre` o `#nombre-id` ─────────────────────────────────────────────────────────

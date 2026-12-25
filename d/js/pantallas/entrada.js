@@ -5,7 +5,6 @@ import { CONECTADA, FUNCIONAL, OTRA } from '../nucleo/version.js';
 import { pide, refresca, olvidaTodo } from '../nucleo/datos.js';
 import { cambia, usaEstado } from '../nucleo/estado.js';
 import { Icono, Marca } from '../nucleo/iconos.js';
-import { Avatar } from '../piezas/comunes.js';
 
 const abre = async (cuerpo) => {
   olvidaTodo();
@@ -40,16 +39,15 @@ function Acceso() {
 }
 export function Entrada() {
   const { idioma } = usaEstado();
-  const puerta = (papel, nombre, titulo, nota) => html`<button type="button" class="puerta" onClick=${() => abre({ papel })}>
-    <${Avatar} nombre=${nombre} tam="48" /><span><strong>${titulo}</strong><em>${nota}</em></span><${Icono} de="sigue" tam="20" /></button>`;
+  const puerta = (papel, titulo, tipo) => html`<button type="button" class=${`puerta boton boton-${tipo} ancho`} onClick=${() => abre({ papel })}>${titulo}</button>`;
   return html`<main class="entrada"><svg class="entrada-hebra" viewBox="0 0 390 844" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-    <path d="M318 -10C300 150 384 262 352 420S262 660 318 860" /><path d="M362 -10C352 170 306 270 330 420S398 640 356 860" /></svg>
+    <path d="M318 -10C300 150 384 262 352 420S262 660 318 860" /></svg>
     <header><span><${Marca} tam="34" /><b>Veta</b></span>
       <div class="entrada-idiomas">${IDIOMAS.map(([i, n]) => html`<button type="button" key=${i} aria-pressed=${i === idioma} aria-label=${n} onClick=${() => cambia({ idioma: i })}>${i.toUpperCase()}</button>`)}</div></header>
     <h1><span>${t('entrada.lema1')}</span><span>${t('entrada.lema2')}</span><span>${t('entrada.lema3')}</span></h1>
     <div class="entrada-pie">${CONECTADA ? html`<${Acceso} />` : html`
-      ${puerta('agente', 'Laura Martí', t('entrada.agente'), t('entrada.agente.nota'))}
-      ${puerta('direccion', 'Montse Ribas', t('entrada.direccion'), t('entrada.direccion.nota'))}
+      ${puerta('agente', t('entrada.agente'), 'principal')}
+      ${puerta('direccion', t('entrada.direccion'), 'suave')}
       <p>${t('entrada.demo')}</p>`}
-      <p class="entrada-version"><b>${t(FUNCIONAL ? 'version.funcional' : 'version.completa')}</b><span>${t(FUNCIONAL ? 'version.funcional.breve' : 'version.completa.breve')}</span>${OTRA && html`<a href=${OTRA}>${t(FUNCIONAL ? 'version.a_completa' : 'version.a_funcional')}<${Icono} de="fuera" tam="16" /></a>`}</p></div></main>`;
+      <p class="entrada-version"><b>${t(FUNCIONAL ? 'version.funcional' : 'version.completa')}</b>${OTRA && html`<a href=${OTRA}>${t(FUNCIONAL ? 'version.a_completa' : 'version.a_funcional')}<${Icono} de="fuera" tam="16" /></a>`}</p></div></main>`;
 }

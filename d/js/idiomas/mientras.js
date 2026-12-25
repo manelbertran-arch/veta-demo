@@ -23,7 +23,6 @@ export default {
   'regla.desde_entonces_n': ['ensancha', 'Desde entonces ha pasado {n} veces.', 'Des de llavors ha passat {n} vegades.', 'It has come up {n} times since.'],
   'regla.parada.aviso': ['reanuda', 'Parada entera. Para volver a tenerla, pídemela otra vez.', 'Aturada del tot. Per tornar-la a tenir, demana-me-la un altre cop.', 'Stopped completely. To have it back, ask me again.'],
   'aprendido.nota': ['olvida', 'De lo que me habéis corregido.', 'Del que m’heu corregit.', 'From what you have corrected.'],
-  'entrada.direccion.nota': ['propone', 'Los clientes que no lleva nadie', 'Els clients que no porta ningú', 'The clients nobody is looking after'],
   'decide.esperan_0': ['propone', 'Ningún cliente se ha quedado sin nadie.', 'Cap client s’ha quedat sense ningú.', 'No client has been left without someone.'],
   'decide.esperan_1': ['propone', 'Un cliente no lo lleva nadie.', 'Hi ha un client que no porta ningú.', 'One client has nobody looking after them.'],
   'decide.esperan_n': ['propone', '{M} clientes no los lleva nadie.', '{M} clients no els porta ningú.', '{M} clients have nobody looking after them.'],

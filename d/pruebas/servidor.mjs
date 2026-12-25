@@ -174,6 +174,8 @@ async function entra(papel) {
   };
   /** Las filas de «Lo vigilo yo», abiertas. */
   p.vigiladas = async () => {
+    const pliegue = page.locator('.vigilo-toca[aria-expanded="false"]');
+    if (await pliegue.count()) await pliegue.click();
     const filas = page.locator('li.vigila');
     const cerradas = filas.locator('.fila-toca[aria-expanded="false"]');
     while (await cerradas.count()) await cerradas.first().click({ timeout: 5000 });
@@ -1394,7 +1396,11 @@ prueba('hechas', 'agente', async (p) => {
   const quien = await p.texto('.hoy-ahora .piedra-quien strong');
   const vivas = () => base().contactos[quien].tarjetas.filter((x) => x.estado === 'suggested').length;
   const habia = vivas();
-  const cierra = async (gesto) => igual(await p.manda(page.locator('.hoy-ahora').getByRole('button', { name: t(gesto), exact: true }), /\/hoy\/[^/]+\/estado$/), 200, `cerrar con «${t(gesto)}»`);
+  const cierra = async (gesto) => {
+    const enHoja = gesto === 'piedra.hecho';
+    if (enHoja) await page.locator('.hoy-ahora .piedra-mas').click();
+    igual(await p.manda(enHoja ? page.locator('.opciones button').filter({ hasText: t(gesto) }) : page.locator('.hoy-ahora').getByRole('button', { name: t(gesto), exact: true }), /\/hoy\/[^/]+\/estado$/), 200, `cerrar con «${t(gesto)}»`);
+  };
   const boton = () => page.locator('.tramo.hecho').getByRole('button', { name: `${t('deshacer')}: ${quien}`, exact: true }).first();
   const abre = async () => {
     const lista = page.locator('.tramo.hecho .hecho-toca[aria-expanded="false"]');

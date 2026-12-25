@@ -85,10 +85,9 @@ await apartado(2, 'al cerrar una tarjeta, la siguiente se ve entera por arriba y
   for (const [version, base] of VERSIONES) for (const gesto of ['piedra.manana', 'piedra.hecho', 'piedra.mal']) {
     const { p, ctx } = await abre(base);
     const antes = await p.locator('.hoy-ahora .piedra-quien strong').textContent();
-    if (gesto === 'piedra.mal') { await p.click('.hoy-ahora .piedra-mas'); await p.locator('.opciones button', { hasText: T(gesto) }).click(); }
+    if (gesto !== 'piedra.manana') { await p.click('.hoy-ahora .piedra-mas'); await p.locator('.opciones button', { hasText: T(gesto) }).click(); }
     // En la funcional «Hoy no» se llama «Apartar»: se pulsa por su sitio, el penúltimo.
-    else if (gesto === 'piedra.manana') await p.locator('.hoy-ahora .piedra-otros button:nth-last-child(2)').click();
-    else await p.locator('.hoy-ahora .piedra-otros button', { hasText: T(gesto) }).click();
+    else await p.locator('.hoy-ahora .piedra-otros button:nth-last-child(2)').click();
     await p.waitForFunction((a) => document.querySelector('.hoy-ahora .piedra-quien strong')?.textContent !== a, antes);
     await p.waitForTimeout(500);
     const r = await p.evaluate(() => {
@@ -231,7 +230,8 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
         if (document.documentElement.scrollWidth > ancho) r.push(`desborda a lo ancho (${document.documentElement.scrollWidth} px)`);
         for (const e of document.querySelectorAll('h1, h2, h3, button, .menu span, .cita, .piedra-borrador, p, strong, em, dt, dd, label, time')) {
           const c = e.getBoundingClientRect();
-          if (!c.width || !e.checkVisibility() || e.closest('.ensancha, .avisos, .salta, svg')) continue;
+          // Lo que solo oye el lector de pantalla mide 1 px a propósito: ahí no hay nada que cortar.
+          if (c.width <= 1 || !e.checkVisibility() || e.closest('.ensancha, .avisos, .salta, svg')) continue;
           const nombre = `${e.tagName.toLowerCase()} «${e.textContent.trim().slice(0, 30)}»`;
           if (c.right > ancho + 1 || c.left < -1) r.push(`se sale de la pantalla: ${nombre}`);
           const s = getComputedStyle(e);
@@ -279,7 +279,8 @@ await apartado(7, 'el foco va al título de cada pantalla y el aviso no estorba'
     await va('veta');
     cierto(!(await p.locator('.aviso').count()), `${version}: el aviso sigue ahí al cambiar de pantalla`);
     await va('hoy');
-    await p.locator('.hoy-ahora .piedra-otros button', { hasText: T('piedra.hecho') }).click();
+    await p.click('.hoy-ahora .piedra-mas');
+    await p.locator('.opciones button', { hasText: T('piedra.hecho') }).click();
     await p.waitForSelector('.aviso');
     await p.waitForTimeout(500);
     const r = await p.evaluate(choca);
@@ -290,6 +291,7 @@ await apartado(7, 'el foco va al título de cada pantalla y el aviso no estorba'
 
 await apartado(8, 'lo que vigila no es lo que te toca, y el oro señala lo hecho', async (cierto) => {
   const { p, ctx, va } = await abre('funcional/');
+  await p.click('.vigilo-toca');
   const vigila = await p.locator('.hoy-lista .tramo', { has: p.locator('h2', { hasText: T('vigilo.titulo') }) }).innerText();
   cierto(!/espera tu respuesta/i.test(vigila), 'funcional: quien espera tu respuesta sale en «Lo vigilo yo»');
   cierto(/espera tu respuesta/i.test(await p.locator('.hoy-lista').innerText()), 'funcional: quien espera tu respuesta ha desaparecido de Hoy');

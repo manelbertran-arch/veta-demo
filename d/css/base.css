@@ -1,4 +1,5 @@
-/* Veta · base. Claro y limpio. El azul es lo que tocas tú; el oro, siempre fino, lo que hace Veta. */
+/* Veta · base. Una sola superficie, sin cajas ni sombras. El gris es lo que se puede tocar; el azul, lo que toca
+   ahora, y solo una vez por pantalla; el oro, un hilo fino junto a lo que ha escrito Veta. */
 @font-face{font-family:Clash;src:url(../fonts/ClashDisplay-Variable.woff2) format("woff2");font-weight:200 700;font-display:swap;
   /* El espacio, ¡ y ¿ salen de Satoshi: los de Clash son demasiado estrechos o no están. */
   unicode-range:U+0021-00A0,U+00A2-00BE,U+00C0-024F,U+2010-2027,U+2030-205E,U+20AC}
@@ -14,18 +15,18 @@
   --inf:env(safe-area-inset-bottom,0px);
   --lado:max(16px,env(safe-area-inset-left,0px));
   /* La tarjeta principal usa los colores del tema: ya no hay una superficie aparte. */
-  --p-fondo:var(--capa);--p-tinta:var(--tinta);--p-tinta-2:var(--tinta-2);--p-tinta-3:var(--tinta-3);--p-capa:var(--capa-2);--p-raya:var(--raya);--p-oro:var(--oro-letra);
+  --p-fondo:var(--fondo);--p-tinta:var(--tinta);--p-tinta-2:var(--tinta-2);--p-tinta-3:var(--tinta-3);--p-capa:var(--capa);--p-raya:var(--raya);--p-oro:var(--oro-letra);
 }
 [data-tema=papel]{color-scheme:light;
-  --fondo:#F6F7F9;--capa:#FFFFFF;--capa-2:#ECEFF5;--tinta:#171B24;--tinta-2:#4C5463;--tinta-3:#5F6878;--raya:rgba(23,32,56,.11);
+  --fondo:#FFFFFF;--capa:#F4F5F7;--capa-2:#ECEEF2;--tinta:#171B24;--tinta-2:#4C5463;--tinta-3:#5F6878;--raya:rgba(23,32,56,.11);
   --accion:#2450BE;--accion-tinta:#FFFFFF;--accion-velo:#E8EDFA;
   --oro:#A97A22;--oro-claro:#D3AC5C;--oro-letra:#76560F;--oro-velo:#F8F3E8;--bien:#1C6B45;--mal:#B3261E;
-  --sombra:0 1px 2px rgba(23,32,56,.05),0 14px 32px -18px rgba(23,32,56,.22);--barra:rgba(255,255,255,.92);--velo:rgba(23,32,56,.34)}
+  --sombra:0 1px 2px rgba(23,32,56,.05),0 14px 32px -18px rgba(23,32,56,.22);--velo:rgba(23,32,56,.34)}
 [data-tema=noche]{color-scheme:dark;
   --fondo:#1C2333;--capa:#262E41;--capa-2:#323B52;--tinta:#F1F4FA;--tinta-2:#BFC7D8;--tinta-3:#A6B0C4;--raya:rgba(226,234,255,.14);
   --accion:#9DB3FF;--accion-tinta:#101A33;--accion-velo:rgba(157,179,255,.16);
   --oro:#D9B566;--oro-claro:#D9B566;--oro-letra:#E6C987;--oro-velo:rgba(217,181,102,.13);--bien:#86CFA3;--mal:#F5A79D;
-  --sombra:0 16px 34px -20px rgba(8,12,24,.7);--barra:rgba(38,46,65,.93);--velo:rgba(12,17,30,.6)}
+  --sombra:0 16px 34px -20px rgba(8,12,24,.7);--velo:rgba(12,17,30,.6)}
 
 *,*::before,*::after{box-sizing:border-box;min-width:0}
 *{margin:0;-webkit-tap-highlight-color:transparent}

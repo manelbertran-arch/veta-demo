@@ -8,17 +8,13 @@ import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Boton, Cargando, Cita, Grupo, Tropiezo } from '../piezas/comunes.js';
 import { Ensancha } from '../piezas/ensancha.js';
 import { Casos, FaltanCasos } from '../piezas/respuesta.js';
-import { Hilo } from '../piezas/veta.js';
 import { Vendra, cuentas, dice } from '../piezas/vendra.js';
 import { LosaCuentas } from './falta.js';
 import { dictaAlAbrir } from './habla.js';
 
 export const PASOS = [1, 2, 3, 4, 5];
-/** La escalera en pequeño: cinco puntos sobre la veta. */
-export const Pasos = ({ paso }) => html`<span class="pasos" aria-label=${t('regla.paso', { n: paso, nombre: t(`paso.${paso}`) })}>${PASOS.map((n) => html`<i class=${n <= paso ? 'si' : ''} key=${n} />`)}</span>`;
-
 export const FilaRegla = ({ r }) => html`<li class=${`regla-fila${r.estado === 'parada' ? ' parada' : ''}`}><button type="button" onClick=${() => ve('regla', r.regla)}>
-  <strong>${r.frase}</strong><em>${r.estado === 'parada' ? t('regla.parada') : r.estado === 'por_confirmar' ? t('regla.por_confirmar') : r.estado !== 'activa' ? t('regla.sin_activar') : r.prohibe ? t('regla.limite') : html`<${Pasos} paso=${r.paso} />${t(`paso.${r.paso}`)}`}${r.veces ? ` · ${tn('regla.veces', r.veces)}` : ''}</em><${Icono} de="sigue" tam="18" /></button></li>`;
+  <strong>${r.frase}</strong><em>${r.estado === 'parada' ? t('regla.parada') : r.estado === 'por_confirmar' ? t('regla.por_confirmar') : r.estado !== 'activa' ? t('regla.sin_activar') : r.prohibe ? t('regla.limite') : t(`paso.${r.paso}`)}${r.veces ? ` · ${tn('regla.veces', r.veces)}` : ''}</em></button></li>`;
 
 function Pregunta({ p, anonimo }) {
   const [ver, pon] = useState(false);
@@ -48,7 +44,7 @@ export function Veta() {
       <${Ensancha} semanas=${ss} rotuloTu=${t(oficina ? 'semana.equipo' : 'semana.tu')} rotuloVeta=${t(oficina ? 'semana.solas' : 'semana.veta')} /></section>`
       : html`<section class="losa losa-pronto"><h2>${t('semana.pronto')}</h2><p>${s?.motivo || t('semana.pronto.nota')}</p></section>`}
     ${ensename.datos?.preguntas?.[0] && html`<${Pregunta} key=${ensename.datos.preguntas[0].clase} p=${ensename.datos.preguntas[0]} anonimo=${oficina} />`}
-    ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><${Hilo} /><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
+    ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
       : html`<${Grupo} titulo=${t('reglas.titulo')} nota=${t('reglas.nota')}>
       ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}

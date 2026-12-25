@@ -8,7 +8,6 @@ import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Piedra } from '../piezas/piedra.js';
 import { Vendra, VendraAqui } from '../piezas/vendra.js';
-import { Hilo } from '../piezas/veta.js';
 import { Informe } from '../piezas/informe.js';
 import { Vigilado, teToca } from './hoy.js';
 import { Callado } from './direccion.js';
@@ -98,12 +97,12 @@ export function Ficha({ id }) {
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}
     ${!!cosas.length && html`<${Grupo} titulo=${t('vigilo.titulo')}><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${FUNCIONAL && puede('informe') && !callado && !!suPiso.length && html`<${Informe} id=${id} visitas=${suPiso} />`}
-    ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><${Hilo} /><ol>${hechos.slice(0, cuantos).map((h, i) => {
+    ${!!hechos.length && html`<section class="tramo historia"><h2>${t(entera ? 'ficha.historia' : 'ficha.ultimo')}</h2><ol>${hechos.slice(0, cuantos).map((h, i) => {
       const nuevo = i === 0 || fechaLarga(h.fecha) !== fechaLarga(hechos[i - 1].fecha);
       return html`<li key=${i} class=${nuevo ? 'dia-nuevo' : ''}>${nuevo && html`<time>${dia(h.fecha)}</time>`}
         ${h.clase === 'visita' ? html`<div class="visita"><strong><${Icono} de="casa" tam="18" /> ${rotuloVisita(h.v)}</strong>${h.v.contada && html`<p class="visita-contada">${t('ficha.visita.contada')}</p>`}
             ${[...h.v.valorado.map((x) => ['visita.bien', x]), ...h.v.frena.map((x) => ['visita.frena', x]), ...(h.v.promesas || []).map((x) => ['habla.visita.prometiste', x.texto])].map(([k, x]) => html`<p key=${k + x}><em>${t(k)}</em><span>${x}</span></p>`)}</div>`
-          : html`<button type="button" class=${`dicho${h.m.de === 'agente' ? ' dicho-mio' : ''}`} onClick=${() => ve('chat', chat, h.m.id)}><span>${h.m.de === 'agente' ? t('ficha.tu') : quien}</span>${h.m.texto}<small>${hora(h.fecha)}${ROTULOS[h.tipo] ? ` · ${t(ROTULOS[h.tipo])}` : ''}</small></button>`}</li>`;
+          : html`<button type="button" class=${`dicho${h.m.de === 'agente' ? ' dicho-mio' : ''}`} onClick=${() => ve('chat', chat, h.m.id)}><span>${h.m.de === 'agente' ? t('ficha.tu') : quien}</span> ${h.m.texto}<small><i class="solo-lector">${hora(h.fecha)}</i>${ROTULOS[h.tipo] && t(ROTULOS[h.tipo])}</small></button>`}</li>`;
     })}</ol>${entera && hechos.length > 5 && html`<div class="historia-mas"><${Boton} onClick=${() => ponToda(!toda)}>${toda ? t('ficha.menos') : tn('ficha.toda', hechos.length)}<//></div>`}</section>`}
     ${entera && hilo.datos?.anterior && html`<p class="nota-pie"><button type="button" class="enlace" onClick=${() => ve('chat', chat)}>${t('ficha.anteriores')}</button></p>`}
     ${ultimoSuyo ? null : !hechos.length && hilo.datos && html`<p class="nota-pie">${t('ficha.sin_mensajes')}</p>`}

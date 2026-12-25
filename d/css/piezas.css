@@ -1,37 +1,31 @@
 /* Veta · piezas. */
 
 /* ── La veta ─────────────────────────────────────────────────────────────────────────────── */
-.grieta{position:relative;pointer-events:none}
-.grieta svg{position:absolute;inset:0;overflow:visible;animation:traza .8s .1s var(--curva) backwards}
-.veta-hebra{fill:var(--oro-claro)}
-.hilo{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--oro-claro);margin-left:-.75px;pointer-events:none;z-index:0;animation:traza-abajo .8s .2s var(--curva) backwards}
-.hilo-llena{border:0;width:1.5px;background:linear-gradient(var(--oro-claro) 72%,transparent)}
-.hilo-punteada{border-left:2px dotted var(--oro-claro);margin-left:-1px}
 .veta-puntos{fill:none;stroke:var(--oro);stroke-width:2.2;stroke-linecap:round;stroke-dasharray:.1 6}
 .marca path{fill:var(--tinta)}.marca .marca-hebra{fill:var(--oro-claro)}
 
 /* ── La tarjeta principal ───────────────────────────────────────────────────────────────────────────── */
 .piedra{display:grid;grid-template-rows:1fr;position:relative;color:var(--p-tinta);--tinta:var(--p-tinta);--tinta-2:var(--p-tinta-2);--tinta-3:var(--p-tinta-3)}
-.piedra-dentro{position:relative;overflow:hidden;overflow:clip;border-radius:22px;background:var(--p-fondo);box-shadow:0 0 0 1px var(--raya),var(--sombra)}
-.piedra-arriba{padding:18px 20px 0}
-.piedra-abajo{padding:0 20px 14px}
-.piedra h2{font-size:clamp(1.3529rem,6.2vw,1.5882rem);line-height:1.18;margin:12px 0 14px}
+.piedra-dentro{position:relative}
+.piedra-arriba{padding:0}
+.piedra-abajo{padding:26px 0 0}
+.piedra h2{font-size:clamp(1.5882rem,7.4vw,1.9412rem);line-height:1.14;margin:14px 0 12px}
 .piedra h3{font-size:1.2353rem;line-height:1.2;margin:2px 0 8px}
-.piedra-quien{display:flex;align-items:center;gap:11px;min-height:44px;margin:-2px 0 0 -2px;padding-right:8px;border-radius:24px}
-.piedra-quien strong{font-weight:600;font-size:1rem}
-.piedra-quien .icono{color:var(--p-tinta-3);margin-left:-6px}
-.piedra-rotulo{display:block;color:var(--p-oro);font-size:0.8824rem;font-weight:600;margin-bottom:7px}
-.piedra-borrador{font-size:1.0588rem;line-height:1.46;white-space:pre-wrap;overflow-wrap:anywhere}
+.piedra-quien{display:flex;align-items:center;gap:10px;min-height:44px;border-radius:22px}
+.piedra-quien strong{font-weight:500;font-size:1rem;color:var(--tinta-2)}
+.piedra-rotulo{display:block;color:var(--tinta-2);font-size:0.9118rem;margin-bottom:8px}
+.piedra-borrador::before,.propuesta::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1.5px;border-radius:1px;background:var(--oro-claro);animation:traza-abajo .7s .1s var(--curva) backwards}
+.piedra-borrador{position:relative;padding-left:18px;font-size:1.0588rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .piedra-aviso{color:var(--p-tinta-2);font-size:0.8824rem;margin-top:12px}
 /* La acción principal no se pierde nunca: si la piedra es más alta que la pantalla, se queda al alcance del pulgar. */
-.piedra-accion{position:sticky;bottom:calc(94px + var(--inf));z-index:3;margin:4px -20px 0;padding:16px 20px 0;background:linear-gradient(transparent,var(--p-fondo) 16px)}
+.piedra-accion{position:sticky;bottom:calc(84px + var(--inf));z-index:3;margin:8px 0 0;padding:18px 0 0;background:linear-gradient(transparent,var(--p-fondo) 18px)}
 .piedra-nota{color:var(--p-tinta-3);font-size:0.8529rem;text-align:center;margin-top:10px}
 .piedra-nota.izquierda{text-align:left;margin:0 0 12px}
-.piedra-otros{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:8px -8px 0}
+.piedra-otros{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;margin:6px 0 0}
 .piedra-otros button{min-height:48px;padding:0 9px;color:var(--p-tinta-2);font-size:0.9118rem;font-weight:500;border-radius:14px;white-space:nowrap;display:grid;place-items:center;transition:color .2s,background .2s}
 .piedra-otros button:active{background:var(--p-capa);color:var(--p-tinta)}
 .piedra-mas{width:48px}
-.piedra-campo{background:var(--p-capa);border-radius:20px;padding:14px 16px;font-size:1.0588rem;line-height:1.46;color:var(--p-tinta);caret-color:var(--accion);box-shadow:inset 0 0 0 1.5px var(--accion);max-height:46vh;overflow:auto}
+.piedra-campo{background:var(--p-capa);border-radius:16px;padding:14px 16px;font-size:1.0588rem;line-height:1.5;color:var(--p-tinta);caret-color:var(--accion);max-height:46vh;overflow:auto}
 .piedra-campo:focus-visible{outline:0}
 .piedra-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px}
 .piedra-dos .boton-principal{margin:0}
@@ -46,22 +40,20 @@
 .piedra-cierra{animation:recoge .46s .06s cubic-bezier(.5,0,.2,1) forwards;pointer-events:none}
 .piedra-cierra .piedra-arriba{animation:parte-arriba .46s cubic-bezier(.4,0,.2,1) forwards}
 .piedra-cierra .piedra-abajo{animation:parte-abajo .46s cubic-bezier(.4,0,.2,1) forwards}
-.piedra-cierra .grieta{animation:estalla .46s cubic-bezier(.3,0,.2,1) forwards}
 @keyframes recoge{40%{grid-template-rows:1fr;opacity:1}to{grid-template-rows:0fr;opacity:0}}
 @keyframes parte-arriba{to{transform:translateY(-10px);opacity:0}}
 @keyframes parte-abajo{to{transform:translateY(10px);opacity:0}}
-@keyframes estalla{to{opacity:0}}
 
 /* ── Botones ─────────────────────────────────────────────────────────────────────────────── */
 .boton{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:0 20px;border-radius:14px;font-weight:600;font-size:0.9706rem;line-height:1.15;text-align:center;transition:transform .18s var(--curva),background .2s,opacity .2s}
 .boton:active{transform:scale(.975)}
 .boton:disabled{opacity:.5;cursor:default}
 .boton.ancho{width:100%}
-.boton-principal{min-height:56px;background:var(--accion);color:var(--accion-tinta);font-weight:600;font-size:1rem;box-shadow:0 1px 2px rgba(23,32,56,.18)}
+.boton-principal{min-height:56px;background:var(--accion);color:var(--accion-tinta);font-weight:600;font-size:1rem}
 .boton-tinta{background:var(--accion);color:var(--accion-tinta)}
-.boton-linea{box-shadow:inset 0 0 0 1.5px var(--raya)}
+.boton-linea{background:var(--capa)}
 .boton-piedra{min-height:56px;background:var(--p-capa);color:var(--p-tinta)}
-.boton-suave{background:var(--capa-2)}
+.boton-suave{background:var(--capa)}
 .redondo{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;transition:background .2s}
 .redondo:active{background:var(--capa-2)}
 
@@ -69,18 +61,18 @@
 .avatar{position:relative;z-index:1;flex:none;width:var(--t);height:var(--t);border-radius:50%;display:grid;place-items:center;background:var(--capa-2);color:var(--tinta-2);overflow:hidden}
 .avatar b{font:600 calc(var(--t)*.34)/1 var(--titular);letter-spacing:.01em}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.tramo .avatar{box-shadow:0 0 0 4px var(--fondo)}
 .avatar-vigila{overflow:visible}
 .avatar-vigila img{border-radius:50%}
 
 /* ── Lo que escribió alguien ─────────────────────────────────────────────────────────────── */
-.cita{display:block;width:fit-content;max-width:min(94%,520px);text-align:left;background:var(--capa);border-radius:5px 16px 16px 16px;padding:12px 16px 10px;font-size:0.9706rem;line-height:1.42;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px var(--raya)}
+.cita{display:block;width:fit-content;max-width:min(94%,520px);text-align:left;background:var(--capa);border-radius:5px 16px 16px 16px;padding:12px 16px 10px;font-size:0.9706rem;line-height:1.42;overflow-wrap:anywhere;}
 .cita small{display:block;margin-top:5px;font-size:0.7941rem;color:var(--tinta-3)}
 .cita small i{font-style:normal;font-weight:600;color:var(--tinta-2);margin-left:4px;white-space:nowrap}
 .cita-mia{margin-left:auto;border-radius:16px 5px 16px 16px;background:var(--accion-velo);box-shadow:none}
-.cita-piedra{background:var(--p-capa);box-shadow:none}
-.cita-piedra.cita-mia{background:var(--accion-velo)}
-.cita-piedra.cita-mia small{color:var(--p-tinta-2)}
+.cita-piedra{background:none;padding:0;color:var(--tinta-2);max-width:100%}
+.cita-piedra.cita-mia{background:none;margin-left:0}
+/* En la tarjeta la frase se toca entera: basta con su fecha. */
+.cita-piedra small i{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .cita-oculta{display:flex;gap:9px;color:var(--tinta-2);font-size:0.9412rem}
 .cita-oculta svg{flex:none;margin-top:3px}
 .piedra .cita-oculta{color:var(--p-tinta-2)}
@@ -96,24 +88,23 @@
 .fila-texto em{display:block;font-style:normal;color:var(--tinta-2);font-size:0.9118rem;line-height:1.35;margin-top:1px}
 .fila time{flex:none;align-self:flex-start;margin-top:13px;color:var(--tinta-3);font-size:0.8235rem;font-variant-numeric:tabular-nums}
 .tono-mal{color:var(--mal)!important}
-.tramo{position:relative;padding-top:30px}
-.tramo h2{position:relative;z-index:1;padding:0 0 4px 59px}
-.tramo-nota{padding-left:59px;color:var(--tinta-2);font-size:0.9118rem;margin-bottom:4px}
-.tramo .hilo{top:6px}
+.tramo{position:relative;padding-top:44px}
+.tramo h2{padding:0 0 6px}
+.pliega{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;font:500 1rem/1.3 var(--letra);letter-spacing:0;color:var(--tinta-2)}
+.pliega span{color:var(--tinta-3)}
+.pliega .icono{margin-left:auto;color:var(--tinta-3);transition:transform .3s var(--curva)}
+.pliega[aria-expanded=true] .icono{transform:rotate(180deg)}
+.tramo.callado{padding-top:28px}.tramo.callado+.callado{padding-top:0}.callado h2{padding:0}
+.tramo-nota{color:var(--tinta-2);font-size:0.9412rem;margin-bottom:4px}
 .vigila-dentro{padding:2px 0 16px 59px;animation:entra .3s var(--curva)}
 .vigila-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .vigila-acciones .boton{min-height:46px;padding:0 16px;font-size:0.9118rem}
-.hecho-toca{display:flex;align-items:center;gap:13px;width:100%;min-height:60px;color:var(--tinta-2)}
-.hecho-toca strong{font-weight:500;flex:1}
-.hecho-toca>.icono{transition:transform .3s var(--curva)}
-.hecho-toca[aria-expanded=true]>.icono{transform:rotate(180deg)}
-.hecho-sello{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--oro-velo);color:var(--oro-letra);flex:none}
 .hecho ul{animation:entra .3s var(--curva)}
 .hecho .fila{display:flex;align-items:center;gap:10px}
 .hecho .fila-toca{flex:1;min-width:0}
-.fila-deshacer{flex:none;min-height:44px;padding:0 4px;font-size:0.8824rem;font-weight:600;color:var(--accion);text-decoration:underline;text-underline-offset:4px}
+.fila-deshacer{flex:none;min-height:44px;padding:0 4px;font-size:0.9118rem;font-weight:500;color:var(--tinta-2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--raya)}
 
-.grupo{padding-top:30px}
+.grupo{padding-top:40px}
 .grupo>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px}
 .grupo>header h2{flex:1}
 .grupo>header p{flex-basis:100%;color:var(--tinta-2);font-size:0.9118rem}
@@ -128,7 +119,7 @@
 
 /* ── Avisos y hojas ──────────────────────────────────────────────────────────────────────── */
 .avisos{position:fixed;left:0;right:0;bottom:calc(96px + var(--inf));z-index:70;display:grid;place-items:center;padding:0 16px;pointer-events:none;transition:none!important}
-.aviso{pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:480px;min-height:52px;padding:6px 8px 6px 20px;border-radius:16px;background:var(--capa);color:var(--tinta);font-size:0.9118rem;line-height:1.3;box-shadow:0 0 0 1px var(--raya),0 18px 44px -14px rgba(23,32,56,.42);animation:entra .34s var(--rebote)}
+.aviso{pointer-events:auto;display:flex;align-items:center;gap:6px;max-width:480px;min-height:52px;padding:6px 8px 6px 20px;border-radius:16px;background:var(--capa);color:var(--tinta);font-size:0.9118rem;line-height:1.3;box-shadow:0 18px 44px -14px rgba(23,32,56,.42);animation:entra .34s var(--rebote)}
 .aviso span{padding:6px 12px 6px 0}
 .aviso button{min-height:44px;padding:0 14px;border-radius:12px;color:var(--accion);font-weight:700;white-space:nowrap}
 .hoja-fondo{position:fixed;inset:0;z-index:60;background:var(--velo);display:grid;align-items:end;justify-items:center;animation:aparece .25s}
@@ -139,14 +130,13 @@
 .informe{display:grid;gap:14px}
 .informe-texto{white-space:pre-line;overflow-wrap:anywhere;padding:16px 18px;border-radius:20px;background:var(--capa-2);line-height:1.5}
 .hoja-nota{color:var(--tinta-2);margin-bottom:8px}
-.opciones li+li{border-top:1px solid var(--raya)}
-.opciones button{display:flex;align-items:center;gap:14px;width:100%;min-height:66px;padding:10px 0}
+.opciones button{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:10px 0}
 .opciones strong{display:block;font-weight:600}
 .opciones em{display:block;font-style:normal;color:var(--tinta-2);font-size:0.8824rem;line-height:1.35}
-.opcion-icono{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--capa-2);flex:none}
-.elige{display:flex;flex-wrap:wrap;padding:4px;border-radius:16px;background:var(--capa-2)}
+.opcion-icono{width:24px;display:grid;place-items:center;color:var(--tinta-3);flex:none}
+.elige{display:flex;flex-wrap:wrap;padding:4px;border-radius:14px;background:var(--capa-2)}
 .elige button{flex:1 1 auto;min-height:46px;padding:0 10px;border-radius:12px;text-align:center;font-weight:500;font-size:0.9118rem;color:var(--tinta-2);transition:background .25s,color .25s}
-.elige button[aria-checked=true]{background:var(--capa);color:var(--accion);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.elige button[aria-checked=true]{background:var(--fondo);color:var(--tinta);font-weight:600}
 
 /* ── Esperas y huecos ────────────────────────────────────────────────────────────────────── */
 .esperando{display:grid;gap:12px;padding:24px 0}
@@ -179,8 +169,8 @@
 .piedra-dos .boton{padding-inline:12px;white-space:nowrap}
 
 /* ── Lo que vendrá: siempre en puntos ────────────────────────────────────────────────────── */
-.vendra{position:relative;margin-top:30px;padding:2px 0 2px 30px}
-.vendra.hondo{padding-left:59px}
+.vendra{position:relative;margin-top:36px}
+.vendra.hondo{padding-left:0}
 .vendra h2{padding-bottom:2px}
 .vendra>small,.vendra-aqui{color:var(--oro-letra);font-size:0.8529rem;font-weight:600}
 .vendra>small{display:block}
@@ -198,7 +188,7 @@
 .por-venir i{border-radius:2px;background:var(--oro)}
 .por-venir u{background:radial-gradient(circle,var(--oro-claro) 1.4px,transparent 1.7px) 0 50%/9px 3px repeat-x}
 .piedra-porque{color:var(--p-tinta-2);font-size:1rem;margin:12px 0 9px}
-.cita.cita-grande{font:500 1.2353rem/1.32 var(--letra);padding:16px 19px 13px;max-width:100%}
+.cita.cita-grande{font:400 1.1176rem/1.42 var(--letra);max-width:100%}
 .cita-grande small{font-weight:400;margin-top:9px}
 .en-corto{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 
@@ -209,13 +199,12 @@
 .pruebas .cita{font-size:0.9412rem}
 
 /* Lo que me pediste recordar */
-.recados h2{padding-left:0}
-.recado{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--raya)}
+.recado{display:flex;align-items:center;gap:14px;padding:10px 0}
 .recado-texto{flex:1;min-width:0;overflow-wrap:anywhere}
 .recado-texto strong{display:block;font-weight:600;line-height:1.3}
 .recado-texto time{display:block;color:var(--tinta-2);font-size:0.8824rem}
 .recado-quien{display:block;min-height:32px;color:var(--tinta-2);font-size:0.9118rem;text-decoration:underline;text-underline-offset:4px}
 .recado-acciones{display:flex;gap:12px;flex:none}
 .habla-dias{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.habla-dias button{min-height:46px;padding:0 16px;border-radius:23px;box-shadow:inset 0 0 0 1px var(--p-raya);background:var(--capa);font-weight:500}
-.habla-dias button[aria-pressed=true]{background:var(--accion-velo);color:var(--accion);box-shadow:inset 0 0 0 1.5px var(--accion)}
+.habla-dias button{min-height:46px;padding:0 16px;border-radius:23px;background:var(--capa);font-weight:500}
+.habla-dias button[aria-pressed=true]{background:var(--accion-velo);color:var(--accion)}

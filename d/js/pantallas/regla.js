@@ -6,7 +6,6 @@ import { puede, CONECTADA, FUNCIONAL } from '../nucleo/version.js';
 import { avisa, usaEstado, sustituye, abreHoja, cierraHoja, confirmaPendiente, recogeAviso } from '../nucleo/estado.js';
 import { Barra, Boton, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Casos, FaltanCasos } from '../piezas/respuesta.js';
-import { Hilo } from '../piezas/veta.js';
 import { Vendra } from '../piezas/vendra.js';
 import { PASOS } from './veta.js';
 
@@ -91,7 +90,7 @@ export function Regla({ id }) {
   return html`<div class="pagina regla"><${Barra} padre="veta" titulo="" />
     <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong>${x.estado === 'por_confirmar' && html`. ${t('regla.por_confirmar.nota')}`}${x.prohibe && x.estado !== 'parada' && html`${x.estado === 'por_confirmar' ? ' ' : '. '}<span class="sin-prohibir">${t('regla.sin_prohibir')}</span>`}</p>`}</header>
     ${x.paso && !x.prohibe && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
-      ${n < 5 && html`<${Hilo} modo=${n < x.paso ? 'llena' : 'punteada'} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && alSiguiente && html`<em>${t(alSiguiente)}</em>`}</span>
+      <i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && alSiguiente && html`<em>${t(alSiguiente)}</em>`}</span>
       ${cabe('subir') && n === x.paso + 1 && (!x.puede ? html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>` : !!visto?.casos.length && html`<${Boton} tipo="tinta" onClick=${casosVistos}>${t('decide.casos')}<//>`)}</li>`)}</ol></section>`}
     <${Entendido} e=${direccion ? { ...x, excepto: [] } : x} />
     ${cabe('confirmar') && html`<div class="regla-activa"><${Boton} tipo="tinta" icono="hecho" ancho disabled=${probando} onClick=${confirma}>${t('prueba.confirma')}<//></div>`}
