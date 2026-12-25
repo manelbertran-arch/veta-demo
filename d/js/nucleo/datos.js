@@ -127,11 +127,14 @@ export function usaDatos(ruta, espera) {
   useEffect(() => {
     const f = () => pinta((n) => n + 1);
     oyentes.add(f);
+    // Se suscribe después de pintar: lo que haya llegado entretanto no ha avisado a nadie, así que se relee.
+    if (ruta && memoria.get(ruta) !== pintado) f();
     return () => oyentes.delete(f);
   }, []);
   useEffect(() => { if (ruta && !espera && vieja(ruta)) carga(ruta); }, [ruta, espera, memoria.get(ruta)?.cuando]);
   if (ruta && !espera && !memoria.has(ruta)) carga(ruta);
-  const m = (ruta && memoria.get(ruta)) || {};
+  const pintado = ruta ? memoria.get(ruta) : undefined;
+  const m = pintado || {};
   return { datos: m.datos, error: m.error, cargando: !!ruta && !m.datos && !m.error, pidiendo: !!m.pidiendo, recarga: () => refresca(ruta) };
 }
 
