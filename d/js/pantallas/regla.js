@@ -19,7 +19,7 @@ export function Vara({ de }) {
   return html`<div class="vara"><h3>${t('vara.titulo')}</h3><p>${t('vara.f1')} ${hueco('denominador_previsto', 'vara.casos')} ${t('vara.f2')} ${hueco('disparos_esperados', 'vara.veces')}${t('vara.f3')} ${hueco('aciertos_minimos', 'vara.aciertos')} ${t('vara.f4')} ${hueco('falsos_positivos_max', 'vara.fallos')} ${t('vara.f5')}</p></div>`;
 }
 
-/** Los casos que la orden ha visto pasar. Cero casos no quiere decir que no hubiera hecho nada: se dice desde cuándo mira. */
+/** Los casos que la orden ha visto pasar. Cero casos no quiere decir que no haya pasado nada: se dice desde cuándo mira. */
 function Ensayo({ e, anonimo }) {
   return html`<${Grupo} clase="ensayo" titulo=${t('ensayo.titulo')} nota=${e.desde && t('ensayo.desde', { dia: fechaLarga(e.desde) })}>
     ${!e.se_apunta ? html`<p class="nota-pie izquierda">${t('ensayo.no_se_apunta')}</p>`
@@ -38,8 +38,8 @@ export function Regla({ id }) {
   const direccion = sesion?.yo.papel === 'direccion';
   // Lo que ha visto desde que está en marcha: solo lo pide quien puede subirla, y solo si el servidor dice qué cabe (`puede`).
   const visto = usaDatos(direccion && r.datos?.puede && r.datos.estado === 'activa' && !r.datos.prohibe && puede('escalon') ? `reglas/${encodeURIComponent(id)}/evidencia` : null).datos;
-  // Lo apuntado en silencio desde que está en marcha. En la demostración congelada no está.
-  const ensayo = usaDatos(r.datos?.estado === 'activa' && !r.datos.prohibe && puede('ensaya') && !(FUNCIONAL && !CONECTADA) ? `reglas/${encodeURIComponent(id)}/ensayo` : null, r.pidiendo);
+  // Lo que ha visto desde que está en marcha: no es un ensayo (la capacidad `ensaya` sigue por construir). En la demostración congelada no está.
+  const ensayo = usaDatos(r.datos?.estado === 'activa' && !r.datos.prohibe && !(FUNCIONAL && !CONECTADA) ? `reglas/${encodeURIComponent(id)}/ensayo` : null, r.pidiendo);
   if (r.cargando) return html`<div class="pagina"><${Barra} padre="veta" /><${Cargando} /></div>`;
   if (!r.datos) return html`<div class="pagina"><${Barra} padre="veta" /><${Tropiezo} ...${r} /></div>`;
   const x = r.datos;
@@ -47,7 +47,7 @@ export function Regla({ id }) {
   // Qué se le puede hacer ahora: si el servidor lo dice, manda él.
   const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { probar: x.estado !== 'activa' && !probada, activar: x.estado !== 'activa' && probada, excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
   const casos = prueba?.casos || x.casos || [];
-  // Un caso no sale dos veces: los que ya están arriba no se repiten en el ensayo, y si estaban todos, sobra el apartado.
+  // Un caso no sale dos veces: los que ya están arriba no se repiten abajo, y si estaban todos, sobra el apartado.
   const arriba = new Set(casos.map((c) => c.cita?.mensaje).filter(Boolean));
   const callados = ensayo.datos?.casos.filter((c) => !arriba.has(c.cita?.mensaje));
   const ensaya = callados && (callados.length || !ensayo.datos.casos.length) && { ...ensayo.datos, casos: callados };

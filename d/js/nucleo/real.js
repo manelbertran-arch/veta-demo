@@ -158,8 +158,8 @@ const PUERTAS = [
   ['POST', 'reglas/:id/parar', 'para', deRegla],
   ['GET', 'reglas/:id/evidencia', 'escalon', (d) => ({ ...d, casos: aLaVista(d.casos) })],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
-  // Lo que ha apuntado en silencio. Un caso sin nombre ni texto no se pinta, pero se cuenta.
-  ['GET', 'reglas/:id/ensayo', 'ensaya', (d) => {
+  // Lo que ha visto desde que está en marcha. Un caso sin nombre ni texto no se pinta, pero se cuenta.
+  ['GET', 'reglas/:id/ensayo', 'ordenes', (d) => {
     const casos = aLaVista(d.casos);
     return { ...d, casos, ocultos: d.ocultos + d.casos.length - casos.length };
   }],

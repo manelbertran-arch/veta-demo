@@ -1285,8 +1285,9 @@ prueba('aprendido', 'agente', async (p) => {
   return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
 });
 
-// Una orden en marcha enseña lo que habría hecho: primero nada, con desde cuándo mira; luego el caso, con su frase.
-prueba('ensaya', 'agente', async (p) => {
+// Una orden en marcha enseña lo que ha visto: primero nada, con desde cuándo mira; luego el caso, con su frase.
+// Va con `ordenes`: ensayar de verdad (`ensaya`) sigue por construir.
+prueba('ordenes', 'agente', async (p) => {
   await p.va('hoy');
   await p.va('habla');
   // Se espera al botón: si va detrás de otra comprobación, la pantalla puede tardar en pintarlo.
@@ -1324,6 +1325,7 @@ prueba('ensaya', 'agente', async (p) => {
   exige(enBase, 'el mensaje que entró por el webhook no está en la base');
   for (const x of [desde, t('ensayo.directo'), t('ensayo.habria', { hace })]) exige(visto.includes(x), `no se lee «${x}» («${visto}»)`);
   exige(!visto.includes(t('ensayo.ninguno')), 'dice que no hay casos y los enseña');
+  exige(!/en silencio|habría hecho/i.test(vacio + visto), `promete un ensayo que no hay: «${visto}»`);
   igual(await p.page.locator('.ensayo .casos > li').count(), 1, 'un caso');
   const caso = p.page.locator('.ensayo .casos > li');
   igual(await caso.locator('.caso-quien strong').textContent(), 'Aina Ficticia', 'de quién es el caso');

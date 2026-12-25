@@ -42,6 +42,8 @@ for (const k of usadas) cierto(textos[k], `falta la frase ${k}`);
 for (const [k, v] of Object.entries(textos)) cierto(v.length === 3 && v.every(Boolean), `la frase ${k} no está en los tres idiomas`);
 for (const [k, v] of Object.entries(mientras)) cierto(textos[k] && v.length === 4 && v.every(Boolean) && CAPACIDADES.some((x) => x.id === v[0]), `la frase provisional ${k} está coja`);
 for (const x of CAPACIDADES) cierto(x.que.length === 3 && x.que.every(Boolean) && (x.estado !== 'construir' || x.falta?.filter(Boolean).length === 3), `la capacidad ${x.id} está coja`);
+// Del ensayo solo hay lo que la orden ha visto ya en marcha: ni callada ni «lo que habría hecho».
+for (const [k, v] of Object.entries(textos)) if (k.startsWith('ensayo.')) cierto(!/silencio|silenci\b|quietly|habría|hauria|would have/i.test(v.join(' ')), `la frase ${k} promete un ensayo que no hay`);
 bien(`${usadas.size} frases usadas, ${Object.keys(textos).length} escritas, en tres idiomas`);
 
 // ── 2. Lo que se mira en cada pantalla ──────────────────────────────────────────────────────
