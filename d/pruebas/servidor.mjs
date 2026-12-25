@@ -1386,6 +1386,48 @@ prueba('ordenes', 'agente', async (p) => {
   return `sin casos, desde cuándo y que solo apunta en directo · entra por el webhook: Aina, «${frase}», ${pie} y «${hace}»`;
 });
 
+// Lo cerrado hoy se puede deshacer: la tarjeta vuelve en la base; y si ya no se puede, se dice por qué y se relee.
+prueba('hechas', 'agente', async (p) => {
+  const { page } = p;
+  await p.va('clientes');
+  await p.va('hoy');
+  const quien = await p.texto('.hoy-ahora .piedra-quien strong');
+  const vivas = () => base().contactos[quien].tarjetas.filter((x) => x.estado === 'suggested').length;
+  const habia = vivas();
+  const cierra = async (gesto) => igual(await p.manda(page.locator('.hoy-ahora').getByRole('button', { name: t(gesto), exact: true }), /\/hoy\/[^/]+\/estado$/), 200, `cerrar con «${t(gesto)}»`);
+  const boton = () => page.locator('.tramo.hecho').getByRole('button', { name: `${t('deshacer')}: ${quien}`, exact: true }).first();
+  const abre = async () => {
+    const lista = page.locator('.tramo.hecho .hecho-toca[aria-expanded="false"]');
+    if (await lista.count()) await lista.click();
+    await boton().waitFor();
+  };
+  const enPantalla = async () => (await pintadas(p)).filter((x) => x === quien).length;
+  const pintadasSuyas = await enPantalla();
+  // Un botón que se ha quedado viejo: lo dejado para mañana ya es de ayer. El servidor dice que no, y la app lo dice.
+  if ((await p.texto('.hoy-ahora .piedra-quien strong')) !== quien) await page.locator('.hoy-lista .tramo:not(.hecho) .fila-toca').filter({ hasText: quien }).first().click();
+  await cierra('piedra.manana');
+  await abre();
+  siembra('ayer', mundo.org);
+  igual(await p.manda(boton(), /\/hoy\/[^/]+\/deshacer$/), 409, 'deshacer lo de ayer');
+  await page.getByText(t('error.no_es_de_hoy'), { exact: true }).waitFor();
+  await p.quieta();
+  p.esperaba(409);
+  igual(await page.getByRole('button', { name: `${t('deshacer')}: ${quien}`, exact: true }).count(), 0, 'tras el no, la lista no se ha releído');
+  for (const gesto of ['piedra.hecho', 'piedra.manana']) {
+    await p.va('hoy');
+    if ((await p.texto('.hoy-ahora .piedra-quien strong')) !== quien) await page.locator('.hoy-lista .tramo:not(.hecho) .fila-toca').filter({ hasText: quien }).first().click();
+    await cierra(gesto);
+    igual(vivas(), habia - 1, `${gesto}: la base no la ha cerrado`);
+    await abre();
+    await p.foto(`hechas-${gesto}`);
+    igual(await p.manda(boton(), /\/hoy\/[^/]+\/deshacer$/), 200, `deshacer «${t(gesto)}»`);
+    igual(vivas(), habia, `${gesto}: la base no la tiene otra vez pendiente`);
+    igual(await enPantalla(), pintadasSuyas, 'la tarjeta no ha vuelto a la pantalla');
+    igual(await page.getByRole('button', { name: `${t('deshacer')}: ${quien}`, exact: true }).count(), 0, 'sigue ofreciendo deshacer lo que ya está pendiente');
+  }
+  return `${quien}: «Hecho» y «para mañana» se deshacen en la base, y lo de ayer contesta que ya no`;
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
 const sesiones = {};

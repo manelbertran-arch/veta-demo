@@ -1,8 +1,8 @@
 // Hoy (agente): una cosa cada vez. El primer asunto abierto; el resto, en una línea.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, tn, saludo, breve, dia, hora } from '../nucleo/texto.js';
-import { usaDatos, pide, gesto } from '../nucleo/datos.js';
-import { usaEstado, quieto } from '../nucleo/estado.js';
+import { t, tn, saludo, breve, dia, hora, porQue } from '../nucleo/texto.js';
+import { usaDatos, pide, gesto, refresca } from '../nucleo/datos.js';
+import { usaEstado, quieto, avisa } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Boton, Cita, Fila, Cargando, Tropiezo, primero } from '../piezas/comunes.js';
 import { puede } from '../nucleo/version.js';
@@ -70,6 +70,19 @@ export function Hoy() {
     alTitular();
   };
 
+  // Se manda en el acto: es volver atrás. Si no se puede, se dice por qué y se relee lo que hay.
+  const vuelveAtras = async (id) => {
+    try {
+      await pide('POST', `hoy/${encodeURIComponent(id)}/deshacer`);
+      ocultas.delete(id);
+      elegida = id;
+      avisa(t('hoy.deshecho'));
+    } catch (e) {
+      avisa(porQue(e), { tono: 'mal' });
+    }
+    refresca();
+  };
+
   return html`<div class="pagina hoy">
     <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${quedan.length || !pendientes.length ? tn('hoy.esperan', quedan.length) : ''} />
     <div class="hoy-ahora">${primera
@@ -82,7 +95,8 @@ export function Hoy() {
       ${!!cosas.length && html`<section class="tramo"><h2>${t('vigilo.titulo')}</h2><p class="tramo-nota">${t('vigilo.nota')}</p><${Hilo} semilla="vigilo" modo="punteada" /><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul></section>`}
       ${!!hechas.length && html`<section class="tramo hecho"><button type="button" class="hecho-toca" aria-expanded=${verHecho} onClick=${() => ponVerHecho(!verHecho)}>
         <span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span><strong>${tn('hoy.hecho', hechas.length)}</strong><${Icono} de="baja" tam="18" /></button>
-        ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)} />`)}</ul>`}</section>`}
+        ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)}>
+          ${x.puede_deshacer && html`<button type="button" class="fila-deshacer" aria-label=${`${t('deshacer')}: ${x.nombre || t('sin_nombre')}`} onClick=${() => vuelveAtras(x.id)}>${t('deshacer')}</button>`}<//>`)}</ul>`}</section>`}
       ${!!cuenta.datos?.cerradas && html`<p class="hecho-toca hecho-dicho"><span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span>${tn('hoy.cerradas', cuenta.datos.cerradas)}</p>`}
       <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['hechas', 'aviso_manana', 'titular']} clase="hondo" />
     </div></div>`;

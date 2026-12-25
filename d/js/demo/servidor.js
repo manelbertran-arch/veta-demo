@@ -77,7 +77,15 @@ const RUTAS = [
 
   // Hoy
   ['GET', 'hoy', () => ({ actualizado: ahora(), hay_mas: false, tarjetas: pendientes() })],
-  ['GET', 'hoy/hecho', () => ({ hechas: m.hechas })],
+  ['GET', 'hoy/hecho', () => ({ hechas: m.hechas.map((h) => ({ ...h, puede_deshacer: m.hoy.some((x) => x.id === h.id && x.estado === 'hecha') })) })],
+  ['POST', 'hoy/:id/deshacer', ({ id }) => {
+    const x = m.hoy.find((y) => y.id === id);
+    if (!x) throw noExiste();
+    if (x.estado === 'enviada') throw falla('conflicto', 'Ya se envió: no se puede recoger.', 'enviada');
+    x.estado = 'pendiente';
+    m.hechas = m.hechas.filter((h) => h.id !== id);
+    return { id, estado: 'pendiente', actualizado: ahora() };
+  }],
   ['POST', 'hoy/:id/borrador', ({ id }, c) => {
     const x = m.hoy.find((y) => y.id === id);
     if (!x) throw noExiste();

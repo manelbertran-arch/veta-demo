@@ -45,7 +45,7 @@ const yo = (papel) => ({ nombre: papel === 'direccion' ? 'Montse Ribas' : 'Laura
 
 const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, x) => ({ texto: `«${x.texto}»`, fecha: x.fecha, mensaje: x.id, chat });
-const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.cliente || x.id], s)).map(({ cliente, ...x }, i) => ({ ...x, cita: segun(x.cita, cliente || x.id, s), orden: i + 1 }));
+const tarjetas = (s) => m.hoy.filter((x) => x.estado === 'pendiente' && seVe(m.clientes[x.cliente || x.id], s)).map(({ cliente, cerrada, quitadas, ...x }, i) => ({ ...x, cita: segun(x.cita, cliente || x.id, s), orden: i + 1 }));
 const vigiladas = (s) => m.vigilo.filter((x) => seVe(m.clientes[x.cliente], s)).map((x) => ({ ...x, cita: segun(x.cita, x.cliente, s) }));
 /** La petición del cliente que nadie ha contestado, si la hay. */
 const sinContestar = (id) => {
@@ -81,8 +81,24 @@ const cierraTarjeta = (id, estado, s) => {
   const x = halla(m.hoy, (y) => y.id === id && seVe(m.clientes[y.cliente || id], s));
   if (x.estado === 'pendiente' && ['hecha', 'enviada'].includes(estado) && !x.cliente && sinContestar(id)) m.cerradas += 1;
   x.estado = estado;
-  if (estado !== 'para-manana') m.vigilo = m.vigilo.filter((v) => v.cita.mensaje !== x.cita?.mensaje);
-  return { id, estado, actualizado: ahora() };
+  x.cerrada = ahora();
+  x.quitadas = estado === 'para-manana' ? [] : m.vigilo.filter((v) => v.cita.mensaje === x.cita?.mensaje);
+  m.vigilo = m.vigilo.filter((v) => !x.quitadas.includes(v));
+  return { id, estado, actualizado: x.cerrada };
+};
+/** Lo que quien mira ha cerrado hoy; lo enviado no se recoge. */
+const hechas = (s) => m.hoy.filter((x) => x.cerrada && seVe(m.clientes[x.cliente || x.id], s)).sort((a, b) => b.cerrada.localeCompare(a.cerrada))
+  .map((x) => ({ id: x.id, nombre: x.nombre, estado: x.estado, texto: x.borrador, fecha: x.cerrada, puede_deshacer: x.estado !== 'enviada' }));
+const deshaceTarjeta = (id, s) => {
+  const x = halla(m.hoy, (y) => y.id === id && seVe(m.clientes[y.cliente || id], s));
+  if (x.estado === 'enviada') throw falla('conflicto', 'Ya se envió: no se puede recoger.', 'enviada');
+  if (x.estado !== 'pendiente') {
+    m.vigilo.push(...x.quitadas);
+    x.estado = 'pendiente';
+    delete x.cerrada;
+    delete x.quitadas;
+  }
+  return { id, estado: 'pendiente', actualizado: ahora() };
 };
 
 // ── Reglas ──────────────────────────────────────────────────────────────────────────────────
@@ -154,6 +170,8 @@ const RUTAS = [
     return r;
   }],
   ['POST', 'hoy/:id/estado', ({ id }, c, s) => cierraTarjeta(id, c.estado, s)],
+  ['GET', 'hoy/hecho', (_, __, s) => ({ hechas: hechas(s) })],
+  ['POST', 'hoy/:id/deshacer', ({ id }, _, s) => deshaceTarjeta(id, s)],
   ['POST', 'hoy/:id/aprender', ({ id }, c) => ({ id, alcance: c.alcance, registrado: c.alcance !== 'vez' })],
   ['GET', 'veta-hoy', (_, __, s) => ({ cerradas: deDireccion(s) ? 0 : m.cerradas, vigiladas: vigiladas(s).length })],
   ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp de la oficina', hace: new Date(Date.now() - 4 * 60000).toISOString() }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],

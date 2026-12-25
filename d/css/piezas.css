@@ -113,6 +113,9 @@
 .hecho-toca[aria-expanded=true]>.icono{transform:rotate(180deg)}
 .hecho-sello{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--oro-velo);color:var(--oro-letra);flex:none}
 .hecho ul{animation:entra .3s var(--curva)}
+.hecho .fila{display:flex;align-items:center;gap:10px}
+.hecho .fila-toca{flex:1;min-width:0}
+.fila-deshacer{flex:none;min-height:44px;padding:0 4px;font-size:0.8824rem;font-weight:600;color:var(--oro-letra);text-decoration:underline;text-underline-offset:4px}
 
 .grupo{padding-top:30px}
 .grupo>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin-bottom:8px}
