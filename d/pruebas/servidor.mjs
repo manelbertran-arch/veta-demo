@@ -1536,6 +1536,30 @@ for (const papel of ['agente', 'direccion']) {
   });
 }
 
+// Un cambio del estado común que cae entre que una pantalla se pinta y se suscribe no se pierde: se repinta.
+prueba('ordenes_idiomas', 'agente', async (p) => {
+  const visto = await p.page.evaluate(async () => {
+    const { html, render } = await import('../js/vendor/preact-htm.js');
+    const { usaEstado, cambia } = await import('../js/nucleo/estado.js');
+    let tocado = false;
+    const Sonda = () => {
+      const estado = usaEstado();
+      const pintado = estado.sonda || 'antes';
+      if (!tocado) { tocado = true; cambia({ sonda: 'después' }); }
+      return html`<i>${pintado}</i>`;
+    };
+    const caja = document.body.appendChild(document.createElement('div'));
+    render(html`<${Sonda} />`, caja);
+    await new Promise((ya) => setTimeout(ya, 500));
+    const texto = caja.textContent;
+    render(null, caja);
+    caja.remove();
+    return texto;
+  });
+  igual(visto, 'después', 'un cambio entre pintar y suscribirse se pierde');
+  return 'lo que cambia entre pintar y suscribirse se repinta';
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
 const sesiones = {};

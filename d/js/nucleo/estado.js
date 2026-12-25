@@ -43,8 +43,10 @@ export const estado = {
 };
 
 const oyentes = new Set();
+let version = 0;
 export function cambia(trozo) {
   Object.assign(estado, trozo);
+  version++;
   if ('idioma' in trozo || 'tema' in trozo) {
     if (local) guarda(local, CLAVE_PREF, { idioma: estado.idioma, tema: estado.tema });
     pintaTema();
@@ -57,9 +59,12 @@ export function cambia(trozo) {
 /** Vuelve a pintar quien lo usa cuando cambia el estado común. */
 export function usaEstado() {
   const [, pinta] = useState(0);
+  const pintada = version;
   useEffect(() => {
     const f = () => pinta((n) => n + 1);
     oyentes.add(f);
+    // Se suscribe después de pintar: lo que haya cambiado entretanto no ha avisado a nadie, así que se repinta.
+    if (version !== pintada) f();
     return () => oyentes.delete(f);
   }, []);
   return estado;
