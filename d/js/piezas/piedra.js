@@ -1,5 +1,5 @@
 // El asunto que toca ahora: quién y qué pasa, lo que dijo, y lo que Veta ha escrito, con su hilo fino al lado.
-import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
+import { html, useState, useRef, useEffect, useLayoutEffect } from '../vendor/preact-htm.js';
 import { t, porQue } from '../nucleo/texto.js';
 import { Icono } from '../nucleo/iconos.js';
 import { pide, gesto, refresca, demostracion } from '../nucleo/datos.js';
@@ -32,7 +32,8 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
   const editable = !!sello.current;
   const enviable = editable && tarjeta.audio_revisado !== false && tarjeta.tipo !== 'recordatorio';
 
-  useEffect(() => {
+  // Antes de pintar: si el cursor se moviera después, lo que ya estés escribiendo se sumaría al texto viejo.
+  useLayoutEffect(() => {
     if (fase !== 'cambia' || !campo.current) return;
     const c = campo.current;
     const crece = () => { c.style.height = 'auto'; c.style.height = `${c.scrollHeight}px`; };

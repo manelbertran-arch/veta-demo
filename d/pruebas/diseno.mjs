@@ -306,6 +306,25 @@ await apartado(8, 'lo que vigila no es lo que te toca, y el oro señala lo hecho
   await completa.ctx.close();
 });
 
+await apartado(9, 'al cambiar un mensaje, lo que escribes sustituye al texto; no se le suma', async (cierto) => {
+  const { p, ctx } = await abre('');
+  await p.waitForSelector('.hoy-ahora .piedra-otros button');
+  // Se selecciona todo en cuanto el campo existe, antes de que se pinte: el cursor ya no puede moverse después.
+  const queda = await p.evaluate(async (cambiar) => {
+    [...document.querySelectorAll('.hoy-ahora .piedra-otros button')].find((x) => x.textContent.trim() === cambiar).click();
+    let campo;
+    for (let i = 0; i < 50 && !(campo = document.querySelector('#borrador')); i++) await Promise.resolve();
+    if (!campo) return 'no hay campo';
+    campo.focus();
+    campo.select();
+    await new Promise((r) => { setTimeout(r, 200); });
+    document.execCommand('insertText', false, 'Texto nuevo');
+    return campo.value;
+  }, T('piedra.cambiar'));
+  cierto(queda === 'Texto nuevo', `el campo se queda con «${queda.slice(0, 60)}…» (${queda.length} letras)`);
+  await ctx.close();
+});
+
 await nav.close();
 casa.cierra();
 console.log(fallos ? `\n✗ ${fallos} cosas mal` : '\nTodo bien.');
