@@ -241,13 +241,13 @@ function Conversa({ id, extra }) {
       const r = turno.recordatorio;
       const hoy = hoyEnMadrid();
       const tope = enUnAno();
-      return html`<${Dicho} /><h2>${r.texto}</h2><p class="habla-nota">${r.dia ? t('habla.recuerdo.cuando', { dia: elDia(alDia(r.dia)) }) : t(`habla.recuerdo.${r.pregunta}`)}</p>
+      return html`<${Dicho} /><h2>${r.texto}</h2><p class="habla-nota">${r.dia ? t('habla.recuerdo.cuando', { dia: elDia(alDia(r.dia)) }) : t(`habla.recuerdo.${r.pregunta || 'que_dia'}`)}</p>
         ${!!r.opciones.length && html`<div class="habla-dias">${r.opciones.map((d) => html`<button type="button" key=${d} aria-pressed=${r.dia === d} onClick=${() => ponRecuerdo({ dia: d })}>${mayus(fechaLarga(alDia(d)))}</button>`)}</div>`}
-        ${!!(r.pregunta || r.clientes.length) && html`<dl class="entendido">
-          ${r.pregunta && html`<div><dt>${t('habla.recuerdo.dia')}</dt><dd><input id="recuerdo-dia" type="date" class="habla-piso" aria-label=${t('habla.recuerdo.dia')} min=${hoy} max=${tope} onInput=${(e) => { const d = e.target.value; ponRecuerdo({ dia: d >= hoy && d <= tope ? d : null }); }} /></dd></div>`}
+        <dl class="entendido">
+          <div><dt>${t('habla.recuerdo.dia')}</dt><dd><input id="recuerdo-dia" type="date" class="habla-piso" aria-label=${t('habla.recuerdo.dia')} min=${hoy} max=${tope} value=${r.dia || undefined} onInput=${(e) => { const d = e.target.value; ponRecuerdo({ dia: d >= hoy && d <= tope ? d : null }); }} /></dd></div>
           ${!!r.clientes.length && html`<div><dt>${t('habla.recuerdo.quien')}</dt><dd><select id="recuerdo-quien" class="habla-piso" aria-label=${t('habla.recuerdo.quien')} value=${r.quien ?? '?'} onChange=${(e) => ponRecuerdo({ quien: e.target.value })}>
             ${r.quien === undefined && html`<option value="?" disabled>${t('habla.recuerdo.elige')}</option>`}
-            <option value="">${t('habla.recuerdo.sin_quien')}</option>${r.clientes.map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></dd></div>`}</dl>`}
+            <option value="">${t('habla.recuerdo.sin_quien')}</option>${r.clientes.map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></dd></div>`}</dl>
         <${NoEsEso} salvo="recordatorio" />`;
     },
     nota: () => html`<${Dicho} /><h2>${t('habla.nota')}</h2><${NoEsEso} />`,

@@ -1464,6 +1464,15 @@ for (const papel of ['agente', 'direccion']) {
       await recarga();
     }
     igual(mios(), [], 'entender no guarda nada');
+    // El día leído sale puesto en su campo: si está mal leído se corrige ahí, y se guarda el corregido.
+    await p.habla('recordatorio');
+    await p.dice('Recuérdame revisar las llaves en tres días');
+    igual(await page.inputValue('#recuerdo-dia'), enUnDia(3), 'el día leído, puesto en el campo');
+    await page.fill('#recuerdo-dia', enUnDia(6));
+    igual(await p.manda(guarda(), /\/api\/v1\/tareas$/), 200, 'guardarlo con el día corregido');
+    igual(mios().map((r) => r.dia), [enUnDia(6)], 'se guarda el día corregido');
+    await p.va('hoy');
+    igual(await p.manda(page.getByRole('button', { name: `${t('recado.quita')}: Revisar las llaves` }), /\/tareas\/[^/]+\/cerrar$/), 200, 'quitarlo');
     // Se elige el día a mano, se guarda y la base lo tiene sin el «recuérdame».
     await p.habla('recordatorio');
     await p.dice('Recuérdame llamar a la gestoría');
