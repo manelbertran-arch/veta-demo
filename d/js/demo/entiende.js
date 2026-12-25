@@ -1,7 +1,7 @@
 // Entender una frase, versión de demostración: reglas pequeñas y honestas.
 // En la app conectada esto lo hace el servidor (`POST habla`, `reglas/dictar`, `preguntas`, `visitas`).
 import { L } from './mundo.js';
-import { el, laborable } from './tiempo.js';
+import { el } from './tiempo.js';
 
 export const llano = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
 
@@ -126,10 +126,4 @@ export function acta(texto, mundo) {
   const c = quienEs(texto, mundo);
   const piso = /verdi/i.test(texto) ? 'Verdi' : /sants/i.test(texto) ? 'Sants' : /poblenou/i.test(texto) ? 'Poblenou' : /gervasi|ático|àtic/i.test(texto) ? 'Sant Gervasi' : /olla|torrent/i.test(texto) ? 'Torrent de l’Olla' : null;
   return { inmueble: piso, cliente: c?.id ?? null, nombre: c?.nombre ?? null, valorado, frena, promesas, dictado: texto };
-}
-export function recordatorio(texto, mundo) {
-  const n = queDia(texto);
-  const c = quienEs(texto, mundo);
-  const limpio = texto.replace(/^(recuérdame|recuerda|recorda['’]?m|recorda|remind me( to)?|apunta)\s*(que|de)?\s*/i, '').replace(/[.]$/, '');
-  return { texto: limpio.charAt(0).toUpperCase() + limpio.slice(1), cuando: el(n ?? laborable(1), '09:00'), cliente: c?.id ?? null, nombre: c?.nombre ?? null };
 }

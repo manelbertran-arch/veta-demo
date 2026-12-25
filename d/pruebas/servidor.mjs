@@ -429,7 +429,7 @@ const VISITA = 'Vengo de ver el piso de Verdi. Le ha gustado la luz, pero le fre
 for (const [papel, nombre] of [['agente', 'Aina Ficticia'], ['direccion', 'Dora Ficticia']]) {
   prueba('visita', papel, async (p) => {
     await p.ficha(nombre);
-    await p.page.getByRole('button', { name: t('mientras.ficha.contar') }).click();
+    await p.page.getByRole('button', { name: t('ficha.contar') }).click();
     await p.page.locator('#habla').waitFor();
     const antes = base().actas.length;
     await p.dice(VISITA);
@@ -1427,6 +1427,80 @@ prueba('hechas', 'agente', async (p) => {
   }
   return `${quien}: «Hecho» y «para mañana» se deshacen en la base, y lo de ayer contesta que ya no`;
 });
+
+// «Recuérdame…»: el día lo lee el servidor y se enseña; sin día no se guarda; sin hora; el día que toca, lo primero en Hoy.
+for (const papel of ['agente', 'direccion']) {
+  prueba('recordatorio', papel, async (p) => {
+    const { page } = p;
+    const guarda = () => page.locator('.habla-acciones').getByRole('button', { name: t('habla.vale'), exact: true });
+    // Recargar desde Hoy: es la pantalla que tiene cabecera.
+    const recarga = async () => {
+      await p.va('hoy');
+      await page.reload();
+      await page.locator('.cabecera h1').first().waitFor();
+      await p.quieta();
+    };
+    const mios = () => base().recordatorios.filter((r) => r.papel === papel);
+    const enUnDia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    const idiomas = [['es', 'Recuérdame llamar a la gestoría', 'en tres días'], ['ca', 'Recorda’m trucar a la gestoria', 'd’aquí a tres dies'], ['en', 'Remind me to call the accountant', 'in three days']];
+    try {
+      for (const [i, [codigo, sin, plazo]] of idiomas.entries()) {
+        lengua = i;
+        await page.evaluate((c) => { localStorage.veta_d_pref = JSON.stringify({ idioma: c, tema: 'auto' }); }, codigo);
+        await recarga();
+        await p.habla('recordatorio');
+        await p.dice(sin);
+        igual(await p.texto('.habla-caso .habla-nota'), t('habla.recuerdo.que_dia'), `${codigo}: sin día, lo pide`);
+        igual(await guarda().count(), 0, `${codigo}: sin día no se ofrece guardar`);
+        await p.habla('recordatorio');
+        await p.dice(`${sin} ${plazo}`);
+        igual(await guarda().count(), 1, `${codigo}: con día se puede guardar`);
+        const dicho = await p.texto('.habla-caso');
+        exige(!/\d{1,2}:\d{2}/.test(dicho), `${codigo}: dice una hora que nadie ha puesto: «${dicho}»`);
+      }
+    } finally {
+      lengua = 0;
+      await page.evaluate(() => { localStorage.veta_d_pref = JSON.stringify({ idioma: 'es', tema: 'auto' }); });
+      await recarga();
+    }
+    igual(mios(), [], 'entender no guarda nada');
+    // Se elige el día a mano, se guarda y la base lo tiene sin el «recuérdame».
+    await p.habla('recordatorio');
+    await p.dice('Recuérdame llamar a la gestoría');
+    await page.fill('#recuerdo-dia', enUnDia(5));
+    await p.foto('recordatorio-pide-dia');
+    igual(await p.manda(guarda(), /\/api\/v1\/tareas$/), 200, 'guardarlo');
+    igual(mios(), [{ papel, texto: 'Llamar a la gestoría', dia: enUnDia(5), cliente: null }], 'lo guardado');
+    const hoy = () => page.locator('.tramo.recados').filter({ hasText: t('recado.hoy') });
+    await p.va('hoy');
+    igual(await hoy().count(), 0, 'antes de su día no sale en lo de hoy');
+    await page.locator('.tramo.recados').filter({ hasText: t('recado.proximas') }).getByText('Llamar a la gestoría').waitFor();
+    siembra('llega_el_dia', mundo.org);
+    await recarga();
+    await hoy().getByText('Llamar a la gestoría').waitFor();
+    exige(await page.evaluate(() => document.querySelector('.recados').compareDocumentPosition(document.querySelector('.hoy-ahora')) & Node.DOCUMENT_POSITION_FOLLOWING), 'no sale lo primero');
+    await p.foto('recordatorio-hoy');
+    igual(await p.manda(hoy().getByRole('button', { name: `${t('recado.ya')}: Llamar a la gestoría` }), /\/tareas\/[^/]+\/cerrar$/), 200, 'marcarlo hecho');
+    igual(await hoy().count(), 0, 'hecho, se va');
+    igual(mios(), [], 'y la base ya no lo tiene');
+    let enlazado = '';
+    if (papel === 'agente') {
+      // Con un nombre que casa se propone el cliente, a la vista; al guardar queda enlazado.
+      await p.habla('recordatorio');
+      await p.dice('Recuérdame llamar a Aina mañana');
+      igual(await page.locator('#recuerdo-quien option:checked').textContent(), 'Aina Ficticia', 'el cliente propuesto');
+      igual(await p.manda(guarda(), /\/api\/v1\/tareas$/), 200, 'guardar con cliente');
+      igual(mios().map((r) => r.cliente), ['Aina Ficticia'], 'enlazado en la base');
+      await p.va('hoy');
+      const fila = page.locator('.recado').filter({ hasText: 'Llamar a Aina' });
+      igual(await fila.locator('.recado-quien').textContent(), 'Aina Ficticia', 'de quién es');
+      igual(await p.manda(fila.getByRole('button', { name: new RegExp(`^${t('recado.quita')}:`) }), /\/cerrar$/), 200, 'quitarlo');
+      igual(mios(), [], 'quitado de la base');
+      enlazado = ' · con cliente, propuesto, enlazado y quitado';
+    }
+    return `pide el día y no dice hora en es, ca y en · no sale antes de su día; ese día, lo primero, y «Hecho» lo borra${enlazado}`;
+  });
+}
 
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);

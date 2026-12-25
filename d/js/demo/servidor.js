@@ -1,7 +1,9 @@
 // El servidor de la demostración: la misma forma que `/api/v1`, en memoria y sin red.
 import { creaMundo, L } from './mundo.js';
 import { el } from './tiempo.js';
-import { intencion, interpreta, responde, acta, recordatorio, FAMILIAS, llano } from './entiende.js';
+import { leeDia, rutasRecados } from './recados.js';
+import { sinRecuerdame } from '../nucleo/recado.js';
+import { intencion, interpreta, responde, acta, FAMILIAS, llano } from './entiende.js';
 
 let m = creaMundo();
 export const reinicia = () => {
@@ -234,7 +236,7 @@ const RUTAS = [
     const i = c.como || intencion(c.texto);
     const visita = i === 'visita' ? acta(c.texto, suMundo(s)) : null;
     if (visita && !visita.cliente && c.cliente) Object.assign(visita, { cliente: c.cliente, nombre: m.clientes[c.cliente]?.nombre ?? null });
-    return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? recordatorio(c.texto, suMundo(s)) : null };
+    return { intencion: i, texto: c.texto, visita, recordatorio: i === 'recordatorio' ? atiende('POST', 'tareas/leer', { texto: sinRecuerdame(c.texto) }, s) : null };
   }],
   ['POST', 'preguntas', (_, c, s) => {
     const r = responde(c.texto, suMundo(s));
@@ -250,11 +252,7 @@ const RUTAS = [
     return { ...v, vigiladas: a.cliente ? a.promesas.length : 0 };
   }],
   ['GET', 'visitas', (_, __, ___, q) => ({ visitas: m.visitas.filter((v) => !q.get('cliente') || v.cliente === q.get('cliente')) })],
-  ['POST', 'tareas', (_, c, s) => {
-    const r = recordatorio(c.texto, suMundo(s));
-    m.vigilo.unshift({ id: `t${m.vigilo.length}`, clase: 'recordatorio', de: 'yo', cliente: r.cliente, nombre: r.nombre, linea: r.texto, cuando: r.cuando, vencida: false, cita: null, puede: ['cumplida', 'ya_no_aplica'] });
-    return r;
-  }],
+  ...rutasRecados({ lista: () => (m.recados ||= []), pon: (xs) => { m.recados = xs; }, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }),
 
   // Dirección
   ['GET', 'decisiones', () => ({ abiertas: m.decisiones.length, decididas_hoy: null, decisiones: m.decisiones, siguiente: null })],

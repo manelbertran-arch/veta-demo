@@ -9,6 +9,7 @@ import { puede } from '../nucleo/version.js';
 import { Piedra, Losa, lineaDe } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
 import { Hilo } from '../piezas/veta.js';
+import { usaRecados, Recados } from './recados.js';
 
 const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
 let elegida = null;
@@ -47,6 +48,7 @@ export function Hoy() {
   const repinta = () => pinta((n) => n + 1);
   const hoy = usaDatos('hoy');
   const vigilo = usaDatos(puede('vigilo') ? 'vigilo' : null);
+  const recados = usaRecados();
   const hecho = usaDatos(puede('hechas') ? 'hoy/hecho' : null);
   const cuenta = usaDatos(puede('hechas') ? null : 'veta-hoy');
   const [verHecho, ponVerHecho] = useState(false);
@@ -84,11 +86,13 @@ export function Hoy() {
   };
 
   return html`<div class="pagina hoy">
-    <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${quedan.length || !pendientes.length ? tn('hoy.esperan', quedan.length) : ''} />
+    <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${quedan.length || !(pendientes.length || recados.hoy.length) ? tn('hoy.esperan', quedan.length) : ''} />
+    <${Recados} filas=${recados.hoy} titulo=${t('recado.hoy')} cierra=${recados.cierra} />
+    ${recados.error && !recados.datos && html`<${Tropiezo} ...${recados} />`}
     <div class="hoy-ahora">${primera
       ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} alUsar=${(id) => { elegida = id; }} />`
-      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
-          abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
+      : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length || recados.hoy.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
+          abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : recados.hoy.length ? html`<h2>${t('hoy.queda.recados')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
       ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} dato=${x.cita && breve(x.cita.fecha)} onClick=${() => elige(x.id)} />`)}
         ${pendientes.map((x) => html`<${Vigilado} key=${x.id || `${x.cliente}-${x.clase}`} x=${x} />`)}</ul></section>`}
@@ -98,6 +102,7 @@ export function Hoy() {
         ${verHecho && html`<ul>${hechas.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${x.texto} dato=${hora(x.fecha)}>
           ${x.puede_deshacer && html`<button type="button" class="fila-deshacer" aria-label=${`${t('deshacer')}: ${x.nombre || t('sin_nombre')}`} onClick=${() => vuelveAtras(x.id)}>${t('deshacer')}</button>`}<//>`)}</ul>`}</section>`}
       ${!!cuenta.datos?.cerradas && html`<p class="hecho-toca hecho-dicho"><span class="hecho-sello"><${Icono} de="hecho" tam="20" grueso="2.2" /></span>${tn('hoy.cerradas', cuenta.datos.cerradas)}</p>`}
+      <${Recados} filas=${recados.proximas} titulo=${t('recado.proximas')} cierra=${recados.cierra} />
       <${Vendra} ids=${['vigilo']} titulo=${t('vigilo.titulo')} clase="hondo" /><${Vendra} ids=${['hechas', 'aviso_manana', 'titular']} clase="hondo" />
     </div></div>`;
 }

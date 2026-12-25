@@ -3,6 +3,7 @@
 // Cada puerta dice de qué capacidad es: si esa capacidad no está abierta, la petición no llega a salir.
 import { t, tn, mayus, enMasculino, dia, elDia, hora, sinComillas, hay } from './texto.js';
 import { puede } from './version.js';
+import { sinRecuerdame } from './recado.js';
 
 // ── Lo que dice, dicho como lo diría Veta. Lo que no conozco, no lo afirmo. ──────────────────
 const PROMESA = 'Promesa vencida sin cumplir';
@@ -119,6 +120,10 @@ const PUERTAS = [
   ['GET', 'hoy/hecho', 'hechas', ({ hechas }) => ({ hechas: hechas.map((x) => ({ ...x, texto: `${t(`hecho.${x.estado}`)} · ${x.texto}` })) })],
   ['POST', 'hoy/:id/deshacer', 'hechas'],
   ['GET', 'veta-hoy', 'cierra'],
+  ['POST', 'tareas/leer', 'recordatorio'],
+  ['POST', 'tareas', 'recordatorio'],
+  ['GET', 'tareas', 'recordatorio'],
+  ['POST', 'tareas/:id/cerrar', 'recordatorio'],
   ['GET', 'leido', 'entra'],
 
   ['GET', 'clientes', 'clientes', (d) => ({ ...d, clientes: d.clientes.map(fila) })],
@@ -136,7 +141,9 @@ const PUERTAS = [
   ['POST', 'preguntas', 'pregunta', respuesta],
   // No hay una ruta que mire lo que has dicho: se le dice qué es y, si es una visita, la lee sin guardarla.
   ['POST', 'habla', 'orden', igual, null, async (c, pide) => ({
-    intencion: c.como, texto: c.texto, recordatorio: null,
+    intencion: c.como, texto: c.texto,
+    // El día lo lee el servidor y no se guarda nada hasta que la persona lo ve.
+    recordatorio: c.como === 'recordatorio' ? await pide('POST', 'tareas/leer', { texto: sinRecuerdame(c.texto) }) : null,
     visita: c.como === 'visita' ? { inmueble: null, cliente: c.cliente || null, nombre: null, ...visita(await pide('POST', 'visitas/leer', { dictado: c.texto })) } : null,
   })],
   ['GET', 'visitas', 'visita', (d) => ({ ...d, visitas: d.visitas.map(visita) })],

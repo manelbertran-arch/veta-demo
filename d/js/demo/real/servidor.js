@@ -2,6 +2,7 @@
 // Lo que sirve se compara con los modelos del servidor real en `pruebas/contrato.test.mjs`.
 import { creaMundo, FOTOS, L } from './mundo.js';
 import { el } from '../tiempo.js';
+import { rutasRecados } from '../recados.js';
 import { interpreta, responde, lee, FAMILIAS, llano } from './entiende.js';
 
 let m = creaMundo();
@@ -174,6 +175,7 @@ const RUTAS = [
   ['POST', 'hoy/:id/deshacer', ({ id }, _, s) => deshaceTarjeta(id, s)],
   ['POST', 'hoy/:id/aprender', ({ id }, c) => ({ id, alcance: c.alcance, registrado: c.alcance !== 'vez' })],
   ['GET', 'veta-hoy', (_, __, s) => ({ cerradas: deDireccion(s) ? 0 : m.cerradas, vigiladas: vigiladas(s).length })],
+  ...rutasRecados({ lista: () => (m.recados ||= []), pon: (xs) => { m.recados = xs; }, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }),
   ['GET', 'leido', () => ({ canales: [{ nombre: 'WhatsApp de la oficina', hace: new Date(Date.now() - 4 * 60000).toISOString() }], hoy: { chats: 12, audios: 2, porEscuchar: 0 } })],
 
   ['GET', 'vigilo', (_, __, s) => ({ actualizado: ahora(), cosas: vigiladas(s), cierres: [], sin_cita: 0 })],

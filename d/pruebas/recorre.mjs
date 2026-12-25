@@ -17,7 +17,8 @@ const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET h
   'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'POST voz', 'GET clientes/*/informe', 'POST clientes/*/informe', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'POST aprendido/*/olvidar', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
   'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'reanudar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
-  ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender', 'deshacer'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
+  ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender', 'deshacer'].map((x) => `POST hoy/*/${x}`),
+  'POST tareas/leer', 'POST tareas', 'GET tareas', 'POST tareas/*/cerrar'].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
 const PARTE = process.argv[2];

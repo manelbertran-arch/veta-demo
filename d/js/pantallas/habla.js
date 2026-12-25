@@ -1,6 +1,6 @@
 // Habla: una orden, una pregunta, una visita o un recordatorio. Veta dice qué ha entendido antes de guardar nada.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t, tn, elDia, hora, mayus, porQue } from '../nucleo/texto.js';
+import { t, tn, elDia, fechaLarga, mayus, porQue } from '../nucleo/texto.js';
 import { pide, usaDatos, gesto, refresca } from '../nucleo/datos.js';
 import { CONECTADA, FUNCIONAL, OTRA, puede } from '../nucleo/version.js';
 import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
@@ -11,6 +11,7 @@ import { usaGrabadora } from '../piezas/graba.js';
 import { Casos, Respuesta, FaltanCasos } from '../piezas/respuesta.js';
 import { Vendra, VetaPorVenir } from '../piezas/vendra.js';
 import { Entendido, Vara } from './regla.js';
+import { alDia, hoyEnMadrid } from './recados.js';
 
 // El navegador manda la voz a un tercero para reconocerla: vale para datos inventados, nunca con clientes de verdad.
 const Oido = CONECTADA ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -51,6 +52,9 @@ const ENTIENDE = [['pidio_valoracion', 'habla.ej.orden.ya', /valora|valua|tasaci
 /** Lo que entiende si además se le dice de qué va. */
 const TEMAS = ['intencion_venta_directa', 'mudanza_traslado', 'herencia_divorcio_cambio_vital', 'menciona_hipoteca_carestia'];
 
+// Recordar lo prometido en una visita es otra cosa que los recordatorios, y el servidor de verdad aún no lo hace.
+const RECUERDA_VISITAS = !FUNCIONAL;
+
 const DE_HABLA = ['visita', 'orden', 'recordatorio', 'voz', 'entiende_sola', 'tiempos', 'ordenes_idiomas'];
 export const Habla = (x) => (puede('orden') ? html`<${Conversa} ...${x} />` : html`<${Pronto} />`);
 
@@ -63,8 +67,14 @@ function Pronto() {
       : html`<${Boton} tipo="oro" ancho onClick=${() => vuelve('hoy')}>${t('habla.ver.hoy')}<//>`}</div></main>`;
 }
 
-/** Hoy, como lo pide un campo de fecha. */
-const hoyAqui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+/** El último día que admite un recordatorio: dentro de un año. */
+const enUnAno = () => new Date(Date.parse(alDia(hoyEnMadrid())) + 365 * 86400000).toISOString().slice(0, 10);
+/** Lo que se propone de un recordatorio leído. Con varios clientes posibles se pregunta: `quien` queda sin decidir. */
+const recado = (r, suyo) => {
+  const clientes = suyo && !r.clientes.some((c) => c.id === suyo.id) ? [suyo, ...r.clientes] : r.clientes;
+  const quien = r.clientes.length === 1 ? r.clientes[0].id : r.clientes.length ? undefined : suyo?.id || '';
+  return { ...r, clientes, quien };
+};
 function Conversa({ id, extra }) {
   const { idioma, sesion } = usaEstado();
   const direccion = sesion?.yo.papel === 'direccion';
@@ -81,6 +91,7 @@ function Conversa({ id, extra }) {
   // Hasta que sepa distinguirlo sola, primero se le dice qué es.
   const sola = puede('entiende_sola');
   const [tipo, ponTipo] = useState(sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
+  const tipos = (direccion ? ['orden', 'recordatorio'] : ['visita', 'pregunta', 'orden', 'recordatorio']).filter((k) => k !== 'recordatorio' || puede('recordatorio'));
   // Una visita contada desde aquí no sabe de quién es: se ofrece decirlo. Sin cliente no sale en ninguna ficha.
   // Los ejemplos salen de lo que entiende sin ayuda, y no repiten una orden que ya tiene.
   const puestas = usaDatos(!sola && tipo === 'orden' && puede('ordenes') ? 'reglas' : null);
@@ -149,6 +160,7 @@ function Conversa({ id, extra }) {
         if (direccion) x.intencion = 'pregunta_direccion';
         else x.respuesta = await pide('POST', 'preguntas', { texto: limpia });
       }
+      if (x.intencion === 'recordatorio') x.recordatorio = recado(x.recordatorio, cliente && ficha.datos?.nombre ? { id: cliente, nombre: ficha.datos.nombre } : null);
       await espera;
       ponTurno(x);
       ponFase('dicho');
@@ -182,12 +194,14 @@ function Conversa({ id, extra }) {
     // De una visita hecha a su piso sale el resumen para quien vende, y espera en Hoy.
     const dueno = v.ocurrida !== 'no' && mios.datos?.clientes.find((c) => c.cliente === v.dueno);
     if (dueno) return termina('habla.visita.resumen', ['hoy'], { nombre: dueno.nombre || t('sin_nombre') });
-    termina(v.promesas.length && quien && puede('recordatorio') ? 'habla.visita.vigilo' : 'habla.visita.lista', quien ? ['cliente', quien] : null);
+    termina(v.promesas.length && quien && RECUERDA_VISITAS ? 'habla.visita.vigilo' : 'habla.visita.lista', quien ? ['cliente', quien] : null);
   };
   const guardaRecuerdo = () => {
-    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'tareas', { texto: turno.frase }), alDeshacer: () => ponFase('dicho') });
-    termina('habla.recuerdo.listo', ['hoy'], { dia: elDia(turno.recordatorio.cuando) });
+    const { texto: que, dia, quien } = turno.recordatorio;
+    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'tareas', { texto: que, dia, ...(quien ? { cliente: quien } : {}) }), alDeshacer: () => ponFase('dicho') });
+    termina('habla.recuerdo.listo', ['hoy'], { dia: elDia(alDia(dia)) });
   };
+  const ponRecuerdo = (cambio) => ponTurno((antes) => ({ ...antes, recordatorio: { ...antes.recordatorio, ...cambio } }));
 
   const reescribe = () => { denuevo(turno.frase); setTimeout(() => campo.current?.focus(), 60); };
   const vivas = (puestas.datos?.reglas || []).filter((r) => r.estado !== 'parada').map((r) => r.frase);
@@ -214,27 +228,39 @@ function Conversa({ id, extra }) {
         ${nombre ? html`<div><dt>${t('habla.visita.quien')}</dt><dd>${nombre}</dd></div>`
           : !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.quien')}</dt><dd><select id="quien" class="habla-piso" aria-label=${t('habla.visita.quien')} value=${v.elegido || ''} onChange=${(e) => { v.elegido = e.target.value; }}>
             <option value="">${t('habla.visita.sin_quien')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}
-        ${FUNCIONAL && html`<div><dt>${t('habla.visita.dia')}</dt><dd><input id="dia" type="date" class="habla-piso" aria-label=${t('habla.visita.dia')} max=${hoyAqui()} value=${v.dia || ''} onInput=${(e) => { v.dia = e.target.value; }} /></dd></div>
+        ${FUNCIONAL && html`<div><dt>${t('habla.visita.dia')}</dt><dd><input id="dia" type="date" class="habla-piso" aria-label=${t('habla.visita.dia')} max=${hoyEnMadrid()} value=${v.dia || ''} onInput=${(e) => { v.dia = e.target.value; }} /></dd></div>
         ${puede('informe') && !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.dueno')}</dt><dd><select id="dueno" class="habla-piso" aria-label=${t('habla.visita.dueno')} value=${v.dueno || ''} onChange=${(e) => { v.dueno = e.target.value; }}>
           <option value="">${t('habla.visita.sin_dueno')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}`}
         <div><dt>${t('habla.visita.ocurrida')}</dt><dd><${Elige} rotulo=${t('habla.visita.ocurrida')} valor=${v.ocurrida || 'si'} de=${[['si', t('habla.visita.hecha')], ['no', t('habla.visita.no_hecha')]]} alElegir=${(o) => ponTurno({ ...turno, visita: { ...v, ocurrida: o } })} /></dd></div>
         ${!!v.valorado.length && html`<div><dt>${t('visita.bien')}</dt><dd>${v.valorado.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}
         ${!!v.frena.length && html`<div><dt>${t('visita.frena')}</dt><dd>${v.frena.map((x) => html`<p key=${x}>${x}</p>`)}</dd></div>`}
-        ${v.promesas.map((p) => html`<div key=${p.texto}><dt>${t('habla.visita.prometiste')}</dt><dd>${p.texto}${p.cuando && puede('recordatorio') && html`<small>${t('habla.te_recuerdo', { dia: elDia(p.cuando) })}</small>`}</dd></div>`)}</dl>
+        ${v.promesas.map((p) => html`<div key=${p.texto}><dt>${t('habla.visita.prometiste')}</dt><dd>${p.texto}${p.cuando && RECUERDA_VISITAS && html`<small>${t('habla.te_recuerdo', { dia: elDia(p.cuando) })}</small>`}</dd></div>`)}</dl>
         ${!v.valorado.length && !v.frena.length && !v.promesas.length && html`<p class="habla-nota">${t('habla.visita.nada')}</p>`}<${NoEsEso} salvo="visita" />`;
     },
-    recordatorio: () => html`<${Dicho} /><h2>${turno.recordatorio.texto}</h2><p class="habla-nota">${t('habla.recuerdo.cuando', { dia: elDia(turno.recordatorio.cuando), hora: hora(turno.recordatorio.cuando) })}</p><${NoEsEso} salvo="recordatorio" />`,
+    recordatorio: () => {
+      const r = turno.recordatorio;
+      const hoy = hoyEnMadrid();
+      const tope = enUnAno();
+      return html`<${Dicho} /><h2>${r.texto}</h2><p class="habla-nota">${r.dia ? t('habla.recuerdo.cuando', { dia: elDia(alDia(r.dia)) }) : t(`habla.recuerdo.${r.pregunta}`)}</p>
+        ${!!r.opciones.length && html`<div class="habla-dias">${r.opciones.map((d) => html`<button type="button" key=${d} aria-pressed=${r.dia === d} onClick=${() => ponRecuerdo({ dia: d })}>${mayus(fechaLarga(alDia(d)))}</button>`)}</div>`}
+        ${!!(r.pregunta || r.clientes.length) && html`<dl class="entendido">
+          ${r.pregunta && html`<div><dt>${t('habla.recuerdo.dia')}</dt><dd><input id="recuerdo-dia" type="date" class="habla-piso" aria-label=${t('habla.recuerdo.dia')} min=${hoy} max=${tope} onInput=${(e) => { const d = e.target.value; ponRecuerdo({ dia: d >= hoy && d <= tope ? d : null }); }} /></dd></div>`}
+          ${!!r.clientes.length && html`<div><dt>${t('habla.recuerdo.quien')}</dt><dd><select id="recuerdo-quien" class="habla-piso" aria-label=${t('habla.recuerdo.quien')} value=${r.quien ?? '?'} onChange=${(e) => ponRecuerdo({ quien: e.target.value })}>
+            ${r.quien === undefined && html`<option value="?" disabled>${t('habla.recuerdo.elige')}</option>`}
+            <option value="">${t('habla.recuerdo.sin_quien')}</option>${r.clientes.map((c) => html`<option key=${c.id} value=${c.id}>${c.nombre}</option>`)}</select></dd></div>`}</dl>`}
+        <${NoEsEso} salvo="recordatorio" />`;
+    },
     nota: () => html`<${Dicho} /><h2>${t('habla.nota')}</h2><${NoEsEso} />`,
   };
 
   // Lo que se puede hacer ahora, siempre abajo y siempre como mucho dos botones.
   const otra = [t(turno?.intencion === 'pregunta' ? 'habla.otra_pregunta' : 'habla.otra'), () => denuevo()];
   const acciones = fase === 'dicho'
-    ? { orden: [[t('habla.si'), confirma, 'hecho'], [t('habla.dejalo'), () => { descarta(); denuevo(); }]], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: [[t('habla.vale'), guardaRecuerdo, 'hecho']], no_se_hacer: !sola && [[t('habla.cambio_frase'), reescribe], otra] }[turno.intencion] || [null, otra]
+    ? { orden: [[t('habla.si'), confirma, 'hecho'], [t('habla.dejalo'), () => { descarta(); denuevo(); }]], visita: [[t('habla.guarda'), guardaVisita, 'hecho']], recordatorio: turno.recordatorio?.dia && turno.recordatorio.quien !== undefined && [[t('habla.vale'), guardaRecuerdo, 'hecho']], no_se_hacer: !sola && [[t('habla.cambio_frase'), reescribe], otra] }[turno.intencion] || [null, otra]
     : fase === 'casos' ? [[t('habla.activa'), activa, 'hecho'], [t('habla.ahora_no'), () => termina('habla.guardada', ['regla', turno.regla])]]
     : fase === 'hecho' ? [turno.ir && [t(`habla.ver.${turno.ir[0]}`), () => ve(...turno.ir)], otra] : null;
 
-  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.vender'), t('habla.ej.prometido')], orden: libres.map(([, clave]) => t(clave)) };
+  const DE_TIPO = { visita: [cliente ? t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }) : t('habla.ej.visita')], pregunta: [t('habla.ej.vender'), t('habla.ej.prometido')], orden: libres.map(([, clave]) => t(clave)), recordatorio: [t('habla.ej.recuerdo')] };
   const ejemplos = !sola && !leccion ? DE_TIPO[tipo] || [] : leccion ? leccion.ideas || [] : direccion ? [t('habla.ej.limite'), t('habla.ej.orden'), t('habla.ej.recuerdo')]
     : cliente ? [t('habla.ej.visita_con', { nombre: primero(ficha.datos?.nombre) }), t('habla.ej.pregunta_de', { nombre: primero(ficha.datos?.nombre) })]
     : [t('habla.ej.orden'), t('habla.ej.pregunta'), t('habla.ej.visita'), t('habla.ej.recuerdo')];
@@ -250,9 +276,9 @@ function Conversa({ id, extra }) {
         <p class="habla-nota">${turno.orden.prohibe ? t('habla.casos.limite.nota') : t(turno.prueba.total ? 'habla.casos.nota' : 'habla.casos.ninguno')}</p>
         <${Casos} casos=${turno.prueba.casos.slice(0, 4)} anonimo=${direccion} /><${FaltanCasos} de=${turno.prueba} />${turno.prueba.vara && !turno.orden.prohibe && html`<${Vara} de=${turno.prueba.vara} />`}</section>`}
       ${fase === 'hecho' && html`<section class="habla-caso habla-hecho" key="hecho"><h1>${turno.listo}</h1></section>`}
-      ${fase === 'espera' && eligeAntes && html`<div class="habla-tipos">${['visita', 'pregunta', 'orden'].map((k) => html`<button type="button" key=${k} onClick=${() => { ponTipo(k); setTimeout(() => campo.current?.focus(), 60); }}><strong>${t(`habla.abre.${k}`)}</strong><em>${t(`habla.abre.${k}.nota`)}</em></button>`)}</div>
+      ${fase === 'espera' && eligeAntes && html`<div class="habla-tipos">${tipos.map((k) => html`<button type="button" key=${k} onClick=${() => { ponTipo(k); setTimeout(() => campo.current?.focus(), 60); }}><strong>${t(`habla.abre.${k}`)}</strong><em>${t(`habla.abre.${k}.nota`)}</em></button>`)}</div>
         <${Vendra} ids=${['recordatorio', 'entiende_sola', 'voz', 'tiempos', 'ordenes_idiomas']} />`}
-      ${fase === 'espera' && !sola && tipo && !leccion && !direccion && html`<${Elige} rotulo=${t('habla.tipo')} valor=${tipo} de=${['visita', 'pregunta', 'orden'].map((k) => [k, t(`habla.tipo.${k}`)])} alElegir=${ponTipo} />`}
+      ${fase === 'espera' && !sola && tipo && !leccion && tipos.length > 1 && html`<${Elige} rotulo=${t('habla.tipo')} valor=${tipo} de=${tipos.map((k) => [k, t(`habla.tipo.${k}`)])} alElegir=${ponTipo} />`}
       ${quieta && !eligeAntes && html`<${Onda} modo=${fase === 'escribe' ? 'piensa' : fase} />`}
       ${fase === 'oye' && (CONECTADA ? html`<p class="habla-nota">${t('habla.toca_al_acabar')}</p>` : html`<p class="habla-oido">${texto || ' '}</p>`)}
       ${fase === 'piensa' && html`<p class="habla-oido">${texto}</p>`}

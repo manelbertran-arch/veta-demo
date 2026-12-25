@@ -11,6 +11,7 @@ import { Hilo } from '../piezas/veta.js';
 import { Vendra } from '../piezas/vendra.js';
 import { alTitular } from './hoy.js';
 import { Pasos } from './veta.js';
+import { usaRecados, Recados } from './recados.js';
 
 const ocultas = new Set();
 let elegida = null;
@@ -84,6 +85,7 @@ export function HoyDireccion() {
   const [, pinta] = useState(0);
   const repinta = () => pinta((n) => n + 1);
   const dec = usaDatos('decisiones');
+  const recados = usaRecados();
   const eq = usaDatos(puede('equipo') ? 'equipo' : null);
   const semana = usaDatos(puede('semana_oficina') ? 'semana' : null);
   const s = semana.datos;
@@ -96,11 +98,14 @@ export function HoyDireccion() {
   const lineas = [['hecho', s?.absorbido], ['para', s?.bloqueado], ['orden', s?.aprendido]].filter(([, x]) => x);
   return html`<div class="pagina hoy">
     <${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} nota=${tn('decide.esperan', quedan.length)} />
+    <${Recados} filas=${recados.hoy} titulo=${t('recado.hoy')} cierra=${recados.cierra} />
+    ${recados.error && !recados.datos && html`<${Tropiezo} ...${recados} />`}
     <div class="hoy-ahora">${primera ? html`<${Decision} key=${primera.asunto} d=${primera} equipo=${eq.datos} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} />`
       : html`<${Losa} semilla="calma" alto=${120} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('decide.fin')}</h2><p>${t('decide.fin.nota')}</p>`} />`}</div>
     <div class="hoy-lista">
       ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><${Hilo} semilla="despues" /><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea || t('decide.sin_contestar')} dato=${d.desde && breve(d.desde)} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
       ${!!lineas.length && html`<${Grupo} titulo=${t('decide.semana')} clase="semana-lineas"><ul>${lineas.map(([i, x]) => html`<li key=${i}><${Icono} de=${i} tam="22" /><p>${x}.</p></li>`)}</ul><//>`}
+      <${Recados} filas=${recados.proximas} titulo=${t('recado.proximas')} cierra=${recados.cierra} />
       <${Vendra} ids=${['pide_subir', 'baja', 'persona']} titulo=${t('vendra.decide')} clase="hondo" /><${Vendra} ids=${['semana_oficina']} titulo=${t('decide.semana')} clase="hondo" />
     </div></div>`;
 }
