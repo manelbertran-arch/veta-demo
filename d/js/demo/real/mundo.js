@@ -180,9 +180,7 @@ export function creaMundo() {
 
   // ── Lo que ha aprendido: de las veces que le corrigieron ──────────────────────────────────
   const aprendido = [
-    { clase: 'importancia', tipo: 'pidio_valoracion', sube: true, texto: null, desde: el(-61) },
-    { clase: 'importancia', tipo: 'compro_hace_mas_3_anos', sube: false, texto: null, desde: el(-33) },
-    { clase: 'correccion', tipo: 'seller', sube: null, texto: '«Hola Carme! Ja la tinc. Dilluns et truco i ho tanquem. Una abraçada, Laura»', desde: el(-2) },
+    { id: 'c0', clase: 'correccion', tipo: 'seller', sube: null, texto: '«Hola Carme! Ja la tinc. Dilluns et truco i ho tanquem. Una abraçada, Laura»', desde: el(-2) },
   ];
   // Lo que le contaron dos personas esta semana y nadie le ha dicho qué hacer con ello.
   const ensename = [{ clase: 'mudanza_traslado', clientes: 2, casos: [{ cliente: 'carme', nombre: 'Carme Font', cita: cita('carme', 3) }, { cliente: 'ramon', nombre: 'Ramon Vila', cita: cita('ramon', 3) }] }];

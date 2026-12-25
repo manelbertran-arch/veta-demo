@@ -21,7 +21,6 @@ export default {
   'regla.veces_n': ['ensancha', 'ha pasado {n} veces', 'ha passat {n} vegades', 'has come up {n} times'],
   'regla.desde_entonces_1': ['ensancha', 'Desde entonces ha pasado una vez.', 'Des de llavors ha passat una vegada.', 'It has come up once since.'],
   'regla.desde_entonces_n': ['ensancha', 'Desde entonces ha pasado {n} veces.', 'Des de llavors ha passat {n} vegades.', 'It has come up {n} times since.'],
-  'regla.con_este.aviso': ['reanuda', 'Con {nombre} no. Falta que lo confirmes.', 'Amb {nombre} no. Falta que ho confirmis.', 'Not with {nombre}. Waiting for you to confirm.'],
   'regla.parada.aviso': ['reanuda', 'Parada entera. Para volver a tenerla, pídemela otra vez.', 'Aturada del tot. Per tornar-la a tenir, demana-me-la un altre cop.', 'Stopped completely. To have it back, ask me again.'],
   'aprendido.nota': ['olvida', 'De lo que me habéis corregido.', 'Del que m’heu corregit.', 'From what you have corrected.'],
   'entrada.direccion.nota': ['propone', 'Los clientes que no lleva nadie', 'Els clients que no porta ningú', 'The clients nobody is looking after'],

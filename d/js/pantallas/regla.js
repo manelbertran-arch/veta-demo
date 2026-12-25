@@ -45,7 +45,7 @@ export function Regla({ id }) {
   const x = r.datos;
   const probada = x.probada != null;
   // Qué se le puede hacer ahora: si el servidor lo dice, manda él.
-  const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { probar: x.estado !== 'activa' && !probada, activar: x.estado !== 'activa' && probada, excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
+  const cabe = (gestoDe) => (x.puede ? x.puede.includes(gestoDe) : { confirmar: x.estado === 'por_confirmar', probar: !['activa', 'parada', 'por_confirmar'].includes(x.estado) && !probada, activar: !['activa', 'parada', 'por_confirmar'].includes(x.estado) && probada, reanudar: x.estado === 'parada' && (!x.oficina || direccion), excepcion: !x.oficina, parar: x.estado === 'activa' && (!x.oficina || direccion), subir: direccion && x.estado === 'activa' && x.paso < 4 }[gestoDe]);
   const casos = prueba?.casos || x.casos || [];
   // Un caso no sale dos veces: los que ya están arriba no se repiten en el ensayo, y si estaban todos, sobra el apartado.
   const arriba = new Set(casos.map((c) => c.cita?.mensaje).filter(Boolean));
@@ -62,8 +62,16 @@ export function Regla({ id }) {
   const confirma = () => intenta(() => pide('POST', `reglas/${encodeURIComponent(id)}/confirmar`));
   const activa = () => gesto({ texto: t('regla.activada'), manda: () => pide('POST', `reglas/${encodeURIComponent(id)}/activar`, prueba?.vara || {}) });
   const para = () => gesto({ texto: t('regla.parada.aviso'), manda: () => pide('POST', `reglas/${encodeURIComponent(id)}/parar`) });
+  // Una parada no se enciende: vuelve como versión nueva, y esa se confirma, se prueba y se pone en marcha.
+  const reanuda = () => intenta(async () => {
+    const r2 = await pide('POST', `reglas/${encodeURIComponent(id)}/reanudar`);
+    if (!r2?.regla) return;
+    if (r2.regla === id) return refresca(`reglas/${encodeURIComponent(id)}`);
+    await sustituye('regla', r2.regla);
+    olvida(`reglas/${encodeURIComponent(id)}`);
+  });
   // Si el servidor contesta con una versión nueva, es esa la que hay que confirmar.
-  const conEste = (c) => gesto({ texto: t('regla.con_este.aviso', { nombre: primero(c.nombre) }), manda: async () => {
+  const conEste = (c) => gesto({ texto: t(FUNCIONAL ? 'regla.con_este.confirma' : 'regla.con_este.aviso', { nombre: primero(c.nombre) }), manda: async () => {
     const r2 = await pide('POST', `reglas/${encodeURIComponent(id)}/excepcion`, { mensaje: c.cita.mensaje });
     if (!r2?.regla || r2.regla === id) return;
     await sustituye('regla', r2.regla);
@@ -78,14 +86,15 @@ export function Regla({ id }) {
   // Sube con los casos delante: sin ninguno todavía, o con alguno que no se puede leer, se dice y no se ofrece.
   const alSiguiente = !direccion ? 'regla.siguiente.pide' : !x.puede || (visto?.puede && visto.casos.length) ? 'regla.siguiente' : x.estado !== 'activa' ? 'regla.siguiente.sin_activar' : !visto ? null : `regla.siguiente.${visto.motivo || 'sin_casos'}`;
   return html`<div class="pagina regla"><${Barra} padre="veta" titulo="" />
-    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong>${x.estado === 'por_confirmar' && html`. ${t('regla.por_confirmar.nota')}`}</p>`}</header>
+    <header class="regla-frase"><h1>«${x.frase.replace(/[.]$/, '')}»</h1><p>${t(x.por && !direccion ? 'regla.origen_tuya' : 'regla.origen', { dia: fechaLarga(x.dictada) })}${x.veces ? ` ${tn('regla.desde_entonces', x.veces)}` : ''}</p>${parada && html`<p class="regla-estado"><strong>${parada}</strong>${x.estado === 'por_confirmar' && html`. ${t('regla.por_confirmar.nota')}`}${x.prohibe && x.estado !== 'parada' && html`${x.estado === 'por_confirmar' ? ' ' : '. '}<span class="sin-prohibir">${t('regla.sin_prohibir')}</span>`}</p>`}</header>
     ${x.paso && !x.prohibe && html`<section class="escalera"><ol>${PASOS.map((n) => html`<li key=${n} class=${n < x.paso ? 'antes' : n === x.paso ? 'ahora' : 'luego'} aria-current=${n === x.paso ? 'step' : null}>
       ${n < 5 && html`<${Hilo} semilla=${`e${id}${n}`} modo=${n < x.paso ? 'llena' : 'punteada'} grosor=${2.6 + n * 1.2} eje=${15} />`}<i /><span><strong>${t(`paso.${n}`)}</strong>${n === x.paso && html`<em>${t(`paso.${n}.nota`)}</em>`}${n === x.paso + 1 && n < 5 && alSiguiente && html`<em>${t(alSiguiente)}</em>`}</span>
       ${cabe('subir') && n === x.paso + 1 && (!x.puede ? html`<${Boton} tipo="tinta" onClick=${sube}>${t('regla.sube')}<//>` : !!visto?.casos.length && html`<${Boton} tipo="tinta" onClick=${casosVistos}>${t('decide.casos')}<//>`)}</li>`)}</ol></section>`}
     <${Entendido} e=${direccion ? { ...x, excepto: [] } : x} />
     ${cabe('confirmar') && html`<div class="regla-activa"><${Boton} tipo="tinta" icono="hecho" ancho disabled=${probando} onClick=${confirma}>${t('prueba.confirma')}<//></div>`}
+    ${cabe('reanudar') && html`<div class="regla-activa"><${Boton} tipo="tinta" ancho disabled=${probando} onClick=${reanuda}>${t('regla.vuelve')}<//></div>`}
     ${cabe('probar') && !prueba && !cabe('activar') && html`<div class="regla-activa"><${Boton} tipo=${x.estado === 'activa' ? 'linea' : 'tinta'} ancho disabled=${probando} onClick=${laPrueba}>${t(x.estado === 'activa' ? 'regla.ver_casos' : 'regla.prueba')}<//></div>`}
-    ${cabe('activar') && html`<div class="regla-activa">${x.puede && !prueba ? html`<${Boton} tipo="tinta" ancho disabled=${probando} onClick=${laPrueba}>${t('regla.prueba')}<//>` : html`${prueba?.vara && !x.prohibe && html`<${Vara} de=${prueba.vara} />`}<${Boton} tipo="tinta" icono="hecho" ancho onClick=${activa}>${t(x.estado === 'parada' ? 'regla.vuelve' : 'regla.activa')}<//>`}</div>`}
+    ${cabe('activar') && html`<div class="regla-activa">${x.puede && !prueba ? html`<${Boton} tipo="tinta" ancho disabled=${probando} onClick=${laPrueba}>${t('regla.prueba')}<//>` : html`${prueba?.vara && !x.prohibe && html`<${Vara} de=${prueba.vara} />`}<${Boton} tipo="tinta" icono="hecho" ancho onClick=${activa}>${t('regla.activa')}<//>`}</div>`}
     ${prueba && !casos.length && !prueba.ocultos && html`<p class="nota-pie">${t('habla.casos.ninguno')}</p>`}
     ${!!casos.length && html`<${Grupo} titulo=${tn('regla.casos', casos.length)} nota=${t('regla.casos.nota')}><${Casos} casos=${casos} anonimo=${direccion} accion=${(c) => !direccion && cabe('excepcion') && html`<button type="button" class="enlace" onClick=${() => conEste(c)}>${t('regla.con_este')}</button>`} /><//>`}
     ${prueba && html`<${FaltanCasos} de=${prueba} />`}
