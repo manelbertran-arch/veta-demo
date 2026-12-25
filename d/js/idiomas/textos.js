@@ -60,6 +60,7 @@ export default {
   'hoy.hecho_1': ['Una cosa hecha hoy', 'Una cosa feta avui', 'One thing done today'],
   'hoy.hecho_n': ['{N} cosas hechas hoy', '{N} coses fetes avui', '{N} things done today'],
   'hoy.deshecho': ['Vuelve a estar pendiente.', 'Torna a estar pendent.', 'It’s pending again.'],
+  'hoy.deshecho_sin_duena': ['Vuelve a estar pendiente, y ahora no lo lleva nadie.', 'Torna a estar pendent, i ara no el porta ningú.', 'It’s pending again, and now nobody is handling it.'],
   'hecho.enviada': ['Enviado', 'Enviat', 'Sent'],
   'hecho.hecha': ['Hecho', 'Fet', 'Done'],
   'hecho.para-manana': ['Para mañana', 'Per demà', 'For tomorrow'],

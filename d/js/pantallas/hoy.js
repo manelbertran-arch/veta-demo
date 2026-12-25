@@ -75,10 +75,10 @@ export function Hoy() {
   // Se manda en el acto: es volver atrás. Si no se puede, se dice por qué y se relee lo que hay.
   const vuelveAtras = async (id) => {
     try {
-      await pide('POST', `hoy/${encodeURIComponent(id)}/deshacer`);
+      const r = await pide('POST', `hoy/${encodeURIComponent(id)}/deshacer`);
       ocultas.delete(id);
       elegida = id;
-      avisa(t('hoy.deshecho'));
+      avisa(t(r?.sin_duena ? 'hoy.deshecho_sin_duena' : 'hoy.deshecho'));
     } catch (e) {
       avisa(porQue(e), { tono: 'mal' });
     }

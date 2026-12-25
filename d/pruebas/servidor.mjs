@@ -1425,7 +1425,26 @@ prueba('hechas', 'agente', async (p) => {
     igual(await enPantalla(), pintadasSuyas, 'la tarjeta no ha vuelto a la pantalla');
     igual(await page.getByRole('button', { name: `${t('deshacer')}: ${quien}`, exact: true }).count(), 0, 'sigue ofreciendo deshacer lo que ya está pendiente');
   }
-  return `${quien}: «Hecho» y «para mañana» se deshacen en la base, y lo de ayer contesta que ya no`;
+  // «Ya no lo lleva nadie» solo sale tras una baja, y a esta pantalla no se llega así: la respuesta es la del
+  // servidor, cambiando ese campo. La baja de verdad la prueban las pruebas del servidor.
+  let campo;
+  const ruta = /\/hoy\/[^/]+\/deshacer$/;
+  await page.route(ruta, async (r) => {
+    const de_verdad = await r.fetch();
+    const cuerpo = await de_verdad.json();
+    campo = cuerpo.sin_duena;
+    await r.fulfill({ response: de_verdad, json: { ...cuerpo, sin_duena: true } });
+  });
+  await p.va('hoy');
+  if ((await p.texto('.hoy-ahora .piedra-quien strong')) !== quien) await page.locator('.hoy-lista .tramo:not(.hecho) .fila-toca').filter({ hasText: quien }).first().click();
+  await cierra('piedra.hecho');
+  await abre();
+  igual(await p.manda(boton(), ruta), 200, 'deshacer con aviso');
+  await page.getByText(t('hoy.deshecho_sin_duena'), { exact: true }).waitFor();
+  igual(campo, false, 'el servidor no dice que sigue teniendo quien lo lleve');
+  await page.unroute(ruta);
+  await p.foto('hechas-sin-duena');
+  return `${quien}: «Hecho» y «para mañana» se deshacen en la base, lo de ayer contesta que ya no, y si no lo lleva nadie se dice`;
 });
 
 // «Recuérdame…»: el día lo lee el servidor y se enseña; sin día no se guarda; sin hora; el día que toca, lo primero en Hoy.
