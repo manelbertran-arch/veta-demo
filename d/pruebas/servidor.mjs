@@ -388,10 +388,10 @@ for (const papel of ['agente', 'direccion']) {
     igual(prometido.map((x) => [x.nombre, x.texto]).sort(), debidas.map((q) => [q.nombre, q.mensaje]).sort(), 'lo prometido y sin cumplir');
     for (const x of prometido) exige(new RegExp(`^${t('respuesta.vencia', { dia: '\\d\\d/\\d\\d' })}$`).test(x.linea), `no dice cuándo vencía: «${x.linea}»`);
 
-    // El ático solo lo nombra un cliente de la agente: a dirección no le sale, y busca algo de lo suyo.
+    // El ático solo lo nombra un cliente sin nadie: a dirección no le sale (no lee lo de nadie), y busca algo de lo suyo.
     let sueltas = await pregunta('¿Quién pregunta por el ático?');
     if (papel === 'direccion') {
-      igual(sueltas, [], 'dirección encuentra a un cliente que no lleva');
+      igual(sueltas, [], 'dirección encuentra por sus palabras a un cliente sin nadie');
       sueltas = await pregunta('¿Quién habla de mi tía?');
       igual(nombres(sueltas), ['Dora Ficticia'], 'lo que sí es de dirección');
     }
