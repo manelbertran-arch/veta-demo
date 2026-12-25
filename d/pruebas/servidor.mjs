@@ -1186,6 +1186,18 @@ prueba('llama', 'agente', async (p) => {
     igual(await boton().count(), 0, `si el servidor ${caso} llamar, no hay botón`);
     await p.page.unroute('**/api/v1/clientes/*');
   }
+  // Con una prohibición confirmada no hay botón, y la ficha dice por qué.
+  await p.page.route('**/api/v1/clientes/*', async (ruta) => {
+    const r = await ruta.fetch();
+    const f = await r.json();
+    await ruta.fulfill({ response: r, json: f.nombre === 'Aina Ficticia' ? { ...f, puede_llamar: false, llamada_prohibida: true } : f });
+  });
+  await p.page.reload();
+  await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
+  await p.ficha('Aina Ficticia');
+  igual(await boton().count(), 0, 'con la llamada prohibida no hay botón');
+  igual(await p.page.locator('.llamada-prohibida').innerText(), t('ficha.llamar.prohibido'), 'la ficha dice por qué no se puede llamar');
+  await p.page.unroute('**/api/v1/clientes/*');
   await p.page.reload();
   await p.page.locator('.cabecera h1, .ficha-cara').first().waitFor();
   await p.ficha('Aina Ficticia');

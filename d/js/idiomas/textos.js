@@ -147,6 +147,7 @@ export default {
   'ficha.chat': ['Chat', 'Xat', 'Chat'],
   'ficha.llamar': ['Llamar', 'Truca', 'Call'],
   'ficha.llamar.demo': ['En la demostración no se llama a nadie.', 'A la demostració no es truca a ningú.', 'In the demo, no one gets called.'],
+  'ficha.llamar.prohibido': ['Hay una prohibición confirmada: a esta persona no se la llama desde aquí.', 'Hi ha una prohibició confirmada: a aquesta persona no se li truca des d’aquí.', 'A confirmed rule forbids it: you can’t call this person from here.'],
   'ficha.contar': ['Contar algo', 'Explica’m', 'Tell me'],
   'ficha.antes': ['Antes de llamar', 'Abans de trucar', 'Before you call'],
   'ficha.antes.nota': ['Toca una línea y te enseño dónde está escrito.', 'Toca una línia i t’ensenyo on està escrit.', 'Tap a line to see where it’s written.'],

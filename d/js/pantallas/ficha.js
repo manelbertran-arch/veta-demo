@@ -88,6 +88,7 @@ export function Ficha({ id }) {
       ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
       ${llamable && html`<${Llamar} id=${id} />`}
       ${puede('visita') && html`<button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button>`}</nav>
+    ${puede('llama') && c.llamada_prohibida === true && !callado && html`<p class="nota-pie llamada-prohibida">${t('ficha.llamar.prohibido')}</p>`}
 
     ${callado && html`<${Callado} id=${id} ultimo=${c.ultimo} espera=${c.sin_contestar} />`}
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
@@ -130,7 +131,7 @@ function Llamar({ id }) {
       setTimeout(() => { try { if (ventana.location.href === 'about:blank') ventana.close(); } catch { /* ya no está */ } }, 4000);
     } catch (e) {
       ventana?.close();
-      avisa(porQue(e), { tono: 'mal', segundos: 5 });
+      avisa(e.motivo === 'prohibido' ? t('ficha.llamar.prohibido') : porQue(e), { tono: 'mal', segundos: 5 });
     }
     pon(false);
   };
