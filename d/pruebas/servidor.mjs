@@ -881,7 +881,9 @@ prueba('reanuda', 'agente', async (p) => {
   igual(activas(estados()), activas(antes), 'probada y ya actúa sin encenderla');
   igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, 'encenderla');
   igual(activas(estados()), activas(antes) + 1, 'encendida y la base no lo dice');
-  return 'parada, reanudada, confirmada, probada y en marcha';
+  // Se deja parada, como estaba: las comprobaciones de detrás cuentan con ello.
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.para'), exact: true }), /\/parar$/), 200, 'volver a pararla');
+  return 'parada, reanudada, confirmada, probada, en marcha y parada otra vez';
 });
 
 // Sube con los casos delante: sin ninguno, o con alguno que no puede leer, dice por qué y no lo ofrece.
