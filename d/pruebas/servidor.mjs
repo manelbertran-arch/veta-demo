@@ -388,7 +388,13 @@ for (const papel of ['agente', 'direccion']) {
     igual(prometido.map((x) => [x.nombre, x.texto]).sort(), debidas.map((q) => [q.nombre, q.mensaje]).sort(), 'lo prometido y sin cumplir');
     for (const x of prometido) exige(new RegExp(`^${t('respuesta.vencia', { dia: '\\d\\d/\\d\\d' })}$`).test(x.linea), `no dice cuándo vencía: «${x.linea}»`);
 
-    const sueltas = await pregunta('¿Quién pregunta por el ático?');
+    // El ático solo lo nombra un cliente de la agente: a dirección no le sale, y busca algo de lo suyo.
+    let sueltas = await pregunta('¿Quién pregunta por el ático?');
+    if (papel === 'direccion') {
+      igual(sueltas, [], 'dirección encuentra a un cliente que no lleva');
+      sueltas = await pregunta('¿Quién habla de mi tía?');
+      igual(nombres(sueltas), ['Dora Ficticia'], 'lo que sí es de dirección');
+    }
     exige(sueltas.length > 0, 'la búsqueda no trae nada');
     for (const x of sueltas) exige(x.oculta || escrito(x.nombre, x.texto), `${x.nombre}: «${x.texto}» no es un mensaje suyo`);
     igual(await p.texto('.respuesta h2'), t('respuesta.parecido'), 'el titular de una búsqueda no promete que responda');
@@ -404,7 +410,7 @@ for (const papel of ['agente', 'direccion']) {
       await p.quieta();
       igual(nombres(await p.casos()), nombres(venden), 'preguntado desde Habla');
     }
-    return `venden: ${nombres(venden).join(', ')} · prometido sin cumplir: ${prometido.length} · «ático»: ${sueltas.length} frase(s)`;
+    return `venden: ${nombres(venden).join(', ')} · prometido sin cumplir: ${prometido.length} · ${papel === 'agente' ? '«ático»' : '«ático»: nada · «mi tía»'}: ${sueltas.length} frase(s)`;
   });
 }
 
@@ -1023,6 +1029,7 @@ prueba('reparte', 'direccion', async (p) => {
   await agente.page.waitForTimeout(10500); // lo que la app da por fresco
   await agente.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await agente.page.getByText(t('error.no_existe')).first().waitFor({ timeout: 5000 });
+  await agente.quieta(); // la ficha, su historia y su chat se piden a la vez: los tres «no» tienen que haber llegado antes de descontarlos
   exige(!(await agente.texto()).includes(primero), `la agente sigue viendo a ${primero}`);
   agente.esperaba(404);
   await agente.va('hoy');
