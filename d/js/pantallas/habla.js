@@ -69,10 +69,11 @@ function Pronto() {
 
 /** El último día que admite un recordatorio: dentro de un año. */
 const enUnAno = () => new Date(Date.parse(alDia(hoyEnMadrid())) + 365 * 86400000).toISOString().slice(0, 10);
-/** Lo que se propone de un recordatorio leído. Con varios clientes posibles se pregunta: `quien` queda sin decidir. */
+/** Lo que se propone de un recordatorio leído. Solo viene elegido lo que el servidor da por `elegido` (el nombre entero,
+ *  de uno solo); si casa algo más flojo se pregunta: `quien` queda sin decidir. */
 const recado = (r, suyo) => {
   const clientes = suyo && !r.clientes.some((c) => c.id === suyo.id) ? [suyo, ...r.clientes] : r.clientes;
-  const quien = r.clientes.length === 1 ? r.clientes[0].id : r.clientes.length ? undefined : suyo?.id || '';
+  const quien = r.elegido || (r.clientes.length ? undefined : suyo?.id || '');
   return { ...r, clientes, quien };
 };
 function Conversa({ id, extra }) {

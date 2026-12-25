@@ -45,6 +45,14 @@ const casan = (texto, suyos) => {
   return suyos.filter((c) => c.nombre && palabras.has(llano(c.nombre.split(' ')[0]))).map((c) => ({ id: c.id, nombre: c.nombre }));
 };
 
+/** El único cliente cuyo nombre entero (dos palabras o más) está en la frase; si no, ninguno: se pregunta. */
+const elegido = (texto, suyos) => {
+  const palabras = (x) => llano(x).split(/[^a-z0-9]+/).filter(Boolean);
+  const dicho = ` ${palabras(texto).join(' ')} `;
+  const enteros = suyos.filter((c) => { const p = palabras(c.nombre || ''); return p.length > 1 && dicho.includes(` ${p.join(' ')} `); });
+  return enteros.length === 1 ? enteros[0].id : null;
+};
+
 /** Las cuatro rutas. `lista()` es donde se guardan; `suyos(s)`, los clientes que ve quien pregunta. */
 export function rutasRecados({ lista, pon, suyos, falla }) {
   const quien = (s) => s.sesion?.yo.papel;
@@ -54,7 +62,7 @@ export function rutasRecados({ lista, pon, suyos, falla }) {
     return { id: x.id, texto: x.texto, dia: x.dia, cliente: c?.id ?? null, nombre: c?.nombre ?? null };
   };
   return [
-    ['POST', 'tareas/leer', (_, c, s) => ({ texto: c.texto, ...leeDia(c.texto), clientes: casan(c.texto, suyos(s)) })],
+    ['POST', 'tareas/leer', (_, c, s) => ({ texto: c.texto, ...leeDia(c.texto), clientes: casan(c.texto, suyos(s)), elegido: elegido(c.texto, suyos(s)) })],
     ['POST', 'tareas', (_, c, s) => {
       if (!c.dia || c.dia < unDia(0)) throw falla('datos_mal', 'Elige un día.');
       const x = { id: `r${lista().length + 1}-${Date.now().toString(36)}`, texto: c.texto, dia: c.dia, cliente: c.cliente || null, de: quien(s) };

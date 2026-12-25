@@ -1513,10 +1513,16 @@ for (const papel of ['agente', 'direccion']) {
     igual(mios(), [], 'y la base ya no lo tiene');
     let enlazado = '';
     if (papel === 'agente') {
-      // Con un nombre que casa se propone el cliente, a la vista; al guardar queda enlazado.
+      // Con el nombre entero viene elegido el cliente; con un trozo se pregunta. Al guardar queda enlazado.
+      await p.habla('recordatorio');
+      await p.dice('Recuérdame llamar a Aina Ficticia mañana');
+      igual(await page.locator('#recuerdo-quien option:checked').textContent(), 'Aina Ficticia', 'el nombre entero, elegido');
       await p.habla('recordatorio');
       await p.dice('Recuérdame llamar a Aina mañana');
-      igual(await page.locator('#recuerdo-quien option:checked').textContent(), 'Aina Ficticia', 'el cliente propuesto');
+      igual(await page.locator('#recuerdo-quien option:checked').textContent(), t('habla.recuerdo.elige'), 'con un trozo no pregunta de quién es');
+      igual(await guarda().count(), 0, 'deja guardar sin decir de quién es');
+      await p.foto('recordatorio-de-quien');
+      await page.selectOption('#recuerdo-quien', { label: 'Aina Ficticia' });
       igual(await p.manda(guarda(), /\/api\/v1\/tareas$/), 200, 'guardar con cliente');
       igual(mios().map((r) => r.cliente), ['Aina Ficticia'], 'enlazado en la base');
       await p.va('hoy');
@@ -1524,7 +1530,7 @@ for (const papel of ['agente', 'direccion']) {
       igual(await fila.locator('.recado-quien').textContent(), 'Aina Ficticia', 'de quién es');
       igual(await p.manda(fila.getByRole('button', { name: new RegExp(`^${t('recado.quita')}:`) }), /\/cerrar$/), 200, 'quitarlo');
       igual(mios(), [], 'quitado de la base');
-      enlazado = ' · con cliente, propuesto, enlazado y quitado';
+      enlazado = ' · con el nombre entero viene elegido, con un trozo pregunta; enlazado y quitado';
     }
     return `pide el día y no dice hora en es, ca y en · no sale antes de su día; ese día, lo primero, y «Hecho» lo borra${enlazado}`;
   });
