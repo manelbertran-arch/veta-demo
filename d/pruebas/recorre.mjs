@@ -193,7 +193,9 @@ if (toca('idiomas')) await Promise.all(['es', 'ca', 'en'].map((idioma, i) => sin
   await jefa.ve('regla-herencia');
   cierto(await dice() === null, `${donde}: en marcha y dice que no prohíbe`);
   await pulsa('regla.para'); await jefa.p.getByRole('button', { name: textos['regla.vuelve'][i], exact: true }).waitFor();
+  await jefa.p.waitForTimeout(350); // nadie pulsa antes; hasta entonces el aviso recién puesto se respeta
   await pulsa('regla.vuelve'); await jefa.p.locator('.sin-prohibir').waitFor();
+  cierto(await jefa.p.locator('.aviso').filter({ hasText: textos['regla.parada.aviso'][i] }).count() === 0, `${donde}: ya reanudada, sigue diciendo que está parada`);
   cierto(await dice() === frase, `${donde}: reanudada y no dice «${frase}»`);
   await jefa.mira('reanudada');
   await pulsa('prueba.confirma'); await jefa.p.getByRole('button', { name: textos['regla.prueba'][i], exact: true }).waitFor();

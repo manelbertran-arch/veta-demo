@@ -3,7 +3,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, porQue } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, refresca, olvida } from '../nucleo/datos.js';
 import { puede, CONECTADA, FUNCIONAL } from '../nucleo/version.js';
-import { avisa, usaEstado, sustituye, abreHoja, cierraHoja } from '../nucleo/estado.js';
+import { avisa, usaEstado, sustituye, abreHoja, cierraHoja, confirmaPendiente, recogeAviso } from '../nucleo/estado.js';
 import { Barra, Boton, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Casos, FaltanCasos } from '../piezas/respuesta.js';
 import { Hilo } from '../piezas/veta.js';
@@ -53,7 +53,10 @@ export function Regla({ id }) {
   const ensaya = callados && (callados.length || !ensayo.datos.casos.length) && { ...ensayo.datos, casos: callados };
   // Sin esto, una orden que no está en marcha y sin botones parecería que ya actúa.
   const parada = x.estado !== 'activa' && t(x.estado === 'parada' ? 'regla.parada' : x.estado === 'por_confirmar' ? 'regla.por_confirmar' : 'regla.sin_activar');
+  // Lo que se pide ahora da por buena la anterior: su «Deshacer» ya no tiene sentido en pantalla.
   const intenta = async (hace) => {
+    confirmaPendiente();
+    recogeAviso();
     pon(true);
     try { await hace(); refresca('reglas'); } catch (e) { avisa(porQue(e), { tono: 'mal' }); }
     pon(false);
