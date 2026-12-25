@@ -187,6 +187,8 @@ const RUTAS = [
     return { regla: id, desde: r.dictada, se_apunta: true, hace: r.hace, casos: r.ensayados ?? (r.veces ? r.casos : []), ocultos: 0, sin_cita: 0 };
   }],
   ['POST', 'reglas/:id/parar', ({ id }) => cambiaRegla(id, 'parada')],
+  ['POST', 'reglas/:id/reanudar', ({ id }) => cambiaRegla(id, 'por_confirmar')],
+  ['POST', 'reglas/:id/confirmar', ({ id }) => cambiaRegla(id, 'por_activar')],
   ['POST', 'reglas/:id/excepcion', ({ id }, c) => {
     const r = m.reglas.find((x) => x.regla === id);
     if (!r) throw noExiste();

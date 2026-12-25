@@ -855,17 +855,41 @@ prueba('para', 'agente', async (p) => {
   // Pararla se puede deshacer; si no, se para entera: no vuelve la de antes.
   const para = p.page.getByRole('button', { name: t('regla.para'), exact: true });
   await para.click();
-  await p.page.getByText(t('mientras.regla.parada.aviso')).first().waitFor({ timeout: 4000 });
+  await p.page.getByText(t('regla.parada.aviso')).first().waitFor({ timeout: 4000 });
   await p.foto('para-aviso');
   await p.page.getByRole('button', { name: t('deshacer') }).click();
   await p.quieta();
   igual(await p.page.locator('.regla-estado').count(), 0, 'deshecho, sigue en marcha');
   igual(await p.manda(para, /\/parar$/), 200, 'pararla');
-  igual([await p.texto('.regla-estado'), await p.page.locator('.regla .boton').count()], [t('regla.parada'), 0], 'parada y sin nada que tocar');
+  igual([await p.texto('.regla-estado'), await p.page.locator('.regla .boton').allTextContents()], [t('regla.parada'), [t('regla.vuelve')]], 'parada: solo cabe volver a ponerla');
   await p.va('hoy');
   await p.va('veta');
   igual([await fila.count(), (await fila.first().innerText()).includes(t('regla.parada'))], [1, true], 'en la lista, una sola vez y parada');
   return `sin ${fuera}: confirmada, probada y en marcha · parada entera`;
+});
+
+// Va detrás de `para`: parte de la orden que allí se para. Vuelve como versión nueva y pide los tres pasos.
+prueba('reanuda', 'agente', async (p) => {
+  await p.va('hoy');
+  await p.va('veta');
+  const fila = p.page.locator('.regla-fila button', { hasText: 'quiera vender' });
+  await fila.first().click();
+  await p.quieta();
+  // Parar no cambia el estado de la versión en la base, solo la desactiva: se compara con lo de antes.
+  const antes = estados();
+  const conNueva = [...antes, 'proposed'].sort();
+  const activas = (xs) => xs.filter((e) => e === 'active_supervised').length;
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.vuelve') }), /\/reanudar$/), 200, 'reanudarla');
+  igual(await p.texto('.regla-estado'), `${t('regla.por_confirmar')}. ${t('regla.por_confirmar.nota')}`, 'la versión nueva, sin confirmar');
+  igual(estados(), conNueva, 'una versión nueva, propuesta, y las de antes como estaban');
+  igual(await p.manda(p.page.getByRole('button', { name: t('prueba.confirma') }), /\/confirmar$/), 200, 'confirmarla');
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.prueba') }), /\/probar$/), 200, 'probarla');
+  igual(activas(estados()), activas(antes), 'probada y ya actúa sin encenderla');
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.activa') }), /\/activar$/), 200, 'encenderla');
+  igual(activas(estados()), activas(antes) + 1, 'encendida y la base no lo dice');
+  // Se deja parada, como estaba: las comprobaciones de detrás cuentan con ello.
+  igual(await p.manda(p.page.getByRole('button', { name: t('regla.para'), exact: true }), /\/parar$/), 200, 'volver a pararla');
+  return 'parada, reanudada, confirmada, probada, en marcha y parada otra vez';
 });
 
 // Sube con los casos delante: sin ninguno, o con alguno que no puede leer, dice por qué y no lo ofrece.
@@ -1290,6 +1314,25 @@ prueba('aprendido', 'agente', async (p) => {
   exige(fila.includes(frase) && elDia(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).test(fila), `no enseña su frase con su día: ${fila}`);
   await p.foto('aprendido');
   return `tal cual por WhatsApp: nada · corregido y copiado: «${frase}», con su día`;
+});
+
+// Va detrás de `aprendido`: olvida la corrección que allí quedó. El envío no se toca.
+prueba('olvida', 'agente', async (p) => {
+  const lista = () => p.page.locator('.aprendido li', { hasText: t('aprendido.correccion') });
+  const enviadas = () => base().contactos['Gil Ficticio'].tarjetas.filter((x) => x.enviada).map((x) => x.texto);
+  await p.va('hoy');
+  await p.va('veta');
+  igual(await lista().count(), 1, 'la corrección, antes de olvidarla');
+  const antes = enviadas();
+  igual(await p.manda(lista().getByRole('button', { name: t('aprendido.olvida') }), /\/olvidar$/), 200, 'olvidarla');
+  igual(await lista().count(), 0, 'olvidada');
+  await p.page.reload();
+  await p.page.locator('.cabecera h1').first().waitFor();
+  await p.va('hoy');
+  await p.va('veta');
+  igual(await lista().count(), 0, 'no vuelve al recargar');
+  igual(enviadas(), antes, 'lo enviado, intacto en la base');
+  return 'olvidada, no vuelve y lo enviado sigue';
 });
 
 // Una orden en marcha enseña lo que ha visto: primero nada, con desde cuándo mira; luego el caso, con su frase.

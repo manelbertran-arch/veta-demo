@@ -14,9 +14,9 @@ let playwright;
 try { playwright = pide('playwright'); } catch { playwright = pide(`${execSync('npm root -g').toString().trim()}/playwright`); }
 
 const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET hoy/*', 'GET leido', 'GET veta-hoy', 'GET clientes', 'GET clientes/*', 'GET chats/*', 'GET chats/*/mensajes', 'GET decisiones',
-  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'POST voz', 'GET clientes/*/informe', 'POST clientes/*/informe', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
+  'GET vigilo', 'POST vigilo/*/cerrar', 'GET clientes/*/historia', 'POST voz', 'GET clientes/*/informe', 'POST clientes/*/informe', 'GET reglas', 'GET reglas/*', 'GET aprendido', 'POST aprendido/*/olvidar', 'GET ensename', 'GET semana', 'PUT cuenta/nombre',
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
-  'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
+  'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'reanudar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender'].map((x) => `POST hoy/*/${x}`)].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
@@ -184,6 +184,24 @@ if (toca('idiomas')) await Promise.all(['es', 'ca', 'en'].map((idioma, i) => sin
   await p.waitForSelector('#falta-hechas.senalada');
   await ve('falta-entiendeZ5fsola');
   cierto(await p.locator('#falta-entiende_sola.senalada').isVisible(), `${donde}: la marca no lleva a su línea`);
+  // Una prohibición reanudada todavía no prohíbe nada, y se dice hasta que se pone en marcha.
+  // La que hay es de toda la oficina: la gobierna dirección.
+  const jefa = await abre({ base: 'funcional/', papel: 'direccion', tema: 'light', tamano: TAMANOS[0], idioma, donde });
+  const dice = async () => (await jefa.p.locator('.sin-prohibir').count()) ? jefa.p.locator('.sin-prohibir').innerText() : null;
+  const pulsa = (k) => jefa.p.getByRole('button', { name: textos[k][i], exact: true }).click();
+  const frase = textos['regla.sin_prohibir'][i];
+  await jefa.ve('regla-herencia');
+  cierto(await dice() === null, `${donde}: en marcha y dice que no prohíbe`);
+  await pulsa('regla.para'); await jefa.p.getByRole('button', { name: textos['regla.vuelve'][i], exact: true }).waitFor();
+  await pulsa('regla.vuelve'); await jefa.p.locator('.sin-prohibir').waitFor();
+  cierto(await dice() === frase, `${donde}: reanudada y no dice «${frase}»`);
+  await jefa.mira('reanudada');
+  await pulsa('prueba.confirma'); await jefa.p.getByRole('button', { name: textos['regla.prueba'][i], exact: true }).waitFor();
+  cierto(await dice() === frase, `${donde}: confirmada y no dice «${frase}»`);
+  await pulsa('regla.prueba'); await jefa.p.getByRole('button', { name: textos['regla.activa'][i], exact: true }).waitFor();
+  cierto(await dice() === frase, `${donde}: probada y no dice «${frase}»`);
+  await pulsa('regla.activa'); await jefa.p.locator('.sin-prohibir').waitFor({ state: 'detached' });
+  await jefa.ctx.close();
   await ctx.close();
 })));
 if (toca('idiomas')) bien(`${FALTAN.length} capacidades en #falta, en los tres idiomas`);

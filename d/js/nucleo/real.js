@@ -52,7 +52,7 @@ const respuesta = (d) => {
   };
 };
 // De una regla solo se ofrece lo que hoy se puede mandar, y si una parte llega como código suyo y no como frase, se calla.
-const PIDE = { confirmar: ['orden', 'para'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], subir: ['escalon'] };
+const PIDE = { confirmar: ['orden', 'para'], probar: ['prueba'], activar: ['orden', 'prueba'], excepcion: ['para'], parar: ['para'], reanudar: ['reanuda'], subir: ['escalon'] };
 // Sus frases llegan enteras y en el idioma de la app; el rótulo de cada fila ya dice «Cuando», «Antes miro» y «Entonces».
 const ROTULO = /(^|[.] )(?:cuando|quan|when|antes miro|abans miro|first i check(?: that)?) (.)/gi;
 const NO_SABE = /[_{}]|^—$|^(no sé (contar|explicar)|i can['’]t describe)/i;
@@ -92,7 +92,7 @@ const historia = (d) => {
 const tema = (clase) => (hay(`tema.${clase}`) ? t(`tema.${clase}`) : null);
 const frase = (tipo) => (hay(`cuando.${tipo}`) ? t(`cuando.${tipo}`) : null);
 const aprendido = (x) => ({
-  id: null, desde: x.desde,
+  id: puede('olvida') ? x.id ?? null : null, desde: x.desde,
   ...(x.clase === 'correccion' ? { texto: t('aprendido.correccion'), cita: x.texto && { texto: sinComillas(x.texto), fecha: x.desde, de: 'agente' } } : { texto: frase(x.tipo) && t(x.sube ? 'aprendido.sube' : 'aprendido.baja', { cuando: frase(x.tipo) }) }),
 });
 const pregunta = (p) => ({ ...p, texto: tn('ensename.pasa', p.clientes, { tema: tema(p.clase) }), casos: aLaVista(p.casos.filter((c) => c.cita.texto)), ocultos: p.casos.filter((c) => !c.cita.texto).length, ideas: frase(p.clase) ? [t('ensename.idea', { cuando: frase(p.clase) })] : [] });
@@ -156,6 +156,7 @@ const PUERTAS = [
   ['POST', 'reglas/:id/activar', 'prueba', deRegla],
   ['POST', 'reglas/:id/excepcion', 'para', deRegla],
   ['POST', 'reglas/:id/parar', 'para', deRegla],
+  ['POST', 'reglas/:id/reanudar', 'reanuda', deRegla],
   ['GET', 'reglas/:id/evidencia', 'escalon', (d) => ({ ...d, casos: aLaVista(d.casos) })],
   ['POST', 'reglas/:id/peldano', 'escalon', deRegla],
   // Lo que ha visto desde que está en marcha. Un caso sin nombre ni texto no se pinta, pero se cuenta.
@@ -165,6 +166,8 @@ const PUERTAS = [
   }],
   // Trae dos cosas: lo que no supe hacer de lo que me pediste (va con las órdenes) y lo aprendido (su propia capacidad).
   ['GET', 'aprendido', 'orden', (d) => ({ aprendido: d.aprendido.map(aprendido).filter((x) => x.texto), sin_entender: d.sin_entender.filter((x, i, xs) => xs.findIndex((y) => y.frase === x.frase) === i) })],
+  // Se olvida la corrección, no el envío.
+  ['POST', 'aprendido/:id/olvidar', 'olvida'],
   ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta).filter((p) => p.casos.length) })],
   ['GET', 'semana', 'avisos_semana', (d) => ({ semanas: [], avisos: d.motivo ? null : d.avisos })],
   ['POST', 'decisiones/:id/asignar', 'reparte'],

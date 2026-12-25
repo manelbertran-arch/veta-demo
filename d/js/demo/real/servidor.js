@@ -106,7 +106,7 @@ const dicta = (c, s) => {
 const ultima = (r) => !m.reglas.some((x) => x.familia === r.familia && x.version > r.version); // una fila por regla: su última versión
 const reglasDe = (s) => m.reglas.filter((r) => (r.duena === quienMira(s) || r.oficina) && ultima(r));
 const manda = (r, s) => r.duena === quienMira(s);
-const puede = (r, s) => (!manda(r, s) || r.estado === 'parada' ? [] : {
+const puede = (r, s) => (!manda(r, s) ? [] : r.estado === 'parada' ? ['reanudar'] : {
   por_confirmar: ['confirmar', 'parar'], por_activar: ['probar', ...(r.prueba === 'probada' ? ['activar'] : []), 'excepcion', 'parar'],
   activa: ['probar', 'excepcion', 'parar', ...(deDireccion(s) && r.paso && !visto(r, s).motivo ? ['subir'] : [])],
 }[r.estado]);
@@ -149,7 +149,7 @@ const RUTAS = [
     const r = cierraTarjeta(id, 'enviada', s);
     const x = m.hoy.find((y) => y.id === id);
     const chat = x.cliente || id;
-    if (x.corregido) m.aprendido.unshift({ clase: 'correccion', tipo: x.tipo, sube: null, texto: `«${x.borrador}»`, desde: ahora() });
+    if (x.corregido) m.aprendido.unshift({ id: `c${id}`, clase: 'correccion', tipo: x.tipo, sube: null, texto: `«${x.borrador}»`, desde: ahora() });
     m.mensajes[chat].push({ id: `${chat}e${m.mensajes[chat].length}`, de: 'agente', fecha: ahora(), tipo: 'texto', texto: x.borrador, transcrito: false, omitido: false, borrado: false, marcado: false });
     return r;
   }],
@@ -259,6 +259,17 @@ const RUTAS = [
     for (const x of m.reglas) if (x.familia === r.familia) x.estado = 'parada'; // todas sus versiones
     return entera(r, s);
   }],
+  // La parada queda parada: vuelve una versión nueva, sin confirmar ni probar.
+  ['POST', 'reglas/:id/reanudar', ({ id }, _, s) => {
+    const r = reglaSuya(id, s);
+    const familia = m.reglas.filter((x) => x.familia === r.familia);
+    const viva = familia.find((x) => x.estado !== 'parada');
+    if (viva) return entera(viva, s);
+    const vieja = familia.reduce((a, b) => (b.version > a.version ? b : a));
+    const nueva = { ...copia(vieja), regla: `${r.familia}v${vieja.version + 1}`, version: vieja.version + 1, estado: 'por_confirmar', prueba: 'sin_probar', veces: null, paso: vieja.prohibe ? null : Math.min(vieja.paso, 2) };
+    m.reglas.splice(m.reglas.indexOf(vieja), 0, nueva);
+    return entera(nueva, s);
+  }],
   // Lo que ha visto desde que está en marcha. Sube solo quien puede leer todos los casos.
   ['GET', 'reglas/:id/evidencia', ({ id }, _, s) => {
     if (!deDireccion(s)) throw falla('sin_permiso', 'Esto lo decide dirección.');
@@ -276,6 +287,11 @@ const RUTAS = [
     return entera(r, s);
   }],
   ['GET', 'aprendido', (_, __, s) => ({ aprendido: deDireccion(s) ? [] : m.aprendido, sin_entender: m.sinEntender.filter((x) => x.de === quienMira(s)).map((x) => solo(x, 'frase', 'fecha', 'motivo')) })],
+  ['POST', 'aprendido/:id/olvidar', ({ id }, _, s) => {
+    if (deDireccion(s)) throw noExiste();
+    m.aprendido = m.aprendido.filter((x) => x.id !== id);
+    return { id, olvidado: true };
+  }],
   ['GET', 'ensename', (_, __, s) => ({ preguntas: deDireccion(s) ? [] : m.ensename })],
   ['GET', 'semana', () => m.semana],
   ['PUT', 'cuenta/nombre', (_, c) => ({ nombre: c.nombre.trim() })],
