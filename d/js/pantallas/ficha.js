@@ -7,6 +7,7 @@ import { ve, avisa } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Piedra } from '../piezas/piedra.js';
+import { Foto, Pasos, VisitaFoto, pisoDe } from '../piezas/pisos.js';
 import { Vendra, VendraAqui } from '../piezas/vendra.js';
 import { Informe } from '../piezas/informe.js';
 import { Vigilado, teToca } from './hoy.js';
@@ -36,6 +37,7 @@ export function Ficha({ id }) {
   // Lo que escribe quien no lleva nadie, dirección no lo lee: se dice qué pasa, por qué y qué se puede hacer.
   const callado = !!(f.datos?.ultimo || f.datos?.sin_contestar_cita)?.oculta;
   const hilo = usaDatos(f.datos && !callado ? `chats/${encodeURIComponent(f.datos.chats?.[0] || id)}/mensajes?limite=${FUNCIONAL && entera ? 100 : 30}` : null);
+  const cartera = usaDatos(puede('operaciones') && f.datos && !callado ? `cartera/${encodeURIComponent(id)}` : null).datos;
   const [toda, ponToda] = useState(false);
   const [cerrada, ponCerrada] = useState(null);
 
@@ -50,7 +52,8 @@ export function Ficha({ id }) {
   const se = c.se || [];
   const mensajes = hilo.datos?.mensajes || [];
   const ultimoSuyo = [...mensajes].reverse().find((m) => m.de === 'contacto' && m.texto);
-  const piso = demostracion()?.pisoDe?.(id);
+  const portada = !callado && pisoDe(id)?.foto;
+  const piso = !portada && demostracion()?.pisoDe?.(id);
   const toca = !callado && c.toca && c.toca.id !== cerrada ? c.toca : null;
   // Lo que espera respuesta o ya venció es de la persona, no «lo vigilo yo».
   const tuyas = FUNCIONAL && !callado ? suyas.filter(teToca) : [];
@@ -81,8 +84,8 @@ export function Ficha({ id }) {
   // La demostración congelada no llama: se queda como estaba.
   const llamable = puede('llama') && c.puede_llamar === true && !callado && (CONECTADA || !FUNCIONAL);
 
-  return html`<div class="pagina ficha"><${Barra} padre="clientes" titulo="" />
-    <header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>
+  return html`<div class=${`pagina ficha${portada ? ' con-portada' : ''}`}><${Barra} padre="clientes" titulo="" />
+    ${portada ? html`<header class="portada"><${Foto} de=${portada} pronto><span class="foto-pie"><${Avatar} nombre=${c.nombre} tam="72" /><span><h1>${c.nombre}</h1><em>${c.quien_es}</em></span></span><//></header>` : html`<header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>`}
     <nav class=${`ficha-gestos${callado ? ' uno' : llamable && puede('visita') ? '' : llamable || puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
       ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
       ${llamable && html`<${Llamar} id=${id} />`}
@@ -91,7 +94,9 @@ export function Ficha({ id }) {
 
     ${callado && html`<${Callado} id=${id} ultimo=${c.ultimo} espera=${c.sin_contestar} />`}
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
-    ${piso && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
+    ${piso?.foto && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
+    ${cartera?.visita && html`<section class="tramo"><h2>${t('ficha.visita_que_viene')}</h2><${VisitaFoto} v=${cartera.visita} a="agenda" /></section>`}
+    ${cartera?.operacion && html`<section class="tramo"><h2>${t(cartera.operacion.tipo === 'venta' ? 'ficha.su_venta' : 'ficha.su_compra')}</h2><${Pasos} paso=${cartera.operacion.paso} nombres /><p class="sigue-esto">${cartera.operacion.sigue}</p></section>`}
     ${!toca && !puede('antes_de_llamar') && espera && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${espera} /><//>`}
     ${!!tuyas.length && html`<${Grupo} titulo=${t('ficha.te_toca')}><ul>${tuyas.map((x) => html`<${Vigilado} key=${x.id || x.clase} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}

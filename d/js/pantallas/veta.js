@@ -13,6 +13,11 @@ import { LosaCuentas } from './falta.js';
 import { dictaAlAbrir } from './habla.js';
 
 export const PASOS = [1, 2, 3, 4, 5];
+const DIBUJO = { valoracion: 'papel', silencio: 'reloj', visita: 'casa', volver: 'calendario', noche: 'luna' };
+/** La orden, en ficha: su dibujo, su frase, hasta dónde llega y cuántas veces. */
+const FichaRegla = ({ r }) => html`<li class=${`regla-fila orden${r.estado === 'parada' ? ' parada' : ''}`}><button type="button" onClick=${() => ve('regla', r.regla)}><span class="orden-dibujo"><${Icono} de=${DIBUJO[r.dibujo] || 'orden'} tam="24" /></span><strong>${r.frase}</strong>
+  <span class="orden-pie">${r.paso && r.estado === 'activa' ? html`<span class="escalera" aria-hidden="true">${PASOS.map((n) => html`<i key=${n} class=${n <= r.paso ? 'si' : ''} />`)}</span>` : null}<em>${estadoDe(r)}</em>${r.veces ? html`<b>${r.veces}<small>${t('regla.veces_corto')}</small></b>` : null}</span></button></li>`;
+const estadoDe = (r) => (r.estado === 'parada' ? t('regla.parada') : r.estado === 'por_confirmar' ? t('regla.por_confirmar') : r.estado !== 'activa' ? t('regla.sin_activar') : r.prohibe ? t('regla.limite') : t(`paso.${r.paso}`));
 export const FilaRegla = ({ r }) => html`<li class=${`regla-fila${r.estado === 'parada' ? ' parada' : ''}`}><button type="button" onClick=${() => ve('regla', r.regla)}>
   <strong>${r.frase}</strong><em>${r.estado === 'parada' ? t('regla.parada') : r.estado === 'por_confirmar' ? t('regla.por_confirmar') : r.estado !== 'activa' ? t('regla.sin_activar') : r.prohibe ? t('regla.limite') : t(`paso.${r.paso}`)}${r.veces ? ` · ${tn('regla.veces', r.veces)}` : ''}</em></button></li>`;
 
@@ -46,7 +51,7 @@ export function Veta() {
     ${ensename.datos?.preguntas?.[0] && html`<${Pregunta} key=${ensename.datos.preguntas[0].clase} p=${ensename.datos.preguntas[0]} anonimo=${oficina} />`}
     ${!puede('ordenes') ? html`<section class="tramo veta-hace"><h2>${t('reglas.titulo')}</h2><ul>${cuentas().hechas.map((x) => html`<li key=${x.id}>${dice(x.que)}</li>`)}</ul></section>`
       : html`<${Grupo} titulo=${t('reglas.titulo')} nota=${t('reglas.nota')}>
-      ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class="reglas">${(reglas.datos?.reglas || []).map((r) => html`<${FilaRegla} key=${r.regla} r=${r} />`)}</ul>
+      ${reglas.cargando ? html`<${Cargando} filas="2" />` : reglas.error && !reglas.datos ? html`<${Tropiezo} ...${reglas} />` : html`<ul class=${puede('pisos') ? 'ordenes' : 'reglas'}>${(reglas.datos?.reglas || []).map((r) => html`<${puede('pisos') ? FichaRegla : FilaRegla} key=${r.regla} r=${r} />`)}</ul>
         ${!reglas.datos?.reglas?.length && html`<p class="nota-pie izquierda">${t('reglas.ninguna')}</p>`}`}
       ${puede('orden') && html`<${Boton} icono="micro" ancho onClick=${() => ve('habla')}>${t('reglas.nueva')}<//>`}<//>`}
     ${!oficina && puede('aprendido') && !!aprendido.datos?.aprendido?.length && html`<${Grupo} titulo=${t('aprendido.titulo')} nota=${t('aprendido.nota')}><ul class="aprendido">${aprendido.datos.aprendido.map((x, i) => html`<li key=${x.id || i}><div><strong>${x.texto}</strong>

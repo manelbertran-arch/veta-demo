@@ -1,6 +1,6 @@
 // Hoy (agente): una cosa cada vez. El primer asunto abierto; el resto, en una línea.
 import { html, useState } from '../vendor/preact-htm.js';
-import { t, tn, saludo, dia, hora, porQue } from '../nucleo/texto.js';
+import { t, tn, saludo, dia, hora, porQue, diasHasta } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, refresca } from '../nucleo/datos.js';
 import { usaEstado, quieto, avisa } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
@@ -9,6 +9,7 @@ import { puede } from '../nucleo/version.js';
 import { Piedra, Losa, lineaDe } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
 import { usaRecados, Recados } from './recados.js';
+import { pisoDe, Foto, VisitaFoto, CercaDeFirma } from '../piezas/pisos.js';
 
 const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
 let elegida = null;
@@ -38,6 +39,10 @@ export function Vigilado({ x, conHilo = true }) {
         <${Boton} onClick=${() => cierra('ya_no_aplica')}>${t('vigilo.no_aplica')}<//></div>`}</div>`}</li>`;
 }
 
+/** Lo siguiente, en foto: el piso del que se habla, la cara y una línea. */
+const Asunto = ({ x, onClick }) => html`<li><button type="button" class="asunto" onClick=${onClick}><${Foto} de=${pisoDe(x.id).foto}><span class="foto-pie"><${Avatar} nombre=${x.nombre} tam="44" /></span><//>
+  <strong>${x.nombre}</strong><em>${lineaDe(x)}</em></button></li>`;
+
 /** Quien te espera y lo que ya venció es para hacer: no va en «no tienes que acordarte». */
 export const teToca = (x) => x.clase === 'espera' || x.vencida;
 
@@ -50,6 +55,8 @@ export function Hoy() {
   const recados = usaRecados();
   const hecho = usaDatos(puede('hechas') ? 'hoy/hecho' : null);
   const cuenta = usaDatos(puede('hechas') ? null : 'veta-hoy');
+  const agenda = usaDatos(puede('agenda') ? 'agenda' : null);
+  const operaciones = usaDatos(puede('operaciones') ? 'operaciones' : null);
   const [verHecho, ponVerHecho] = useState(false);
   const [verVigilo, ponVerVigilo] = useState(false);
 
@@ -66,6 +73,10 @@ export function Hoy() {
   const pendientes = abiertas.filter(teToca);
   const cosas = abiertas.filter((x) => !teToca(x));
   const hechas = hecho.datos?.hechas || [];
+  const visita = agenda.datos?.visitas.find((v) => v.fecha && diasHasta(v.fecha) === 0);
+  const cerca = operaciones.datos?.operaciones.find((o) => o.paso >= 4);
+  const enFoto = resto.filter((x) => pisoDe(x.id)?.foto);
+  const enLinea = resto.filter((x) => !enFoto.includes(x));
   const elige = (id) => {
     elegida = id;
     repinta();
@@ -90,12 +101,14 @@ export function Hoy() {
     <${Recados} filas=${recados.hoy} titulo=${t('recado.hoy')} cierra=${recados.cierra} />
     ${recados.error && !recados.datos && html`<${Tropiezo} ...${recados} />`}
     <div class="hoy-ahora">${primera
-      ? html`<${Piedra} key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} alUsar=${(id) => { elegida = id; }} />`
+      ? html`<${Piedra} conFoto key=${primera.id} tarjeta=${primera} alCerrar=${(id) => { ocultas.add(id); elegida = null; repinta(); alTitular(); }} alAbrir=${(id) => { ocultas.delete(id); elegida = id; repinta(); }} alUsar=${(id) => { elegida = id; }} />`
       : html`<${Losa} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t(pendientes.length || recados.hoy.length ? 'hoy.queda' : 'hoy.fin')}</h2>`}
           abajo=${pendientes.length ? html`<h2>${t('hoy.queda.dos')}</h2>` : recados.hoy.length ? html`<h2>${t('hoy.queda.recados')}</h2>` : html`<h2>${t('hoy.fin.dos')}</h2><p>${tn('hoy.en_marcha', cosas.length)}</p>`} />`}</div>
     <div class="hoy-lista">
-      ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><ul>${resto.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} onClick=${() => elige(x.id)} />`)}
+      ${visita && html`<section class="tramo"><h2>${t('hoy.visita')}</h2><${VisitaFoto} v=${visita} a="agenda" /></section>`}
+      ${!!(resto.length + pendientes.length) && html`<section class="tramo"><h2>${t('hoy.despues')}</h2>${!!enFoto.length && html`<ul class="asuntos">${enFoto.map((x) => html`<${Asunto} key=${x.id} x=${x} onClick=${() => elige(x.id)} />`)}</ul>`}<ul>${enLinea.map((x) => html`<${Fila} key=${x.id} nombre=${x.nombre} texto=${lineaDe(x)} onClick=${() => elige(x.id)} />`)}
         ${pendientes.map((x) => html`<${Vigilado} key=${x.id || `${x.cliente}-${x.clase}`} x=${x} />`)}</ul></section>`}
+      ${cerca && html`<section class="tramo"><h2>${t('operaciones.cerca')}</h2><${CercaDeFirma} o=${cerca} /></section>`}
       ${!!cosas.length && html`<section class="tramo callado"><h2><button type="button" class="pliega vigilo-toca" aria-expanded=${verVigilo} onClick=${() => ponVerVigilo(!verVigilo)}>${t('vigilo.titulo')} <span>${cosas.length}</span><${Icono} de="baja" tam="18" /></button></h2>
         ${verVigilo && html`<p class="tramo-nota">${t('vigilo.nota')}</p><ul>${cosas.map((x) => html`<${Vigilado} key=${x.id} x=${x} />`)}</ul>`}</section>`}
       ${!!hechas.length && html`<section class="tramo callado hecho"><button type="button" class="pliega hecho-toca" aria-expanded=${verHecho} onClick=${() => ponVerHecho(!verHecho)}>${tn('hoy.hecho', hechas.length)}<${Icono} de="baja" tam="18" /></button>

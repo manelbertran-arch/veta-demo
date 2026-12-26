@@ -10,6 +10,7 @@ import { Losa } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
 import { alTitular } from './hoy.js';
 import { usaRecados, Recados } from './recados.js';
+import { Camino } from '../piezas/pisos.js';
 
 const ocultas = new Set();
 let elegida = null;
@@ -87,6 +88,7 @@ export function HoyDireccion() {
   const eq = usaDatos(puede('equipo') ? 'equipo' : null);
   const semana = usaDatos(puede('semana_oficina') ? 'semana' : null);
   const s = semana.datos;
+  const ventas = usaDatos(puede('operaciones_oficina') ? 'operaciones' : null).datos;
   if (dec.cargando) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Cargando} /></div>`;
   if (!dec.datos) return html`<div class="pagina"><${Cabecera} titulo=${saludo(primero(sesion?.yo.nombre))} /><${Tropiezo} ...${dec} /></div>`;
   const quedan = dec.datos.decisiones.filter((d) => !ocultas.has(d.asunto));
@@ -102,6 +104,7 @@ export function HoyDireccion() {
       : html`<${Losa} clase="piedra-fin" arriba=${html`<h2 data-titular tabindex="-1">${t('hoy.fin')}</h2>`} abajo=${html`<h2>${t('decide.fin')}</h2><p>${t('decide.fin.nota')}</p>`} />`}</div>
     <div class="hoy-lista">
       ${!!resto.length && html`<section class="tramo"><h2>${t('hoy.despues')}</h2><ul>${resto.map((d) => html`<${Fila} key=${d.asunto} nombre=${d.tipo === 'regla_sube' ? null : d.nombre} titulo=${titulo(d)} texto=${d.linea || t('decide.sin_contestar')} onClick=${() => { elegida = d.asunto; repinta(); alTitular(); }} />`)}</ul></section>`}
+      ${ventas && html`<section class="tramo"><h2>${t('operaciones.oficina')}</h2><button type="button" class="camino-toca" aria-label=${t('operaciones.oficina')} onClick=${() => ve('operaciones')}><${Camino} cuentas=${ventas.camino} /></button></section>`}
       ${!!lineas.length && html`<${Grupo} titulo=${t('decide.semana')} clase="semana-lineas"><ul>${lineas.map(([i, x]) => html`<li key=${i}><${Icono} de=${i} tam="22" /><p>${x}.</p></li>`)}</ul><//>`}
       <${Recados} filas=${recados.proximas} titulo=${t('recado.proximas')} cierra=${recados.cierra} />
       <${Vendra} ids=${['pide_subir', 'baja', 'persona']} titulo=${t('vendra.decide')} clase="hondo" /><${Vendra} ids=${['semana_oficina']} titulo=${t('decide.semana')} clase="hondo" />

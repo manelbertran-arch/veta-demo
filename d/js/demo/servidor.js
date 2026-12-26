@@ -5,9 +5,12 @@ import { leeDia, rutasRecados } from './recados.js';
 import { sinRecuerdame } from '../nucleo/recado.js';
 import { intencion, interpreta, responde, acta, FAMILIAS, llano } from './entiende.js';
 
-let m = creaMundo();
+// La cartera lleva funciones: va aparte, que el mundo se copia entero antes de cada gesto.
+const { cartera, ...nuevo } = creaMundo();
+let m = nuevo;
 export const reinicia = () => {
-  m = creaMundo();
+  const { cartera: _, ...otro } = creaMundo();
+  m = otro;
 };
 /** La foto del mundo entero antes de un gesto, para poder deshacerlo. */
 export const foto = () => copia(m);
@@ -253,6 +256,8 @@ const RUTAS = [
   }],
   ['GET', 'visitas', (_, __, ___, q) => ({ visitas: m.visitas.filter((v) => !q.get('cliente') || v.cliente === q.get('cliente')) })],
   ...rutasRecados({ lista: () => (m.recados ||= []), pon: (xs) => { m.recados = xs; }, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }),
+
+  ...cartera.RUTAS,
 
   // Dirección
   ['GET', 'decisiones', () => ({ abiertas: m.decisiones.length, decididas_hoy: null, decisiones: m.decisiones, siguiente: null })],

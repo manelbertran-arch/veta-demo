@@ -83,6 +83,11 @@ export function dia(iso) {
   if (n < 0 && n > -7) return t('fecha.pasado', { dia: fmt({ weekday: 'long' }).format(d) });
   return fechaCorta(iso);
 }
+/** El día n desde hoy para la tira de la agenda: [«sáb», «26», «sábado, 26 de diciembre»]. */
+export function diaDeTira(n) {
+  const d = new Date(aUTC(diaClave(new Date())) + n * 86400000 + 43200000);
+  return [fmt({ weekday: 'short' }).format(d).replace(/\./g, ''), fmt({ day: 'numeric' }).format(d), fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(d)];
+}
 export const fechaCorta = (iso) => fmt({ day: 'numeric', month: 'short' }).format(new Date(iso)).replace(/\./g, '');
 export const fechaLarga = (iso) => fmt({ day: 'numeric', month: 'long' }).format(new Date(iso));
 /** El día dentro de una frase: «el jueves», «mañana», «el 12 sept». */

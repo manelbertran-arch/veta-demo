@@ -114,14 +114,14 @@ await apartado(3, 'dirección: sin chats ajenos, sin aprendido ajeno, sin equipo
       cierto(!texto.includes(T('aprendido.titulo')), `${version} ${donde}: sale «${T('aprendido.titulo')}»`);
     };
     const menu = (await p.locator('.menu-pastilla button span').allInnerTexts()).join(' · ');
-    cierto(menu === 'Hoy · Clientes · Veta', `${version}: el menú dice «${menu}»`);
+    cierto(menu === (version === 'funcional' ? 'Hoy · Clientes · Veta' : 'Hoy · Ventas · Clientes · Veta'), `${version}: el menú dice «${menu}»`);
     await limpia('Hoy');
 
     // Cada decisión, una a una; la de subir una regla lleva sus casos encima del botón.
     let subidas = 0;
-    const filas = await p.locator('.hoy-lista .tramo .fila-toca').count();
+    const filas = await p.locator('.hoy-lista .tramo :is(.fila-toca,.asunto)').count();
     for (let i = -1; i < filas; i++) {
-      if (i >= 0) { await p.locator('.hoy-lista .tramo .fila-toca').nth(i).click(); await p.waitForTimeout(400); }
+      if (i >= 0) { await p.locator('.hoy-lista .tramo :is(.fila-toca,.asunto)').nth(i).click(); await p.waitForTimeout(400); }
       await limpia(`Hoy, decisión ${i + 2}`);
       if (await p.locator('.hoy-ahora .escalon').count()) {
         subidas += 1;
@@ -222,7 +222,7 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
     const regla = await p.locator('.regla-fila button').first().count();
     if (regla) await p.locator('.regla-fila button').first().click();
     const conRegla = regla ? await p.evaluate(() => location.hash.slice(1)) : null;
-    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', version === 'funcional' ? 'falta' : null].filter(Boolean)) {
+    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol'])].filter(Boolean)) {
       await va(x);
       const malas = await p.evaluate(() => {
         const r = [];
@@ -233,7 +233,8 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
           // Lo que solo oye el lector de pantalla mide 1 px a propósito: ahí no hay nada que cortar.
           if (c.width <= 1 || !e.checkVisibility() || e.closest('.ensancha, .avisos, .salta, svg')) continue;
           const nombre = `${e.tagName.toLowerCase()} «${e.textContent.trim().slice(0, 30)}»`;
-          if (c.right > ancho + 1 || c.left < -1) r.push(`se sale de la pantalla: ${nombre}`);
+          // Lo que va en una tira se desliza con el dedo: que siga más allá del borde es lo suyo.
+          if (!e.closest('.tira, .tramos') && (c.right > ancho + 1 || c.left < -1)) r.push(`se sale de la pantalla: ${nombre}`);
           const s = getComputedStyle(e);
           if (s.textOverflow !== 'ellipsis' && !s.webkitLineClamp?.match(/\d/) && !e.matches('button.cita, .redondo') && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && s.display !== 'inline') r.push(`no cabe a lo ancho: ${nombre}`);
         }
@@ -323,6 +324,59 @@ await apartado(9, 'al cambiar un mensaje, lo que escribes sustituye al texto; no
   }, T('piedra.cambiar'));
   cierto(queda === 'Texto nuevo', `el campo se queda con «${queda.slice(0, 60)}…» (${queda.length} letras)`);
   await ctx.close();
+});
+
+await apartado(10, 'pisos, visitas y operaciones: se ven, cuadran entre sí y no dicen quién lleva qué', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const sinFoto = () => p.evaluate(async () => {
+    const xs = [...document.querySelectorAll('.foto img')];
+    for (const x of xs) x.loading = 'eager';
+    await Promise.all(xs.map((x) => x.decode().catch(() => {})));
+    return [xs.length, xs.filter((x) => !x.naturalWidth).map((x) => x.getAttribute('src'))];
+  });
+  for (const x of ['hoy', 'pisos', 'visitas', 'operaciones', 'clientes', 'cliente-sergi', 'piso-olla']) {
+    await va(x);
+    const [n, rotas] = await sinFoto();
+    cierto(n > 0, `#${x}: no hay ninguna foto`);
+    cierto(!rotas.length, `#${x}: fotos rotas ${rotas.join(', ')}`);
+  }
+  // Se llega con el dedo: la pestaña y, dentro, las otras dos.
+  await va('hoy');
+  await p.locator('.menu-pastilla button', { hasText: T('menu.pisos') }).click();
+  for (const x of ['visitas', 'operaciones', 'pisos']) {
+    await p.locator('.tramos button', { hasText: T(`cartera.${x}`) }).click();
+    await p.waitForTimeout(250);
+    cierto((await p.evaluate(() => location.hash)) === `#${x}`, `el tramo ${x} no lleva a su pantalla`);
+    cierto((await p.locator('.menu-pastilla [aria-current]').innerText()).trim() === T('menu.pisos'), `en #${x} no se marca su pestaña`);
+  }
+  // La visita de Hoy es la primera de la agenda, y al tocar un día solo salen las suyas.
+  await va('hoy');
+  const deHoy = await p.locator('.hoy .visita-hora').first().innerText();
+  await va('visitas');
+  cierto((await p.locator('.agenda .visita-hora').first().innerText()) === deHoy, 'la visita de Hoy no es la primera de la agenda');
+  const todas = await p.locator('.agenda .visita-foto').count();
+  await p.locator('.dias .con-visita').first().click();
+  await p.waitForTimeout(200);
+  const unDia = await p.locator('.agenda .visita-foto').count();
+  cierto(unDia > 0 && unDia < todas, `al tocar un día salen ${unDia} de ${todas}`);
+  await p.locator('.dias button:not(.con-visita)').first().click();
+  cierto((await p.locator('.libre').count()) === 1, 'un día sin visitas no lo dice');
+  // El camino cuenta lo mismo que enseñan los estantes, y nadie sale dos veces.
+  await va('operaciones');
+  const cuentas = (await p.locator('.camino b').allInnerTexts()).map(Number).reduce((a, b) => a + b, 0);
+  const nombres = [...await p.locator('.operacion-pie strong').allInnerTexts(), ...await p.locator('.firma .foto-pie em').allInnerTexts()];
+  cierto(cuentas === nombres.length, `el camino cuenta ${cuentas} y se ven ${nombres.length}`);
+  cierto(new Set(nombres).size === nombres.length, 'una operación sale dos veces');
+  await ctx.close();
+  // Dirección ve cuántas y qué falta; ni quién las lleva ni la agenda de nadie.
+  const d = await abre('', { papel: 'direccion', tamano: [390, 844] });
+  for (const x of ['hoy', 'operaciones']) {
+    await d.va(x);
+    const texto = await d.p.locator('#contenido').innerText();
+    if (x === 'operaciones') for (const n of ['Laura', 'Anna', 'David', 'Marc', 'Oriol', 'Sergi', 'Pere']) cierto(!texto.includes(n), `dirección #${x}: sale ${n}`);
+  }
+  for (const x of ['visitas', 'pisos', 'piso-olla']) { await d.va(x); cierto(await d.p.locator('.pagina.hoy').count(), `dirección abre #${x}`); }
+  await d.ctx.close();
 });
 
 await nav.close();

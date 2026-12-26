@@ -6,6 +6,8 @@ import { pide, gesto, refresca, demostracion } from '../nucleo/datos.js';
 import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
 import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
 import { ChatDeMentira } from './whatsapp.js';
+import { Foto, pisoDe } from './pisos.js';
+import { puede } from '../nucleo/version.js';
 import { Vendra } from './vendra.js';
 
 /** Un asunto en una línea: qué pasa si Veta sabe decirlo; si no, lo que dijo el cliente, tal cual. */
@@ -18,7 +20,7 @@ export function Losa({ arriba, abajo, clase = '', cerrando }) {
   </div></article>`;
 }
 
-export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
+export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
   const [fase, ponFase] = useState('lista'); // lista · cambia · whatsapp · vuelta · aprende · cierra
   const [texto, ponTexto] = useState(tarjeta.borrador);
   const [ocupada, ponOcupada] = useState(false);
@@ -118,7 +120,10 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
     ]} /><${Vendra} ids=${['envio', 'manana']} />`,
   });
 
-  const arriba = html`
+  // En Hoy, el piso del que se habla va delante; en la ficha ya está arriba.
+  const foto = conFoto && pisoDe(tarjeta.id)?.foto;
+  const arriba = foto ? html`<div class="piedra-foto"><${Foto} de=${foto} pronto><span class="foto-pie"><button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}><${Avatar} nombre=${nombre} tam="40" /><strong>${nombre || t('sin_nombre')}</strong></button>
+      <h2 data-titular tabindex="-1">${tarjeta.motivo || tarjeta.porque}</h2></span><//></div>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}` : html`
     <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>
       <${Avatar} nombre=${nombre} tam="36" /><strong>${nombre || t('sin_nombre')}</strong></button>
     ${tarjeta.motivo ? html`<h2 data-titular tabindex="-1">${tarjeta.motivo}</h2>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}`
@@ -149,7 +154,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar }) {
       <li><button type="button" onClick=${() => enviado('vez')}>${t('aprende.vez')}</button></li></ul>`,
   };
   const vista = fase === 'whatsapp' ? 'lista' : fase === 'cierra' ? (cambiado ? 'aprende' : 'lista') : fase;
-  return html`<${Losa} cerrando=${fase === 'cierra'} arriba=${arriba}
+  return html`<${Losa} clase=${puede('pisos') ? 'piedra-chat' : ''} cerrando=${fase === 'cierra'} arriba=${arriba}
       abajo=${html`<div class="piedra-fase" key=${vista}>${cuerpo[vista]}</div>`} />
     ${fase === 'whatsapp' && html`<${ChatDeMentira} nombre=${nombre} chat=${chat || tarjeta.id} texto=${texto}
       alCerrar=${() => ponFase('lista')} alEnviar=${() => { toque(14); ponFase('vuelta'); }} />`}`;

@@ -1,6 +1,7 @@
 // El mundo de la demostración: una oficina inventada de Barcelona. Ningún nombre ni teléfono es real.
 // Lo que dice Veta va en tres idiomas (L). Lo que dice un cliente va una vez, tal como lo escribió.
 import { el, laborable, domingo, nombreDia } from './tiempo.js';
+import { creaCartera } from './cartera.js';
 
 export const L = (es, ca, en) => ({ __l: { es, ca, en } });
 
@@ -85,6 +86,12 @@ export function creaMundo() {
       [-44, '12:00', 'c', '¿Cuánto creéis que puede valer un piso en la calle Escorial?'],
       [-43, '09:40', 'a', 'Buenos días, Ramon. Te he mandado el dossier. ¿Lo miramos juntos?'],
     ],
+    oriol: [
+      [-38, '17:10', 'c', 'Bon dia Laura! La casa de Sant Cugat ens encaixa molt. Què hem de fer per reservar-la?'],
+      [-38, '17:25', 'a', 'Quina alegria, Oriol! Us preparo l’oferta i us la passo demà.'],
+      [-6, '12:40', 'c', 'Ja hem signat les arres! Quan anem al notari?'],
+      [-6, '12:52', 'a', 'Enhorabona! Demano hora al notari i t’ho dic de seguida.'],
+    ],
     toni: [
       [-1, '18:22', 'c', 'Hola, he visto el local de Sants. ¿Qué piden de alquiler? ¿Se puede ver esta semana?'],
     ],
@@ -138,6 +145,9 @@ export function creaMundo() {
     emma: persona('emma', 'Emma Clarke', null, L('Vuelve a ver el piso de Poblenou', 'Torna a veure el pis del Poblenou', 'Seeing the Poblenou flat again'), { piso: { nombre: 'Poblenou', foto: 'poblenou' } }),
     joan: persona('joan', 'Joan Serra', 'joan', L('Lo dejó por trabajo', 'Ho va deixar per feina', 'Paused because of work')),
     ramon: persona('ramon', 'Ramon Vila', 'ramon', L('Preguntó por un piso en Escorial', 'Va preguntar per un pis a Escorial', 'Asked about a flat on Escorial')),
+    oriol: persona('oriol', 'Oriol Pons', null, L('Compra la casa de Sant Cugat', 'Compra la casa de Sant Cugat', 'Buying the Sant Cugat house'), {
+      se: [{ texto: L('Ya ha firmado las arras', 'Ja ha signat les arres', 'Deposit already signed'), cita: cita('oriol', 3) }],
+    }),
     toni: persona('toni', 'Toni Ribas', null, L('Preguntó por el local de Sants', 'Va preguntar pel local de Sants', 'Asked about the shop in Sants'), { lleva: null }),
   };
 
@@ -180,7 +190,7 @@ export function creaMundo() {
   const caso = (chat, i) => ({ cliente: chat, nombre: clientes[chat].nombre, cita: cita(chat, i) });
   const reglas = [
     {
-      regla: 'dossier', frase: 'A los que pidan valoración, mándales el dossier al día siguiente.', dictada: el(-102, '18:05'), por: 'Laura',
+      regla: 'dossier', dibujo: 'valoracion', frase: 'A los que pidan valoración, mándales el dossier al día siguiente.', dictada: el(-102, '18:05'), por: 'Laura',
       paso: 2, estado: 'activa', prohibe: false, veces: 23, oficina: false,
       cuando: L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'),
       comprueba: L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already'),
@@ -188,7 +198,7 @@ export function creaMundo() {
       excepto: [], casos: [caso('carme', 1), caso('ramon', 1), caso('marta', 5), caso('pere', 1)],
     },
     {
-      regla: 'silencio', frase: 'Si alguien no me contesta en una semana, recuérdamelo.', dictada: el(-74, '09:12'), por: 'Laura',
+      regla: 'silencio', dibujo: 'silencio', frase: 'Si alguien no me contesta en una semana, recuérdamelo.', dictada: el(-74, '09:12'), por: 'Laura',
       paso: 3, estado: 'activa', prohibe: false, veces: 31, oficina: false,
       cuando: L('Pasan siete días sin respuesta', 'Passen set dies sense resposta', 'Seven days go by without a reply'),
       comprueba: L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere'),
@@ -196,7 +206,7 @@ export function creaMundo() {
       excepto: [{ nombre: 'Joan Serra', cliente: 'joan' }], casos: [caso('nuria', 2), caso('laia', 2)],
     },
     {
-      regla: 'informe', frase: 'Después de cada visita, prepárame el resumen para el propietario.', dictada: el(-41, '20:14'), por: 'Laura',
+      regla: 'informe', dibujo: 'visita', frase: 'Después de cada visita, prepárame el resumen para el propietario.', dictada: el(-41, '20:14'), por: 'Laura',
       paso: 2, estado: 'activa', prohibe: false, veces: 14, oficina: false,
       cuando: L('Cuentas cómo ha ido una visita', 'Expliques com ha anat una visita', 'You tell me how a visit went'),
       comprueba: L('Que el piso tenga propietario', 'Que el pis tingui propietari', 'That the flat has an owner on file'),
@@ -205,7 +215,7 @@ export function creaMundo() {
     },
     {
       // Recién dictada: todavía no hace nada, solo apunta con quién lo habría hecho.
-      regla: 'volver', frase: 'Si alguien quiere volver a ver un piso, proponle dos horas.', dictada: el(-4, '19:10'), por: 'Laura',
+      regla: 'volver', dibujo: 'volver', frase: 'Si alguien quiere volver a ver un piso, proponle dos horas.', dictada: el(-4, '19:10'), por: 'Laura',
       paso: 2, estado: 'activa', prohibe: false, veces: 0, oficina: false,
       cuando: L('Alguien pide ver otra vez un piso', 'Algú demana tornar a veure un pis', 'Someone asks to see a flat again'),
       comprueba: L('Que ya lo haya visitado', 'Que ja l’hagi visitat', 'That they have been there before'),
@@ -213,7 +223,7 @@ export function creaMundo() {
       excepto: [], casos: [], ensayados: [caso('jordi', 5), caso('laia', 4), caso('emma', 3)],
     },
     {
-      regla: 'noche', frase: 'No escribas a nadie después de las ocho.', dictada: el(-96, '20:40'), por: 'Laura',
+      regla: 'noche', dibujo: 'noche', frase: 'No escribas a nadie después de las ocho.', dictada: el(-96, '20:40'), por: 'Laura',
       paso: null, estado: 'activa', prohibe: true, veces: null, oficina: true,
       cuando: L('Son más de las ocho', 'Són més de les vuit', 'It’s past eight'),
       comprueba: null, hace: L('Lo deja para la mañana siguiente', 'Ho deixa per a l’endemà al matí', 'Leaves it for the next morning'),
@@ -241,8 +251,8 @@ export function creaMundo() {
   const semanasOficina = [[118, 9], [112, 14], [104, 22], [93, 31], [84, 39], [71, 48], [60, 57], [49, 64]];
 
   const visitas = [
-    { id: 'vis1', inmueble: 'Torrent de l’Olla', fecha: el(-3, '18:20'), cliente: 'jordi', nombre: 'Jordi Ferrer', valorado: ['La llum del menjador'], frena: ['Troba a faltar un traster'], promesas: [] },
-    { id: 'vis2', inmueble: 'Sant Gervasi', fecha: el(-5, '11:00'), cliente: 'elena', nombre: 'Elena Vives', valorado: ['La terraza, para cenar fuera'], frena: ['Quiere que la vea su madre'], promesas: [] },
+    { id: 'vis1', inmueble: 'Torrent de l’Olla', foto: 'gracia', fecha: el(-3, '18:20'), cliente: 'jordi', nombre: 'Jordi Ferrer', valorado: ['La llum del menjador'], frena: ['Troba a faltar un traster'], promesas: [] },
+    { id: 'vis2', inmueble: 'Sant Gervasi', foto: 'santgervasi', fecha: el(-5, '11:00'), cliente: 'elena', nombre: 'Elena Vives', valorado: ['La terraza, para cenar fuera'], frena: ['Quiere que la vea su madre'], promesas: [] },
   ];
 
   // ── Dirección ─────────────────────────────────────────────────────────────────────────────
@@ -278,5 +288,6 @@ export function creaMundo() {
     aprendido: L('Dos reglas nuevas. Una la ha pedido más de una persona', 'Dues regles noves. Una l’ha demanada més d’una persona', 'Two new rules. More than one person asked for one of them'),
   };
 
-  return { clientes, mensajes, hoy, hechas, vigilo, reglas, aprendido, ensename, semanas, semanasOficina, visitas, equipo, decisiones, oficina, dictadas: {}, avisos: 0 };
+  const cartera = creaCartera({ L, clientes, cita });
+  return { cartera, clientes, mensajes, hoy, hechas, vigilo, reglas, aprendido, ensename, semanas, semanasOficina, visitas, equipo, decisiones, oficina, dictadas: {}, avisos: 0 };
 }

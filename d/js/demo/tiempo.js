@@ -35,6 +35,12 @@ export function domingo(desde = 0) {
   while (semanaDe(n) !== 0) n += 1;
   return n;
 }
+/** Los días que faltan hasta el próximo jueves (4), sábado (6)…, contando desde mañana. */
+export function proximo(semana) {
+  let n = 1;
+  while (semanaDe(n) !== semana) n += 1;
+  return n;
+}
 /** La última semana entera, de lunes a lunes: [desde, hasta]. */
 export function semanaCerrada() {
   const lunes = -((semanaDe(0) + 6) % 7);

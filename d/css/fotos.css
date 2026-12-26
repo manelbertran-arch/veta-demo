@@ -1,0 +1,172 @@
+/* Lo que se mira: fotos de pisos, caras, horas grandes y el camino hasta la firma. */
+.foto{position:relative;display:block;overflow:hidden;border-radius:22px;background:#232B3D;color:#fff;isolation:isolate}
+.foto img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--curva)}
+button:active>.foto img{transform:scale(1.03)}
+.foto-sin{background:var(--capa-2);color:var(--tinta-2);display:grid;place-items:center}
+.foto-pie{position:absolute;inset:auto 0 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:56px 16px 15px;color:#fff}
+.foto:not(.foto-sin)>.foto-pie{background:linear-gradient(transparent,rgba(13,18,31,.42) 45%,rgba(13,18,31,.8))}
+.foto-sin .foto-pie,.portada .foto-sin h1{color:var(--tinta)}
+.foto-pie>span{min-width:0}
+.foto-pie{overflow-wrap:anywhere}
+.foto-pie strong{display:block;font:600 1.1765rem/1.15 var(--titular);letter-spacing:-.01em}
+.foto-pie em{display:block;font-style:normal;font-size:.9118rem;line-height:1.3;margin-top:3px}
+.foto-pie .avatar,.caras .avatar{box-shadow:0 0 0 2.5px #fff}
+.caras{display:flex;flex:none}.caras .avatar+.avatar{margin-left:-9px}
+.caras b{align-self:center;margin-left:6px;font-size:.8235rem}
+.chapa{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:6px 11px;border-radius:14px;background:#fff;color:#171B24;font-size:.7941rem;font-weight:600;line-height:1.25;text-align:left}
+.chapa svg{flex:none}
+.chapa-mal svg{color:#A13C22}
+
+/* Pisos, visitas y operaciones */
+.tramos{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start;gap:8px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.tramos button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 12px;border-radius:22px;background:var(--capa);color:var(--tinta-2);font-size:.9118rem;font-weight:600;white-space:nowrap;transition:background .2s,color .2s}
+.tramos [aria-current]{background:var(--tinta);color:var(--fondo)}
+@media (max-width:979px){.cartera>.cabecera{padding-bottom:14px}.tramos button{padding:0 13px 0 10px;gap:6px}}
+/* Los anchos van en letra: con el tipo al doble, dos columnas pasan a una. */
+.mosaico{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr));gap:10px}
+.piso{position:relative;display:block;text-align:left}
+.piso .foto{aspect-ratio:4/5;min-height:100%}
+.piso-grande{grid-column:1/-1}.piso-grande .foto{aspect-ratio:7/6}
+.piso-grande .foto-pie strong{font-size:1.7059rem}
+.tira{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin-inline:-20px;padding-inline:20px;scroll-padding-inline:20px}
+.tira>*{flex:none;scroll-snap-align:start}
+.dias{gap:4px;margin-bottom:16px}
+.dias button{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;width:max(48px,2.8rem);min-height:66px;border-radius:18px;color:var(--tinta-2)}
+.dias em{font-style:normal;font-size:.7647rem}
+.dias b{font:600 1.2353rem/1.1 var(--titular);color:var(--tinta)}
+.dias .con-visita{background:var(--accion-velo)}
+.dias .con-visita::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--accion)}
+.dias [aria-pressed=true]{background:var(--tinta);color:var(--fondo)}
+.dias [aria-pressed=true] b{color:var(--fondo)}
+.dias [aria-pressed=true]::after{background:var(--fondo)!important}
+.agenda{display:grid;gap:12px}
+.visita-foto{position:relative;display:block;width:100%;text-align:left}
+.visita-foto .foto{aspect-ratio:16/9}
+.visita-grande .foto{aspect-ratio:5/4}
+.visita-hora{display:block;font:600 2.3529rem/1 var(--titular);letter-spacing:-.03em;margin-bottom:7px}
+.visita-grande .visita-hora{font-size:4rem}
+.visita-sin{font-size:1.7059rem}
+.visita-foto .foto-pie{padding-top:80px}
+.libre{display:grid;justify-items:center;gap:12px;padding:44px 0 26px;color:var(--tinta-2)}
+.hechas{display:grid;gap:6px}
+.hechas button{display:grid;overflow-wrap:anywhere;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;width:100%;padding:8px 0;text-align:left}
+.hecho-foto{position:relative}.hecho-foto .foto{aspect-ratio:1;border-radius:18px}
+.hecho-foto>.avatar{position:absolute;right:-7px;bottom:-5px;box-shadow:0 0 0 3px var(--fondo)}
+.hechas strong{display:block;font-weight:600}
+.hechas em{display:block;font-style:normal;color:var(--tinta-2);font-size:.8824rem;margin-bottom:5px}
+.hechas small{display:flex;gap:7px;align-items:flex-start;font-size:.8824rem;line-height:1.35;margin-top:3px}
+.hechas small svg{flex:none;margin-top:2px}
+.gusta svg{color:#B3324B;fill:currentColor}.frena svg{color:var(--tinta-3)}
+.camino{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:6px 0 0}
+.camino-paso{display:grid;justify-items:center;gap:4px}
+.camino-tubo{display:flex;align-items:flex-end;width:100%;height:112px;border-radius:18px;background:var(--capa);overflow:hidden}
+.camino-tubo i{display:block;width:100%;border-radius:18px;background:var(--accion);animation:sube-tubo .7s var(--curva) backwards}
+.camino-paso:nth-child(5) .camino-tubo i{background:var(--oro-claro)}
+@keyframes sube-tubo{from{height:0}}
+.camino b{font:600 1.4706rem/1.1 var(--titular);margin-top:6px}
+.camino em{font-style:normal;color:var(--tinta-2);font-size:min(.7941rem,3.5vw)}
+.camino .nada b{color:var(--tinta-3)}
+.camino-toca{display:block;width:100%;text-align:center}
+.cuantas{color:var(--tinta-3);font-weight:500;margin-left:4px}
+.estante>*{width:min(9.65rem,78vw);text-align:left}
+.operacion,.retrato{position:relative;display:block}
+.operacion .foto,.retrato .foto{aspect-ratio:1}
+.operacion-pie{display:block;padding:10px 2px 0}
+.operacion-pie strong,.retrato strong,.asunto strong{display:block;font-weight:600;line-height:1.25}
+.operacion-pie em,.retrato em,.asunto em{display:block;font-style:normal;color:var(--tinta-2);font-size:.8824rem;line-height:1.35;margin-top:2px}
+.firma{display:block;width:100%;text-align:left}
+.firma .foto{aspect-ratio:16/10}
+.firma .foto-pie strong{font-size:1.4706rem}
+.firma .pasos{margin-top:14px}
+.pasos{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.pasos i{display:block;font-style:normal;border-top:6px solid var(--capa-2);border-radius:3px;color:var(--tinta-3)}
+.pasos .hecho{border-color:var(--oro-claro)}
+.pasos .ahora{border-color:var(--accion);color:var(--tinta)}
+.pasos em{display:block;font-style:normal;font-size:min(.7941rem,3.5vw);padding-top:7px}
+.pasos .ahora em{font-weight:600}
+.sigue-esto{margin-top:12px;font-weight:500}
+
+/* Hoy: el piso delante, la conversación debajo */
+.piedra-foto .foto{height:clamp(196px,30vh,264px);border-radius:26px}
+.piedra-foto .foto-pie{display:block;padding:64px 18px 16px}
+.piedra .piedra-foto h2{margin:6px 0 0;color:#fff;font-size:clamp(1.4706rem,6.9vw,1.8235rem)}
+.piedra-foto .piedra-quien strong{font:600 1rem/1.2 var(--letra);color:#fff}
+.piedra-chat .piedra-arriba .cita-piedra{background:var(--capa);color:var(--tinta);border-radius:5px 18px 18px 18px;padding:11px 15px 9px;margin-top:12px;max-width:92%}
+.piedra-chat .piedra-arriba .cita-piedra.cita-mia{border-radius:18px 5px 18px 18px;background:var(--capa-2);margin-left:auto}
+.piedra-chat .piedra-abajo{padding-top:8px}
+.piedra-chat .piedra-borrador{margin-left:auto;width:fit-content;max-width:94%;padding:12px 16px 13px;border-radius:18px 5px 18px 18px;background:var(--accion-velo);font-size:1rem;line-height:1.45}
+.piedra-chat .piedra-borrador::before{display:none}
+.piedra-chat .piedra-accion{box-shadow:0 12px 0 var(--p-fondo)}
+.asuntos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr));gap:18px 12px;padding:4px 0 8px}
+.asunto{display:block;width:100%;text-align:left}
+.asunto .foto{aspect-ratio:6/5;margin-bottom:9px}
+.asunto .foto>.foto-pie,.operacion .foto>.foto-pie,.retrato .foto>.foto-pie{padding:12px;justify-content:flex-end;background:none}
+
+/* Clientes, por la cara */
+.caras-todas{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.5rem,1fr));gap:18px 6px;padding-top:6px}
+.cara{display:grid;justify-items:center;text-align:center;min-width:0}
+.cara-foto{position:relative;margin-bottom:8px}
+.cara-foto .foto{position:absolute;z-index:2;right:-9px;bottom:-4px;width:30px;height:30px;border-radius:10px;box-shadow:0 0 0 2.5px var(--fondo)}
+.cara strong{font-weight:600;font-size:.9118rem;line-height:1.2}
+.cara em{font-style:normal;color:var(--tinta-2);font-size:.7647rem;line-height:1.25}
+.grupo-parados .avatar img{filter:grayscale(1)}
+
+/* Ficha y piso: la foto hasta el borde */
+.con-portada .barra{position:relative;width:48px;margin:0 0 calc(-66px - 2*var(--sup)) -8px;background:none}
+.con-portada .barra .redondo{background:#fff;color:#171B24}
+.portada{margin:0 -20px 16px}
+.portada .foto{height:clamp(210px,36vh,330px);border-radius:0 0 28px 28px}
+.portada .foto-pie{justify-content:flex-start;padding:80px 20px 20px}
+.portada h1{font-size:clamp(1.7059rem,8vw,2.2353rem);color:#fff;outline:0}
+.portada em{font-size:1rem}
+.portada .chapa{position:static;margin-bottom:10px}
+.rasgos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.8rem),1fr));gap:8px}
+.rasgos li{display:grid;justify-items:center;gap:7px;padding:15px 5px 12px;border-radius:18px;background:var(--capa);font-size:.8235rem;font-weight:500;text-align:center;line-height:1.25}
+.interesa{display:grid;gap:18px}
+.interesa li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px}
+.interesa strong{display:block;font-weight:600;margin-bottom:5px}
+
+/* Las órdenes, en fichas */
+.ordenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:10px;margin:4px 0 16px}
+.orden button{display:flex;flex-direction:column;gap:12px;width:100%;height:100%;min-height:196px;padding:15px;border-radius:22px;background:var(--capa);text-align:left}
+.orden-dibujo{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:var(--fondo);color:var(--oro)}
+.orden strong{flex:1;font-weight:600;font-size:.9412rem;line-height:1.32}
+.orden-pie{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 8px}
+.orden em{font-style:normal;color:var(--tinta-2);font-size:.7941rem}
+.orden b{font:600 1.5882rem/1 var(--titular)}
+.orden b small{font:500 .7647rem/1 var(--letra);color:var(--tinta-2);margin-left:4px}
+.escalera{display:flex;gap:3px;flex-basis:100%}
+.escalera i{flex:1;height:4px;border-radius:2px;background:var(--capa-2)}
+.escalera .si{background:var(--oro-claro)}
+.orden.parada button{opacity:.75}
+
+/* La puerta */
+.entrada-fotos .entrada-hebra{display:none}
+.entrada .entrada-mural{position:absolute;inset:0 0 auto;z-index:0;height:45%;max-width:none;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1.25fr 1fr;gap:8px;padding:0 8px;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.entrada-mural img{width:100%;height:100%;min-height:0;object-fit:cover;border-radius:0 0 22px 22px}
+.entrada-mural img:nth-child(n+3){border-radius:22px}
+.entrada-fotos>header{border-radius:24px;background:var(--fondo);padding:4px 6px 4px 14px}
+.entrada-fotos h1{margin-block:auto 26px;padding:0}
+
+@media (min-width:980px){
+  .cartera{max-width:1080px}
+  .mosaico{grid-template-columns:repeat(4,1fr);gap:14px}.piso-grande{grid-column:span 2;grid-row:span 2}.piso-grande .foto{aspect-ratio:auto;height:100%}
+  .agenda{grid-template-columns:1fr 1fr}.agenda .foto,.visita-grande .foto{aspect-ratio:16/10}
+  .estante>*{width:200px}
+  .cartera .firma .foto{aspect-ratio:auto;height:340px}
+  .piso-pagina{max-width:760px}
+  .portada{margin:0 -40px 22px}.con-portada .barra{margin-bottom:-92px}.panel-ficha .con-portada .barra{margin-left:0}
+  .panel-ficha .estante,.panel-lista .estante{margin-inline:0;padding-inline:0}
+  .ordenes{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .entrada .entrada-mural{inset:0 0 0 auto;width:46vw;height:100%;padding:8px;-webkit-mask-image:none;mask-image:none}
+  .entrada-mural img{border-radius:22px!important}
+  .entrada-fotos>:not(.entrada-mural){max-width:480px;margin-left:6vw}
+}
+@media (max-height:740px) and (max-width:979px){
+  .piedra-foto .foto{height:146px;border-radius:22px}
+  .piedra-foto .foto-pie{padding:20px 15px 12px}
+  .piedra .piedra-foto h2{margin-top:2px}
+  .piedra-chat .piedra-abajo{padding-top:7px}
+  .piedra-chat .piedra-arriba .cita-piedra{margin-top:8px;padding:8px 14px 7px}
+  .portada{margin-bottom:10px}.portada .foto{height:150px}.portada .foto-pie{padding-bottom:13px}
+}

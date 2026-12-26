@@ -17,17 +17,18 @@ import { Habla } from './pantallas/habla.js';
 import { Cuenta } from './pantallas/cuenta.js';
 import { Falta } from './pantallas/falta.js';
 import { HoyDireccion } from './pantallas/direccion.js';
+import { Pisos, Visitas, Operaciones, Piso } from './pantallas/pisos.js';
 
 const deClientes = { clientes: Clientes, cliente: Ficha, chat: Chat };
 const comunes = { veta: Veta, regla: Regla, habla: Habla, cuenta: Cuenta, ...(FUNCIONAL ? { falta: Falta } : {}) };
 const PANTALLAS = {
-  agente: { hoy: Hoy, ...deClientes, ...comunes },
+  agente: { hoy: Hoy, ...deClientes, ...(puede('pisos') ? { pisos: Pisos, visitas: Visitas, operaciones: Operaciones, piso: Piso } : {}), ...comunes },
   // Dirección abre lo suyo y lo que no lleva nadie. No hay pantallas por persona.
-  direccion: { hoy: HoyDireccion, ...deClientes, ...comunes },
+  direccion: { hoy: HoyDireccion, ...deClientes, ...(puede('operaciones_oficina') ? { operaciones: Operaciones } : {}), ...comunes },
 };
-const PESTANAS = [['hoy', 'hoy'], ['clientes', 'clientes'], ['veta', null]];
-const MENU = { agente: PESTANAS, direccion: PESTANAS };
-const PADRE = { cliente: 'clientes', chat: 'clientes', regla: 'veta', cuenta: 'hoy', falta: 'veta' };
+const pestanas = (cartera) => [['hoy', 'hoy'], ...cartera, ['clientes', 'clientes'], ['veta', null]];
+const MENU = { agente: pestanas(puede('pisos') ? [['pisos', 'casa']] : []), direccion: pestanas(puede('operaciones_oficina') ? [['operaciones', 'llave']] : []) };
+const PADRE = { cliente: 'clientes', chat: 'clientes', regla: 'veta', cuenta: 'hoy', falta: 'veta', piso: 'pisos' };
 const LISTAS = { cliente: Clientes, chat: Clientes, clientes: Clientes };
 
 function usaAncha() {
@@ -56,7 +57,8 @@ function App() {
   const papel = sesion?.yo.papel === 'direccion' ? 'direccion' : 'agente';
   const nombre = PANTALLAS[papel][r.nombre] ? r.nombre : 'hoy';
   const clave = `${nombre}-${r.id || ''}-${r.extra || ''}`;
-  const donde = PADRE[nombre] || nombre;
+  // Visitas y Operaciones son otra manera de mirar Pisos: para el agente, la misma pestaña.
+  const donde = PADRE[nombre] || (papel === 'agente' && ['visitas', 'operaciones'].includes(nombre) ? 'pisos' : nombre);
 
   useLayoutEffect(() => {
     if (!sesion) return undefined;

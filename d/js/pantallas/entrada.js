@@ -1,7 +1,7 @@
 // La puerta. En la demostración se elige quién eres; conectada, se entra con el correo.
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, porQue, IDIOMAS } from '../nucleo/texto.js';
-import { CONECTADA, FUNCIONAL, OTRA } from '../nucleo/version.js';
+import { CONECTADA, FUNCIONAL, OTRA, RAIZ } from '../nucleo/version.js';
 import { pide, refresca, olvidaTodo } from '../nucleo/datos.js';
 import { cambia, usaEstado } from '../nucleo/estado.js';
 import { Icono, Marca } from '../nucleo/iconos.js';
@@ -40,7 +40,7 @@ function Acceso() {
 export function Entrada() {
   const { idioma } = usaEstado();
   const puerta = (papel, titulo, tipo) => html`<button type="button" class=${`puerta boton boton-${tipo} ancho`} onClick=${() => abre({ papel })}>${titulo}</button>`;
-  return html`<main class="entrada"><svg class="entrada-hebra" viewBox="0 0 390 844" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+  return html`<main class=${`entrada${FUNCIONAL ? '' : ' entrada-fotos'}`}>${!FUNCIONAL && html`<div class="entrada-mural" aria-hidden="true">${['santgervasi', 'gracia_balcon', 'poblenou', 'santcugat'].map((f) => html`<img key=${f} src=${`${RAIZ}assets/pisos/${f}.webp`} alt="" width="720" height="480" />`)}</div>`}<svg class="entrada-hebra" viewBox="0 0 390 844" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
     <path d="M318 -10C300 150 384 262 352 420S262 660 318 860" /></svg>
     <header><span><${Marca} tam="34" /><b>Veta</b></span>
       <div class="entrada-idiomas">${IDIOMAS.map(([i, n]) => html`<button type="button" key=${i} aria-pressed=${i === idioma} aria-label=${n} onClick=${() => cambia({ idioma: i })}>${i.toUpperCase()}</button>`)}</div></header>

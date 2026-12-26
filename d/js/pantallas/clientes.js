@@ -5,14 +5,21 @@ import { usaDatos, pide } from '../nucleo/datos.js';
 import { puede } from '../nucleo/version.js';
 import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Cabecera, Fila, Cargando, Tropiezo } from '../piezas/comunes.js';
+import { Cabecera, Fila, Cargando, Tropiezo, Avatar, primero } from '../piezas/comunes.js';
 import { Respuesta } from '../piezas/respuesta.js';
 import { lineaDe } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
+import { Foto, pisoDe } from '../piezas/pisos.js';
 
 const llano = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pareceUnaPregunta = (s) => /\?|^(¿|qui[eé]n|qui |cu[aá]n|quan|qu[eéè] |d[oó]nde|who|what|when|how)/i.test(s.trim());
 const DIAS_PARADO = 21;
+
+/** Quien te necesita, en grande: su piso, su cara y qué pasa. */
+const Retrato = ({ c }) => html`<button type="button" class="retrato" onClick=${() => ve('cliente', c.cliente)}><${Foto} de=${pisoDe(c.cliente)?.foto}><span class="foto-pie"><${Avatar} nombre=${c.nombre} tam="58" /></span><//>
+  <strong>${c.nombre}</strong><em>${lineaDe(c)}</em></button>`;
+/** Los demás, por la cara; en la esquina, su piso. */
+const Cara = ({ c }) => html`<button type="button" class="cara" onClick=${() => ve('cliente', c.cliente)}><span class="cara-foto"><${Avatar} nombre=${c.nombre} tam="66" />${pisoDe(c.cliente)?.foto && html`<${Foto} de=${pisoDe(c.cliente).foto} />`}</span><strong>${primero(c.nombre)}</strong><em>${c.nombre.split(' ').slice(1).join(' ')}</em></button>`;
 
 export function Clientes({ activo }) {
   const [q, ponQ] = useState('');
@@ -62,7 +69,11 @@ export function Clientes({ activo }) {
     ponBuscando(false);
   };
   const limpia = () => { ponQ(''); ponRespuesta(null); campo.current?.focus(); };
-  const grupo = (clave, cs) => !!cs.length && html`<section class="grupo"><header><h2>${t(`clientes.${clave}`)}</h2></header>
+  // Al buscar, en línea: ahí lo que ayuda es leer qué quiere cada uno.
+  const enFotos = puede('pisos') && !deDireccion && !s;
+  const grupo = (clave, cs) => (enFotos && cs.length ? html`<section class=${`grupo grupo-${clave}`}><header><h2>${t(`clientes.${clave}`)}</h2></header>
+    ${clave === 'necesitan' ? html`<div class="tira estante">${cs.map((c) => html`<${Retrato} key=${c.cliente} c=${c} />`)}</div>` : html`<div class="caras-todas">${cs.map((c) => html`<${Cara} key=${c.cliente} c=${c} />`)}</div>`}</section>` : grupoEnLinea(clave, cs));
+  const grupoEnLinea = (clave, cs) => !!cs.length && html`<section class="grupo"><header><h2>${t(`clientes.${clave}`)}</h2></header>
     <ul>${cs.map((c) => html`<${Fila} key=${c.cliente} nombre=${c.nombre} texto=${lineaDe(c) || (clave === 'sin_nadie' && c.sin_contestar === true && t('decide.sin_contestar'))} onClick=${() => ve('cliente', c.cliente)} />`)}</ul></section>`;
 
   return html`<div class=${`pagina clientes${activo ? ' con-ficha' : ''}`}><${Cabecera} titulo=${t('clientes.titulo')} nota=${deDireccion && t('clientes.direccion')} />

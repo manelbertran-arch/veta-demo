@@ -73,7 +73,7 @@ const MIRA = () => {
     if (e.closest('svg,canvas') || !seVe(e)) continue;
     const r = e.getBoundingClientRect();
     if (e.matches('button,a[href],input,textarea') && (r.width < 43.9 || r.height < 43.9)) fallos.push(`botón de ${Math.round(r.width)}×${Math.round(r.height)}: ${e.className || e.id} «${e.textContent.trim().slice(0, 30)}»`);
-    if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.por-venir,.onda') && e.children.length === 0) fallos.push(`se sale: ${e.className || e.tagName}`);
+    if (r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.por-venir,.onda,.tira,.tramos') && e.children.length === 0) fallos.push(`se sale: ${e.className || e.tagName}`);
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.closest(':disabled')) continue;
     const c = nums(getComputedStyle(e).color);
     const peor = Math.min(...fondos(e).map((f) => contraste(sobre(c, f), f)));
@@ -116,7 +116,7 @@ const recoge = async (p) => { await abreTodo(p); await p.waitForTimeout(30); (aw
 // ── 3. Las dos versiones, en los dos papeles, dos tamaños y dos temas ───────────────────────
 const PANTALLAS = {
   funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-aprende'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
-  completa: { agente: ['hoy', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'clientes', 'cliente-toni', 'veta', 'habla', 'cuenta'] },
+  completa: { agente: ['hoy', 'pisos', 'visitas', 'operaciones', 'piso-sants', 'piso-albert', 'cliente-oriol', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'operaciones', 'clientes', 'cliente-toni', 'veta', 'habla', 'cuenta'] },
 };
 await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Object.entries(papeles).flatMap(([papel, pantallas]) => TAMANOS.flatMap((tamano) => ['light', 'dark'].map((tema) => sinCaer(`${version} ${papel} ${tamano[0]} ${tema}`, async () => {
   const donde = `${version} ${papel} ${tamano[0]} ${tema}`;
