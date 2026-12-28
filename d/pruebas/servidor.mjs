@@ -77,6 +77,7 @@ const exige = (cierto, que) => { if (!cierto) throw new Error(que); };
 const igual = (visto, hay, que) => exige(JSON.stringify(visto) === JSON.stringify(hay), `${que}\n      en pantalla: ${JSON.stringify(visto)}\n      en la base:  ${JSON.stringify(hay)}`);
 const plano = (s) => s.replace(/\s+/g, ' ').trim();
 const sinComillas = (s) => s.replace(/^«\s*|\s*»$/g, '');
+const enMadrid = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 const elDia = (iso) => new RegExp(`\\b${Number(iso.slice(8, 10))} (${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept?', 'oct', 'nov', 'dic'][Number(iso.slice(5, 7)) - 1]})`);
 const base32 = (s) => Buffer.from(s.replace(/./g, (c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).match(/.{8}/g).map((b) => parseInt(b, 2)));
 const totp = (secreto) => {
@@ -332,7 +333,10 @@ prueba('historia', 'agente', async (p) => {
 async function callada(p, x) {
   const todo = await p.texto();
   exige(!todo.includes(x.texto), `se lee lo que escribió ${x.nombre}, que no lo lleva nadie: «${x.texto}»`);
-  exige(todo.includes(t('cita.oculta')) && elDia(x.fecha).test(todo), `no dice por qué no se enseña, o desde cuándo espera ${x.nombre}`);
+  // La siembra lo pone en martes de la semana pasada: visto en lunes hace seis días, y de esta semana se dice «el martes».
+  const hace = Math.round((Date.parse(enMadrid(new Date())) - Date.parse(x.fecha.slice(0, 10))) / 864e5);
+  const cuando = hace < 7 ? new RegExp(`\\b${new Date(`${x.fecha.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'long', timeZone: 'UTC' })}\\b`) : elDia(x.fecha);
+  exige(todo.includes(t('cita.oculta')) && cuando.test(todo), `no dice por qué no se enseña, o desde cuándo espera ${x.nombre}`);
   exige(!/«\s*»|\bnull\b|undefined/.test(todo), 'hay un hueco donde iría la frase');
   igual(await p.page.getByRole('button', { name: t('decide.elige') }).count(), 1, 'el botón para dárselo a alguien');
 }
