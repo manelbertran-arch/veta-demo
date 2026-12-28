@@ -24,7 +24,9 @@ export const Pasos = ({ paso, nombres }) => html`<span class=${`pasos${nombres ?
 
 const alta = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const cuando = (iso) => `${alta(dia(iso))}, ${hora(iso)}`;
-export const chapaDe = (p) => (p.visita ? cuando(p.visita) : p.estado);
+export const chapaDe = (p) => (p.visita ? cuando(p.visita) : p.estado === 'sin_fotos' ? t('piso.sin_fotos') : p.estado);
+/** Lo que nadie ha escrito no se pinta, ni deja su punto suelto. */
+const junto = (...xs) => xs.filter(Boolean).join(' · ');
 
 /** Un piso del mosaico: la foto lo dice casi todo. */
 export const PisoFoto = ({ p, clase = '', pronto }) => html`<button type="button" class=${`piso ${clase}`} onClick=${() => ve('piso', p.id)}>
@@ -35,7 +37,7 @@ export const PisoFoto = ({ p, clase = '', pronto }) => html`<button type="button
 /** Una visita: la hora en grande sobre el sitio donde es. */
 export const VisitaFoto = ({ v, clase = '', a = 'cliente' }) => html`<button type="button" class=${`visita-foto ${clase}`} onClick=${() => (a === 'agenda' ? ve('visitas') : ve(a, v.cliente))}>
   <${Foto} de=${v.piso.foto}><span class="foto-pie">
-    <span>${v.fecha ? html`<b class="visita-hora">${hora(v.fecha)}</b>` : html`<b class="visita-hora visita-sin">${t('visitas.sin_dia')}</b>`}<strong>${v.piso.nombre}</strong><em>${v.nombre} · ${v.con}</em></span>
+    <span>${v.fecha ? html`<b class="visita-hora">${hora(v.fecha)}</b>` : html`<b class="visita-hora visita-sin">${t('visitas.sin_dia')}</b>`}<strong>${v.piso.nombre}</strong><em>${junto(v.nombre, v.con)}</em></span>
     <${Avatar} nombre=${v.nombre} tam="54" /></span><//>
   ${v.fecha && html`<span class="chapa chapa-visita"><${Icono} de="calendario" tam="15" />${alta(dia(v.fecha))}</span>`}</button>`;
 
@@ -43,11 +45,11 @@ export const VisitaFoto = ({ v, clase = '', a = 'cliente' }) => html`<button typ
 export const OperacionFoto = ({ o, clase = '' }) => html`<button type="button" class=${`operacion ${clase}`} onClick=${() => ve('cliente', o.cliente)}>
   <${Foto} de=${o.piso.foto}><span class="foto-pie"><${Avatar} nombre=${o.nombre} tam="44" /></span><//>
   <span class="chapa">${t(o.tipo === 'venta' ? 'operaciones.vende' : 'operaciones.compra')}</span>
-  <span class="operacion-pie"><strong>${o.nombre}</strong><em>${o.sigue}</em></span></button>`;
+  <span class="operacion-pie"><strong>${o.nombre}</strong>${o.sigue && html`<em>${o.sigue}</em>`}</span></button>`;
 
 /** La que está más cerca de la firma, con su camino entero. */
 export const CercaDeFirma = ({ o, a = 'operaciones' }) => html`<button type="button" class="firma" onClick=${() => (a === 'operaciones' ? ve('operaciones') : ve('cliente', o.cliente))}>
-  <${Foto} de=${o.piso.foto}><span class="foto-pie"><span><strong>${o.piso.nombre}</strong><em>${o.nombre} · ${o.sigue}</em></span><${Avatar} nombre=${o.nombre} tam="48" /></span><//>
+  <${Foto} de=${o.piso.foto}><span class="foto-pie"><span><strong>${o.piso.nombre}</strong><em>${junto(o.nombre, o.sigue)}</em></span><${Avatar} nombre=${o.nombre} tam="48" /></span><//>
   <${Pasos} paso=${o.paso} nombres /></button>`;
 
 /** Cuántas van por cada paso, de un vistazo: la altura es la cantidad. */

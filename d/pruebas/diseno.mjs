@@ -379,6 +379,55 @@ await apartado(10, 'pisos, visitas y operaciones: se ven, cuadran entre sí y no
   await d.ctx.close();
 });
 
+// La forma que dará el servidor: lo que no sabe llega vacío, y vacío no es «ninguno».
+const COMO_EL_SERVIDOR = `
+  const lee = (ruta) => RUTAS.find((r) => r[1] === ruta);
+  const cambia = (ruta, f) => { const r = lee(ruta); const antes = r[2]; r[2] = (...x) => f(structuredClone(antes(...x))); };
+  cambia('pisos', (d) => ({ pisos: d.pisos.map((p) => ({ ...p, estado: 'sin_fotos', visita: null })) }));
+  cambia('agenda', (d) => { const [v, ...resto] = d.visitas; return { visitas: resto.map((x) => ({ ...x, con: null })), sin_contar: [{ ...v, fecha: new Date(Date.now() - 864e5).toISOString(), con: null }] }; });
+  cambia('operaciones', (d) => (d.camino ? { camino: d.camino, sin_operacion: 4, parados: null } : { operaciones: d.operaciones.map((o) => ({ ...o, sigue: null })) }));
+  cambia('cartera/:id', (d) => ({ ...d, operacion: d.operacion && { ...d.operacion, sigue: null } }));
+  return { RUTAS };`;
+await apartado(11, 'lo que el servidor no sabe no rompe la pantalla ni se da por hecho', async (cierto) => {
+  await nav.contexts().reduce((x, c) => x.then(() => c.close()), Promise.resolve());
+  const abreAsi = async (papel) => {
+    const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', locale: 'es-ES' });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(6000);
+    p.on('pageerror', (e) => cierto(false, `${papel}: ${e.message}`));
+    await p.route('**/js/demo/cartera.js', async (r) => {
+      const res = await r.fetch();
+      const texto = await res.text();
+      cierto(texto.includes('  return { RUTAS };'), 'no encuentro dónde cambiar la cartera');
+      await r.fulfill({ response: res, body: texto.replace('  return { RUTAS };', COMO_EL_SERVIDOR) });
+    });
+    await p.goto(casa.url);
+    await p.locator('.puerta').nth(papel === 'direccion' ? 1 : 0).click();
+    await p.waitForSelector('.piedra, .vacio');
+    const lee = async (hash) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(350); return p.locator('#contenido').innerText(); };
+    return { p, ctx, lee };
+  };
+  const a = await abreAsi('agente');
+  for (const x of ['hoy', 'pisos', 'visitas', 'operaciones', 'cliente-oriol', 'cliente-laia']) {
+    const texto = await a.lee(x);
+    cierto(!/sin_fotos|null|undefined/.test(texto), `#${x}: se lee un código`);
+    cierto(!/·\s*(\n|$)/.test(texto), `#${x}: queda un punto suelto`);
+  }
+  cierto((await a.lee('pisos')).includes(T('piso.sin_fotos')), 'pisos: no dice que faltan las fotos');
+  cierto((await a.lee('visitas')).includes(T('visitas.sin_contar')), 'visitas: la que nadie ha contado desaparece');
+  await a.p.locator('.tramo', { has: a.p.locator('h2', { hasText: T('visitas.sin_contar') }) }).locator('.visita-foto').click();
+  await a.p.waitForTimeout(300);
+  cierto((await a.p.evaluate(() => location.hash)).startsWith('#habla'), 'tocar la que falta por contar no lleva a contarla');
+  await a.ctx.close();
+  const d = await abreAsi('direccion');
+  await d.p.locator('.menu-pastilla button', { hasText: T('menu.operaciones') }).click();
+  await d.p.waitForTimeout(350);
+  const ventas = await d.p.locator('#contenido').innerText();
+  cierto(ventas.includes('4 pisos'), 'dirección: no dice cuántos pisos están sin apuntar');
+  cierto(!ventas.includes(T('operaciones.parados')), 'dirección: con lo que no sabe pinta «No pueden salir»');
+  await d.ctx.close();
+});
+
 await nav.close();
 casa.cierra();
 console.log(fallos ? `\n✗ ${fallos} cosas mal` : '\nTodo bien.');

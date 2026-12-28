@@ -96,7 +96,7 @@ export function Ficha({ id }) {
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
     ${piso?.foto && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
     ${cartera?.visita && html`<section class="tramo"><h2>${t('ficha.visita_que_viene')}</h2><${VisitaFoto} v=${cartera.visita} a="agenda" /></section>`}
-    ${cartera?.operacion && html`<section class="tramo"><h2>${t(cartera.operacion.tipo === 'venta' ? 'ficha.su_venta' : 'ficha.su_compra')}</h2><${Pasos} paso=${cartera.operacion.paso} nombres /><p class="sigue-esto">${cartera.operacion.sigue}</p></section>`}
+    ${cartera?.operacion && html`<section class="tramo"><h2>${t(cartera.operacion.tipo === 'venta' ? 'ficha.su_venta' : 'ficha.su_compra')}</h2><${Pasos} paso=${cartera.operacion.paso} nombres />${cartera.operacion.sigue && html`<p class="sigue-esto">${cartera.operacion.sigue}</p>`}</section>`}
     ${!toca && !puede('antes_de_llamar') && espera && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${espera} /><//>`}
     ${!!tuyas.length && html`<${Grupo} titulo=${t('ficha.te_toca')}><ul>${tuyas.map((x) => html`<${Vigilado} key=${x.id || x.clase} x=${x} conHilo=${false} />`)}</ul><//>`}
     ${puede('antes_de_llamar') && !!antes.length && html`<${Grupo} titulo=${t('ficha.antes')} nota=${t('ficha.antes.nota')}><ul class="sabe">${antes.map((x, i) => html`<${Sabe} key=${i} x=${x} />`)}</ul><//>`}

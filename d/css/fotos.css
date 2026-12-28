@@ -66,6 +66,7 @@ button:active>.foto img{transform:scale(1.03)}
 .camino b{font:600 1.4706rem/1.1 var(--titular);margin-top:6px}
 .camino em{font-style:normal;color:var(--tinta-2);font-size:min(.7941rem,3.5vw)}
 .camino .nada b{color:var(--tinta-3)}
+.sin-apuntar{margin:14px 0 0;color:var(--tinta-2)}
 .camino-toca{display:block;width:100%;text-align:center}
 .cuantas{color:var(--tinta-3);font-weight:500;margin-left:4px}
 .estante>*{width:min(9.65rem,78vw);text-align:left}

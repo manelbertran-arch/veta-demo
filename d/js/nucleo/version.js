@@ -15,8 +15,12 @@ export const OTRA = raiz.dataset.otra || null;
 /** La carpeta de la app: las dos páginas comparten imágenes. */
 export const RAIZ = new URL('../../', import.meta.url).href;
 
+// Comparten pantalla y se piden unas a otras: o las tres, o ninguna.
+const JUNTAS = ['pisos', 'agenda', 'operaciones'];
+
 /** ¿Lo hace hoy? En la completa, todo. En la funcional, lo que diga la lista de capacidades. */
-export function puede(id) {
+export const puede = (id) => (JUNTAS.includes(id) ? JUNTAS.every(abierta) : abierta(id));
+function abierta(id) {
   const x = capacidad(id);
   if (!x) throw new Error(`No conozco la capacidad «${id}»`);
   return !FUNCIONAL || x.estado === 'funciona' || (TODO && x.estado === 'conectar');

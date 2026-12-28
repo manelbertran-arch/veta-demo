@@ -37,13 +37,16 @@ export function Visitas() {
   const visitas = x.datos?.visitas || [];
   const conDia = visitas.filter((v) => v.fecha && (elegido === null || diasHasta(v.fecha) === elegido));
   const sinDia = elegido === null ? visitas.filter((v) => !v.fecha) : [];
+  // La hora pasó y nadie la ha contado: ni se da por hecha ni se calla.
+  const sinContar = elegido === null ? x.datos?.sin_contar || [] : [];
   const hechas = elegido === null ? pasadas.datos?.visitas || [] : [];
   return html`<${Marco} de="visitas">${mal(x) || html`<${Tira} visitas=${visitas} elegido=${elegido} alElegir=${elige} />
     <div class="agenda">${conDia.map((v, i) => html`<${VisitaFoto} key=${v.id} v=${v} clase=${i ? '' : 'visita-grande'} />`)}
       ${!conDia.length && html`<p class="libre"><${Icono} de="hoy" tam="30" />${t('visitas.libre')}</p>`}</div>
+    ${!!sinContar.length && html`<section class="tramo"><h2>${t('visitas.sin_contar')}</h2><div class="agenda">${sinContar.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} a="habla" />`)}</div></section>`}
     ${!!sinDia.length && html`<section class="tramo"><h2>${t('visitas.falta_dia')}</h2><div class="agenda">${sinDia.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} />`)}</div></section>`}
     ${!!hechas.length && html`<section class="tramo"><h2>${t('visitas.hechas')}</h2><ul class="hechas">${hechas.map((v) => html`<li key=${v.id}><button type="button" onClick=${() => ve('cliente', v.cliente)}>
-      <span class="hecha-foto"><${Foto} de=${v.foto} /><${Avatar} nombre=${v.nombre} tam="34" /></span>
+      <span class="hecha-foto"><${Foto} de=${v.piso?.foto ?? v.foto} /><${Avatar} nombre=${v.nombre} tam="34" /></span>
       <span><strong>${v.nombre}</strong><em>${v.inmueble} · ${dia(v.fecha)}</em>
         ${v.valorado.slice(0, 1).map((y) => html`<small class="gusta" key=${y}><${Icono} de="corazon" tam="16" /><i class="solo-lector">${t('visita.bien')}: </i>${y}</small>`)}
         ${v.frena.slice(0, 1).map((y) => html`<small class="frena" key=${y}><${Icono} de="para" tam="16" /><i class="solo-lector">${t('visita.frena')}: </i>${y}</small>`)}</span></button></li>`)}</ul></section>`}`}<//>`;
@@ -52,7 +55,8 @@ export function Visitas() {
 function DeOficina({ x }) {
   return html`<div class="pagina cartera"><${Cabecera} titulo=${t('operaciones.oficina')} nota=${x.datos && tn('operaciones.n', x.datos.camino.reduce((a, b) => a + b, 0))} />
     ${mal(x) || html`<${Camino} cuentas=${x.datos.camino} />
-      <section class="tramo"><h2>${t('operaciones.parados')}</h2><div class="mosaico">${x.datos.parados.map((p, i) => html`<span class=${`piso${i ? '' : ' piso-grande'}`} key=${p.id}><${Foto} de=${p.foto}><span class="foto-pie"><strong>${p.nombre}</strong></span><//><span class="chapa chapa-mal"><${Icono} de="papel" tam="15" />${p.falta}</span></span>`)}</div></section>`}</div>`;
+      ${!!x.datos.sin_operacion && html`<p class="sin-apuntar">${tn('operaciones.sin', x.datos.sin_operacion)}</p>`}
+      ${!!x.datos.parados?.length && html`<section class="tramo"><h2>${t('operaciones.parados')}</h2><div class="mosaico">${x.datos.parados.map((p, i) => html`<span class=${`piso${i ? '' : ' piso-grande'}`} key=${p.id}><${Foto} de=${p.foto}><span class="foto-pie"><strong>${p.nombre}</strong></span><//><span class="chapa chapa-mal"><${Icono} de="papel" tam="15" />${p.falta}</span></span>`)}</div></section>`}`}</div>`;
 }
 
 export function Operaciones() {
