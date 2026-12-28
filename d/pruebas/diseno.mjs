@@ -428,6 +428,37 @@ await apartado(11, 'lo que el servidor no sabe no rompe la pantalla ni se da por
   await d.ctx.close();
 });
 
+// Leer una prohibición como orden hace justo lo contrario de lo que han pedido.
+const PROHIBEN = [
+  'A los que pidan valoración no les mandes el dossier', 'Nunca mandes el dossier a quien pida valoración', 'A ninguno de los que pidan valoración le mandes el dossier',
+  'A ningún cliente nuevo que pida valoración le mandes el dossier', 'Cuando pidan valoración, el dossier a nadie', 'Cuando alguien pida valoración, olvídate del dossier',
+  'A los que pidan valoración, nada de mandarles el dossier', 'Olvidaos de mandar el dossier a los que pidan valoración', 'Se acabó lo de mandar el dossier cuando pidan valoración',
+  'Suspende el envío del dossier a quien pida valoración', 'Cuando pidan valoración, cancela el envío del dossier', 'Deja de mandar el dossier a los que pidan valoración',
+  'Después de cada visita no le mandes el resumen al propietario', 'Cuando alguien no conteste, no me lo recuerdes', 'No escribas a nadie los domingos', 'Que nadie escriba a un cliente después de las nueve',
+  'A qui demani valoració no li enviïs el dossier', 'Mai enviïs el dossier a qui demani valoració', 'Oblida’t d’enviar el dossier quan demanin valoració', 'Deixa d’enviar el dossier a qui demani valoració', 'No em recordis els que no contesten',
+  'Never send the dossier to anyone who asks for a valuation', 'Don’t send the dossier when someone asks for a valuation', 'Stop sending the dossier to people asking for a valuation', 'Forget the dossier when someone asks for a valuation',
+];
+const MANDAN = [
+  'Cuando alguien pida una valoración, prepárale el dossier.', 'Si alguien no me contesta en tres días, recuérdamelo', 'Si un cliente no escribe en una semana, recuérdamelo', 'Si nadie contesta en tres días, avísame', 'Si alguien deja de contestar, recuérdamelo',
+  'Si un cliente cancela una visita, avísame', 'Cuando mandes el dossier y no contesten, recuérdamelo', 'Cuando pidan valoración y no les haya mandado el dossier, mándaselo', 'Si alguien quiere volver a ver un piso, proponle dos horarios',
+  'Quan algú demani una valoració, prepara-li el dossier', 'Si algú no em contesta en tres dies, recorda-m’ho', 'If someone doesn’t reply in three days, remind me', 'If they don’t send a reply after the visit, remind me',
+];
+await apartado(12, 'lo que se prohíbe no se lee al revés, ni lo que se manda se toma por prohibido', async (cierto) => {
+  const { intencion, interpreta } = await import('../js/demo/entiende.js');
+  for (const f of PROHIBEN) cierto(intencion(f) === 'orden' && interpreta(f)?.prohibe === true, `no se lee como prohibición: «${f}»`);
+  for (const f of MANDAN) cierto(intencion(f) === 'orden' && !!interpreta(f) && !interpreta(f).prohibe, `no se lee como orden: «${f}»`);
+  cierto(interpreta('Cuando pidan valoración, en vez de mandarle el dossier llámale') === null, 'dos cosas a la vez: se da por entendida');
+  const { p, ctx, va } = await abre('');
+  await va('habla');
+  await p.fill('#habla', PROHIBEN[0]);
+  await p.press('#habla', 'Enter');
+  await p.waitForSelector('.fase-dicho');
+  const leido = await p.locator('#contenido, main').first().innerText();
+  cierto(leido.includes(T('habla.limite')) && !/deja escrito/i.test(leido), 'en la pantalla no dice que es un límite');
+  if (process.env.VETA_FOTOS) await p.screenshot({ path: `${process.env.VETA_FOTOS}/limite.png` });
+  await ctx.close();
+});
+
 await nav.close();
 casa.cierra();
 console.log(fallos ? `\n✗ ${fallos} cosas mal` : '\nTodo bien.');

@@ -5,11 +5,37 @@ import { el } from './tiempo.js';
 
 export const llano = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
 
+// ── Lo que se niega ─────────────────────────────────────────────────────────────────────────
+// Una prohibición leída como orden hace lo contrario de lo que han pedido. Solo cuenta el «no» que cae sobre lo que haría
+// Veta: en «si no me contestan, avísame» se niega otra cosa. Todo va sobre el texto ya llano.
+const PRON = '(?:(?:me|te|se|le|les|lo|la|los|las|li|els|el|em|et|es|ho|hi|en|n|l|m|ya|mas|mes) )*';
+const HAGAS = '(?:mand(?:es|eis|ar\\w*)|envi(?:es|eis|is|eu|ar\\w*)|escrib(?:as|ais|ir\\w*)|escrig(?:uis|ueu)|escriure\\w*|prepar(?:es|eis|is|eu|ar\\w*)|recuerdes|record(?:eis|is|eu|ar\\w*)|avis(?:es|eis|is|eu|ar\\w*)|propon(?:gas|gais|er\\w*)|propos(?:is|eu|ar\\w*)|pas(?:es|eis|sis|seu|ar\\w*|sar\\w*)|dej(?:es|eis|ar\\w*)|deix(?:is|eu|ar\\w*)|pong(?:as|ais)|posis|llam(?:es|eis|ar\\w*)|truquis|trucar\\w*|resum(?:as|ais|ir\\w*)|hagas|facis)';
+const ENVIO = '(?:dossier|mensajes?|missatges?|resumen|resum|informe|recordatorios?|recordatoris?|avisos?|envios?|enviaments?|nada|res|messages?|summary|report|reminders?)';
+const WRITE = '(?:send|write|text|message|remind|prepare|offer|get|leave|give|tell)';
+const NIEGAN = [
+  `\\b(?:no|nunca|jamas|mai|ni|tampoco|tampoc) ${PRON}${HAGAS}\\b`,
+  `\\b(?:nadie|ningun[oa]?|ningu|cap)\\b[^,.]*\\b${HAGAS}\\b`,
+  `\\b${ENVIO} a (?:nadie|ningu|ningun|ninguno|cap)\\b`,
+  `\\b(?:nada|res) (?:de|d) ${HAGAS}\\b`,
+  `\\bque (?:nadie|ningu|no) ${PRON}(?:mande|envie|envii|escriba|escrigui|prepare|prepari)\\b`,
+  `\\b(?:olvida\\w*|oblid\\w*|se acabo|s ha acabat|deja|dejad|deixa|deixeu|para|parad|atura|basta|prou|evita\\w*|cancela\\w*|cancel la\\w*|anula\\w*|suspende\\w*|suspen|frena\\w*)(?: (?:ya|lo|la|el|los|las|de|del|d|l|t|te|os|us|que|aixo|eso)){0,3} (?:${HAGAS}|${ENVIO})\\b`,
+  `(?<!\\b(?:they|we|you|i|people|clients|who) )\\b(?:never|don t|do not) (?:ever )?${WRITE}\\b`,
+  `(?<!\\b(?:if|when) )\\bnobody ${WRITE}s?\\b`,
+  `\\b(?:stop|quit|avoid) (?:sending|writing|texting|messaging|reminding|preparing|offering|getting|leaving|giving|telling)\\b`,
+  `\\b(?:forget|cancel|skip|hold) (?:about )?(?:the )?${ENVIO}\\b`,
+].map((x) => new RegExp(x));
+const niega = (s) => NIEGAN.some((r) => r.test(s));
+/** «En vez de eso, esto otro»: son dos cosas a la vez y aquí no se sabe leer cuál manda. Se dice. */
+const CAMBIA = /\b(en vez de|en lugar de|en lloc d|instead of|rather than|sin (mandar|enviar|escribir)|sense (enviar|escriure)|without (sending|writing))/;
+/** De quién habla: de cualquiera que haga algo, no de una persona con su nombre. */
+const DE_CUALQUIERA = /\b(a (los|las|quien|quienes|nadie|ningun\w*|cualquiera)|al que|als? qu|a qui|a ningu|(los|las|els|les) que|cuando|quan|si|siempre|sempre|cada|when(ever)?|if|any(one|body)|someone|people|after (a|every|each))\b/;
+
 export function intencion(texto) {
   const s = llano(texto).trim();
   if (/^(recuerda(me)?|recorda|remind|apunta|que no se me olvide)/.test(s)) return 'recordatorio';
   if (/(vengo de|acabo de|vinc de|acabo d|hemos visto|hem vist|just (came|showed|saw|visited)|acabamos de)/.test(s)) return 'visita';
   if (/^(a (los|las|quien|quienes)|als? qu|a qui|cuando|quan |si |siempre|sempre|cada|despues de|despres de|no escribas|no escriguis|que nadie|que ningu|nadie |nobody |when(ever)? (someone|a |any)|if |always|after every|never|don t)/.test(s) && !/\?/.test(s)) return 'orden';
+  if (!/\?/.test(s) && niega(s) && DE_CUALQUIERA.test(s) && DISPARA.some(([r]) => r.test(s))) return 'orden';
   if (/\?|^(quien|qui |cuant|quant|cuando|quan|que |donde|on |who|how|when|what|which|cual)/.test(s)) return 'pregunta';
   return 'nota';
 }
@@ -17,7 +43,7 @@ export function intencion(texto) {
 // ── Órdenes: qué la dispara, qué comprueba y qué hace ───────────────────────────────────────
 const DISPARA = [
   [/valor|tasaci|preu del|worth|valuation/, 'valora', L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'), L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already')],
-  [/no (me |em )?(contest|respon|dig)|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
+  [/no (me |em )?(contest|respon|dig)|no (escribe|escriu)\b|(nadie|ningu|ningun\w* \w+) (me |em |no )*(contest|respon)|(dej|deix)\w+ de (contest|respon)|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
   [/volver a ver|verlo otra vez|repetir (la )?visita|tornar.{0,4}a veure|segunda visita|segona visita|see (it|a flat|the flat) again|second visit/, 'repite', L('Alguien quiere volver a ver un piso', 'Algú vol tornar a veure un pis', 'Someone wants to see a flat again'), L('Que el piso siga disponible', 'Que el pis segueixi disponible', 'That the flat is still available')],
   [/visita|visit|viewing/, 'visita', L('Cuentas cómo ha ido una visita', 'Expliques com ha anat una visita', 'You tell me how a visit went'), L('Que el piso tenga propietario', 'Que el pis tingui propietari', 'That the flat has an owner on file')],
 ];
@@ -28,13 +54,18 @@ const HACE = [
   [/recuerd|recorda|avis|remind|tell me/, L('Te lo pone en Hoy con un mensaje escrito', 'T’ho posa a Avui amb un missatge escrit', 'Puts it in Today with a message ready')],
   [/manda|envi|escrib|escri|prepar|send|write/, L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written')],
 ];
-const LIMITE = /(que nadie|que ningu|no|nunca|mai|nobody|never|don t|do not) (escrib|escrig|write|text|message)/;
+const NO_TOCA = L('No preparo nada: lo llevas tú', 'No preparo res: ho portes tu', 'I won’t prepare anything: it’s yours');
+const SIN_DOSSIER = L('No preparo el dossier ni lo envío', 'No preparo el dossier ni l’envio', 'I won’t prepare the dossier or send it');
+const ESCRIBIR = /\b(escrib|escrig|escriu|write|text|message)/;
 /** `clase`: la pregunta que se está contestando ya dice qué la dispara. */
 export function interpreta(texto, clase) {
   const s = llano(texto);
-  if (LIMITE.test(s))
-    return { familia: 'limite', prohibe: true, cuando: L('Cuando toque escribir a un cliente', 'Quan toqui escriure a un client', 'When it’s time to write to a client'), comprueba: L('El día y la hora', 'El dia i l’hora', 'The day and the time'), hace: L('Nada sale en ese rato: espera al siguiente momento bueno', 'No surt res en aquesta estona: espera el següent moment bo', 'Nothing goes out then: it waits for the next good moment'), excepto: [] };
+  if (CAMBIA.test(s)) return null;
+  const no = niega(s);
   const d = DISPARA.find(([r]) => r.test(s)) || DISPARA.find(([, familia]) => clase === 'visita_repetida' && familia === 'repite');
+  if (no && d) return { familia: d[1], prohibe: true, cuando: d[2], comprueba: null, hace: /dossier/.test(s) ? SIN_DOSSIER : NO_TOCA, excepto: [] };
+  if (no && ESCRIBIR.test(s))
+    return { familia: 'limite', prohibe: true, cuando: L('Cuando toque escribir a un cliente', 'Quan toqui escriure a un client', 'When it’s time to write to a client'), comprueba: L('El día y la hora', 'El dia i l’hora', 'The day and the time'), hace: L('Nada sale en ese rato: espera al siguiente momento bueno', 'No surt res en aquesta estona: espera el següent moment bo', 'Nothing goes out then: it waits for the next good moment'), excepto: [] };
   const h = HACE.find(([r]) => r.test(s));
   if (!d || !h) return null;
   return { familia: d[1], cuando: d[2], comprueba: d[3], hace: h[1], excepto: [] };
