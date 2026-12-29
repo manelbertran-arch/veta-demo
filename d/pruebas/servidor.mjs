@@ -1659,6 +1659,82 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
   return 'lo que cambia entre pintar y suscribirse se repinta';
 });
 
+/** Deja las tarjetas de alguien como preparadas por la última orden suya puesta en marcha: es lo único que se apunta a mano. */
+const laPreparo = (nombre) => python('-c', `
+import sys, uuid
+from sqlalchemy import select
+from apps.api.db import SessionLocal
+from apps.api.models.action import Action
+from apps.api.models.rule import Rule, RuleStatus
+from scripts.siembra_app import contactos
+org = uuid.UUID(sys.argv[1])
+with SessionLocal() as db:
+    quien = contactos(db, org)[sys.argv[2]]
+    orden = db.scalars(select(Rule).where(Rule.org_id == org, Rule.status == RuleStatus.ACTIVE_SUPERVISED, Rule.deactivated_at.is_(None)).order_by(Rule.created_at.desc())).first()
+    for x in db.scalars(select(Action).where(Action.org_id == org, Action.contact_id == quien)):
+        x.regla_id, x.regla_version = orden.id, orden.version
+    db.commit()`, mundo.org, nombre);
+
+// La orden que preparó un mensaje se para en otro teléfono mientras ella lo está cambiando: ni sale ni pierde lo escrito.
+prueba('para', 'agente', async (p) => {
+  const { page } = p;
+  const pide = (ruta) => page.evaluate(async (x) => (await fetch(`/api/v1/${x}`, { headers: { Authorization: `Bearer ${JSON.parse(sessionStorage.veta_v_sesion).token}` } })).json(), ruta);
+  const una = (await pide('hoy')).tarjetas.find((x) => x.editable && x.borrador && x.tipo !== 'recordatorio');
+  exige(una, 'no queda ninguna tarjeta con texto que cambiar');
+  if (una.orden_parada === undefined) return 'este servidor todavía no avisa de la orden parada';
+  const quien = una.nombre, suya = async () => (await pide('hoy')).tarjetas.find((x) => x.id === una.id);
+  const orden = async (q) => {
+    await q.va('hoy');
+    await q.va('veta');
+    await q.page.locator('.regla-fila button', { hasText: 'quiera vender' }).first().click();
+    await q.quieta();
+  };
+  const enMarcha = async () => {
+    await orden(p);
+    for (const [boton, ruta] of [['regla.vuelve', /\/reanudar$/], ['prueba.confirma', /\/confirmar$/], ['regla.prueba', /\/probar$/], ['regla.activa', /\/activar$/]])
+      igual(await p.manda(page.getByRole('button', { name: t(boton) }), ruta), 200, t(boton));
+  };
+  const delante = async () => {
+    await p.va('veta');
+    await page.waitForTimeout(10.5e3); // lo leído vale diez segundos
+    await p.va('hoy');
+    if (!(await p.texto('.piedra-quien')).includes(quien)) await page.locator('.hoy-lista .fila-toca').filter({ hasText: quien }).first().click();
+    await p.quieta();
+  };
+  const boton = (clave) => page.locator('.piedra').getByRole('button', { name: t(clave), exact: true });
+  await enMarcha();
+  laPreparo(quien);
+  igual((await suya()).orden_parada, null, 'con la orden en marcha no avisa');
+  await delante();
+  exige(await boton('piedra.abrir').count() || await boton('piedra.copiar').count(), 'con la orden en marcha no se puede enviar');
+  await boton('piedra.cambiar').click();
+  const mio = `Hola, soy Laura. Te llamo mañana y lo vemos con calma.`;
+  await page.fill('#borrador', mio);
+
+  const otro = await entra('agente'); // el otro teléfono
+  await orden(otro);
+  igual(await otro.manda(otro.page.getByRole('button', { name: t('regla.para'), exact: true }), /\/parar$/), 200, 'pararla');
+  await otro.page.context().close();
+
+  igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 409, 'guardar sin haber visto que está parada');
+  p.esperaba(409);
+  await page.locator('.piedra-parada').waitFor();
+  igual([await p.texto('.piedra-parada'), await page.inputValue('#borrador'), (await suya()).borrador], [t('piedra.parada'), mio, una.borrador], 'lo dice, no pierde lo escrito y no lo guarda');
+  await p.foto('parada-cambia');
+  await boton('piedra.dejalo').click();
+  await p.quieta();
+  igual([await boton('piedra.abrir').count(), await boton('piedra.copiar').count(), await boton('piedra.parada.cambia').count()], [0, 0, 1], 'no se puede sacar: solo cambiarlo');
+  await p.foto('parada-lista');
+  await boton('piedra.parada.cambia').click();
+  await page.fill('#borrador', mio);
+  igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 200, 'guardar habiéndolo leído');
+  const luegoDe = await suya();
+  igual([luegoDe.borrador, luegoDe.orden_parada, await page.locator('.piedra-parada').count()], [mio, null, 0], 'con su texto ya puede salir');
+  exige(await boton('piedra.abrir').count() || await boton('piedra.copiar').count(), 'con su texto sigue sin poder enviarse');
+  await p.foto('parada-suya');
+  return `la paran en otro teléfono mientras escribe a ${quien}: no se guarda ni sale hasta que lo lee, y no pierde lo escrito`;
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
 const sesiones = {};
