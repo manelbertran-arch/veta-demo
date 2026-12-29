@@ -43,7 +43,8 @@ const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(
 
 // ── El mundo: migraciones, siembra y servidor ────────────────────────────────────────────────
 python('-m', 'alembic', 'upgrade', 'head');
-const mundo = siembra(`p${Date.now().toString(36)}`);
+const oficinaNueva = () => siembra(`p${Date.now().toString(36)}`);
+let mundo = oficinaNueva();
 const base = () => siembra('lee', mundo.org); // lo que la base guarda AHORA
 
 const puerto = await new Promise((ya) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ya(port)); }); });
@@ -2186,12 +2187,15 @@ const solo = process.argv.slice(2);
 const tieneCartera = (await fetch(new URL('/api/v1/operaciones', URL_APP))).status !== 404;
 if (!tieneCartera && !solo.length) console.log(`– ${CARTERA.join(', ')}: este servidor no tiene esas rutas y no se prueban`);
 let mal = 0;
+let usada = false; // las de siempre reparten clientes y olvidan a alguno: la cartera empieza con otra oficina, recién sembrada
 for (const { capacidad, papel, hace } of PRUEBAS) {
   if (solo.length && !solo.includes(capacidad)) continue;
   const deCartera = CARTERA.includes(capacidad);
   if (deCartera && !tieneCartera && !solo.length) continue;
   let p;
   try {
+    if (deCartera && usada) mundo = oficinaNueva();
+    usada = !deCartera;
     exige(!deCartera || tieneCartera, 'este servidor no tiene las rutas de la cartera');
     p = deCartera ? await entraEnCartera(papel) : sesiones[papel] ||= await entra(papel);
     exige(deCartera || CAPACIDADES.find((c) => c.id === capacidad)?.estado === 'funciona', 'no está marcada como «funciona»');
