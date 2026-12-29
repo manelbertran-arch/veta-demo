@@ -19,19 +19,19 @@ import { Falta } from './pantallas/falta.js';
 import { HoyDireccion } from './pantallas/direccion.js';
 import { Pisos, Visitas, Operaciones } from './pantallas/pisos.js';
 import { Piso } from './pantallas/piso.js';
-import { Apunta } from './pantallas/apunta.js';
+import { Apunta, Empieza } from './pantallas/apunta.js';
 import { PisoNuevo } from './pantallas/alta.js';
 
 const deClientes = { clientes: Clientes, cliente: Ficha, chat: Chat };
 const comunes = { veta: Veta, regla: Regla, habla: Habla, cuenta: Cuenta, ...(FUNCIONAL ? { falta: Falta } : {}) };
 const PANTALLAS = {
-  agente: { hoy: Hoy, ...deClientes, ...(puede('pisos') ? { pisos: Pisos, visitas: Visitas, operaciones: Operaciones, piso: Piso, alta: PisoNuevo, apunta: Apunta } : {}), ...comunes },
+  agente: { hoy: Hoy, ...deClientes, ...(puede('pisos') ? { pisos: Pisos, visitas: Visitas, operaciones: Operaciones, piso: Piso, alta: PisoNuevo, apunta: Apunta, empieza: Empieza } : {}), ...comunes },
   // Dirección abre lo suyo y lo que no lleva nadie. No hay pantallas por persona.
   direccion: { hoy: HoyDireccion, ...deClientes, ...(puede('operaciones_oficina') ? { operaciones: Operaciones } : {}), ...comunes },
 };
 const pestanas = (cartera) => [['hoy', 'hoy'], ...cartera, ['clientes', 'clientes'], ['veta', null]];
 const MENU = { agente: pestanas(puede('pisos') ? [['pisos', 'casa']] : []), direccion: pestanas(puede('operaciones_oficina') ? [['operaciones', 'llave']] : []) };
-const PADRE = { cliente: 'clientes', chat: 'clientes', regla: 'veta', cuenta: 'hoy', falta: 'veta', piso: 'pisos', alta: 'pisos', apunta: 'pisos' };
+const PADRE = { cliente: 'clientes', chat: 'clientes', regla: 'veta', cuenta: 'hoy', falta: 'veta', piso: 'pisos', alta: 'pisos', apunta: 'pisos', empieza: 'pisos' };
 const LISTAS = { cliente: Clientes, chat: Clientes, clientes: Clientes };
 
 function usaAncha() {

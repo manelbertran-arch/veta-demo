@@ -293,3 +293,47 @@ button:active>.foto img{transform:scale(1.03)}
 .une-frase{display:block;width:100%;text-align:left}
 .hoja-visita .busca{margin:8px 0 16px}
 @media (max-width:979px){.une-ya,.une-propuesta{align-items:start}.une-ya .une-separa,.une-propuesta i{margin-top:8px}.une-sola{align-items:center}.une-sola .une-separa{margin:0}}
+
+/* El camino que se toca: lo hecho en oro, lo de ahora en azul y el que viene, señalado */
+.camino-toca-paso{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:2px -4px 0}
+.camino-toca-paso button{position:relative;display:grid;justify-items:center;align-content:start;gap:7px;min-height:72px;padding:4px 0 0;color:var(--tinta-2);text-align:center}
+.camino-toca-paso button+button::before{content:"";position:absolute;top:24px;right:50%;width:100%;height:4px;background:var(--capa-2)}
+.camino-toca-paso .hecho+button::before{background:var(--oro-claro)}
+.camino-toca-paso i{position:relative;z-index:1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--capa-2);font:600 1rem/1 var(--titular);box-shadow:0 0 0 4px var(--fondo)}
+.camino-toca-paso .hecho i{background:var(--oro-claro);color:#171B24}
+.camino-toca-paso .ahora i{background:var(--accion);color:var(--accion-tinta)}
+.camino-toca-paso .sigue i{background:var(--accion-velo);color:var(--accion)}
+.camino-toca-paso em{font-style:normal;font-size:min(.7941rem,3.5vw);font-weight:500}
+.camino-toca-paso .ahora{color:var(--tinta)}.camino-toca-paso .ahora em{font-weight:700}
+.camino-toca-paso .sigue{color:var(--accion)}.camino-toca-paso .sigue em{font-weight:600}
+.mueve h3,.visita-hoja h3{margin:20px 0 10px;font-size:1.0588rem}
+.mueve .dias{margin-bottom:0}
+.mueve-falta{display:flex;flex-wrap:wrap;gap:8px}
+.mueve-falta button{min-height:46px;padding:8px 16px;border-radius:23px;background:var(--capa);font-weight:600;font-size:.9412rem}
+.mueve-falta [aria-pressed=true]{background:var(--accion);color:var(--accion-tinta)}
+.mueve input{height:auto;min-height:52px;margin:10px 0 18px;padding:12px 18px;border-radius:16px;background:var(--capa)}
+.mueve input:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--accion)}
+.mueve input::placeholder{color:var(--tinta-3);opacity:1}
+.alta .alta-tipos.empieza-tipo,.empieza-tipo{grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));margin-bottom:12px}
+.empieza-tipo button{min-height:120px;font-size:1rem}
+
+/* Traer un fichero: tocarlo, ver qué pasará y aceptarlo */
+.trae-caja{display:grid;justify-items:center;align-content:center;gap:6px;width:100%;min-height:290px;margin-top:22px;padding:24px;border-radius:30px;background:var(--accion-velo);text-align:center}
+.trae-caja .redondo{width:84px;height:84px;margin-bottom:12px;background:var(--accion);color:var(--accion-tinta)}
+.trae-caja strong{font:600 1.2941rem/1.2 var(--titular)}
+.trae-caja em{font-style:normal;color:var(--tinta-2)}
+.trae-nombre{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--tinta-2);overflow-wrap:anywhere}
+.trae-nombre .icono{flex:none}
+.trae-cifras{display:flex;flex-wrap:wrap;gap:16px 34px;margin:26px 0 10px}
+.trae-cifras b{display:block;font:600 3.5rem/1 var(--titular);letter-spacing:-.04em;color:var(--accion)}
+.trae-cifras .mal b{color:var(--mal)}
+.trae-cifras span{color:var(--tinta-2)}
+.trae-mal{margin:26px 0 10px;font:600 1.4118rem/1.3 var(--titular)}
+.trae-cifras .nada b{color:var(--tinta-3)}
+.trae h2{margin:26px 0 2px}
+.trae-nada{margin-bottom:18px;color:var(--tinta-2)}
+.trae-lineas{display:grid;gap:16px}
+.trae-lineas li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.trae-lineas li>b{display:grid;place-items:center;min-width:44px;min-height:44px;padding:4px 8px;border-radius:14px;background:var(--capa);color:var(--mal);font-family:var(--titular)}
+.trae-lineas li>div{padding-top:10px}
+.trae-mas{margin-top:16px;color:var(--tinta-2)}

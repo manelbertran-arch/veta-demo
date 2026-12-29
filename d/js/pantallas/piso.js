@@ -8,8 +8,9 @@ import { ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { usaSubidas, sube, quitaSubida } from '../nucleo/fotos.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cargando, Tropiezo, Barra, Opciones } from '../piezas/comunes.js';
-import { Foto, VisitaFoto, Pasos, chapaDe } from '../piezas/pisos.js';
+import { Foto, VisitaFoto, chapaDe } from '../piezas/pisos.js';
 import { abreVisita } from '../piezas/visita.js';
+import { CaminoToca, alDia } from '../piezas/operacion.js';
 import { Gente } from '../piezas/une.js';
 import { usaCamara } from '../piezas/camara.js';
 
@@ -35,6 +36,7 @@ function Ficha({ p }) {
   };
   const masFotos = () => abreHoja({ titulo: t('foto.fotos'), cuerpo: html`<${Opciones} de=${[{ titulo: t('foto.hacer'), icono: 'camara', hace: camara.camara }, { titulo: t('foto.elegir'), icono: 'galeria', hace: camara.galeria }]} />` });
   const visitas = quedan(p.visitas);
+  const operacion = alDia(p.operacion);
   const rasgos = RASGOS.filter(([k]) => p.rasgos[k]);
   const chapa = p.estado === 'sin_fotos' && !p.visita && !p.sin_dia ? null : chapaDe(p);
   const nombre = html`<span>${chapa && html`<span class="chapa">${chapa}</span>`}<h1>${p.nombre}</h1>${p.zona && !p.nombre.includes(p.zona) && html`<em>${p.zona}</em>`}</span>`;
@@ -53,7 +55,7 @@ function Ficha({ p }) {
       <button type="button" onClick=${masFotos}><${Icono} de="camara" /><span>${t('foto.fotos')}</span></button>
       <button type="button" onClick=${() => ve('alta', p.id)}><${Icono} de="lapiz" /><span>${t('alta.editar')}</span></button></nav>
     ${!!rasgos.length && html`<ul class="rasgos">${rasgos.map(([k, icono, dice]) => html`<li key=${k}><${Icono} de=${icono} tam="26" /><span>${dice(p.rasgos[k])}</span></li>`)}</ul>`}
-    ${p.operacion && html`<section class="tramo"><h2>${t('piso.camino')}</h2><${Pasos} paso=${p.operacion.paso} nombres /></section>`}
+    ${operacion && html`<section class="tramo"><h2>${t('piso.camino')}</h2><${CaminoToca} o=${operacion} />${operacion.sigue && html`<p class="sigue-esto">${operacion.sigue}</p>`}</section>`}
     ${!!visitas.length && html`<section class="tramo"><h2>${t('cartera.visitas')}</h2><div class="agenda">${visitas.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} alTocar=${abreVisita} />`)}</div></section>`}
     <${Gente} p=${p} />
   </div>`;

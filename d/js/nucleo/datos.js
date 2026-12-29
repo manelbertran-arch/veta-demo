@@ -74,6 +74,8 @@ const memoria = new Map(); // ruta → { datos, error, pidiendo, cuando }
 const FRESCO = 10e3; // lo que pasa de aquí se vuelve a pedir al abrir una pantalla o volver a la app
 const oyentes = new Set();
 const suena = () => oyentes.forEach((f) => f());
+/** Lo que se lee no ha cambiado, pero sí cómo se enseña. */
+export const repinta = suena;
 
 // Lo que ya no está o ahora lleva otra persona: ni se sigue enseñando lo que se guardó, ni se vuelve a pedir si nadie lo tiene delante.
 const perdida = (error) => [403, 404].includes(error?.status);

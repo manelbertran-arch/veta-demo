@@ -8,10 +8,11 @@ import { Cabecera, Cargando, Tropiezo, Vacio, Avatar, Boton } from '../piezas/co
 import { Foto, PisoFoto, PorTandas, VisitaFoto, OperacionFoto, CercaDeFirma, Camino, TRAMOS } from '../piezas/pisos.js';
 import { Tira } from '../piezas/elige.js';
 import { abreVisita } from '../piezas/visita.js';
+import { abreOperacion, alDia } from '../piezas/operacion.js';
 
 const VISTAS = [['pisos', 'casa'], ['visitas', 'calendario'], ['operaciones', 'llave']];
 /** Lo que se puede añadir en cada una: siempre con el mismo «+» y en el mismo sitio. */
-const ANADE = { pisos: () => ve('alta'), visitas: () => ve('apunta') };
+const ANADE = { pisos: () => ve('alta'), visitas: () => ve('apunta'), operaciones: () => ve('empieza') };
 const Marco = ({ de, clase = '', children }) => html`<div class=${`pagina cartera ${clase}`}><${Cabecera} titulo=${t(`cartera.${de}`)} mas=${ANADE[de] && [t(`${de}.anade`), ANADE[de]]} />
   <nav class="tramos" aria-label=${t('cartera.titulo')}>${VISTAS.map(([v, icono]) => html`<button type="button" key=${v} aria-current=${v === de ? 'page' : null} onClick=${() => ve(v)}><${Icono} de=${icono} tam="19" /><span>${t(`cartera.${v}`)}</span></button>`)}</nav>
   ${children}</div>`;
@@ -60,13 +61,13 @@ export function Operaciones() {
   const direccion = usaEstado().sesion?.yo.papel === 'direccion';
   const x = usaDatos('operaciones');
   if (direccion) return html`<${DeOficina} x=${x} />`;
-  const todas = x.datos?.operaciones || [];
+  const todas = (x.datos?.operaciones || []).map(alDia);
   const primera = todas.find((o) => o.paso >= 4);
   const cuentas = TRAMOS.map((n) => todas.filter((o) => o.paso === n).length);
   return html`<${Marco} de="operaciones">${mal(x) || !todas.length && html`<${Nada} de="operaciones" icono="llave" />` || html`<${Camino} cuentas=${cuentas} />
-    ${primera && html`<section class="tramo"><h2>${t('operaciones.cerca')}</h2><${CercaDeFirma} o=${primera} a="cliente" /></section>`}
+    ${primera && html`<section class="tramo"><h2>${t('operaciones.cerca')}</h2><${CercaDeFirma} o=${primera} alTocar=${abreOperacion} /></section>`}
     ${[...TRAMOS].reverse().map((n) => {
       const suyas = todas.filter((o) => o.paso === n && o !== primera);
-      return !!suyas.length && html`<section class="tramo" key=${n}><h2>${t(`camino.${n}`)} <span class="cuantas">${suyas.length}</span></h2><div class="tira estante">${suyas.map((o) => html`<${OperacionFoto} key=${o.id} o=${o} />`)}</div></section>`;
+      return !!suyas.length && html`<section class="tramo" key=${n}><h2>${t(`camino.${n}`)} <span class="cuantas">${suyas.length}</span></h2><div class="tira estante">${suyas.map((o) => html`<${OperacionFoto} key=${o.id} o=${o} alTocar=${abreOperacion} />`)}</div></section>`;
     })}`}<//>`;
 }

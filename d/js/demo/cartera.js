@@ -192,7 +192,7 @@ export function rutasCartera({ m, suyos, falla }) {
 
     ['GET', 'operaciones', (_, __, s) => (s.sesion?.yo.papel === 'direccion' ? c().oficina : { operaciones: c().operaciones.map(conPiso) })],
     ['POST', 'operaciones', (_, x) => {
-      if (!elPiso(x.piso).uniones.some((u) => u.cliente === x.cliente)) throw noEsta();
+      elPiso(x.piso);
       const o = { id: nuevo('o'), cliente: x.cliente, piso: x.piso, tipo: x.tipo, paso: 1, sigue: null, version: 1, pasos: [] };
       c().operaciones.unshift(o);
       return conPiso(o);

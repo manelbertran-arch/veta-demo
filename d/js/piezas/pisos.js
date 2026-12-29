@@ -85,13 +85,13 @@ export const VisitaFoto = ({ v, clase = '', a = 'cliente', alTocar }) => html`<b
   ${v.fecha && html`<span class="chapa chapa-visita"><${Icono} de="calendario" tam="15" />${alta(dia(v.fecha))}</span>`}</button>`;
 
 /** Una operación en su estante: la foto, quién es y lo único que falta. */
-export const OperacionFoto = ({ o, clase = '' }) => html`<button type="button" class=${`operacion ${clase}`} onClick=${() => ve('cliente', o.cliente)}>
+export const OperacionFoto = ({ o, clase = '', alTocar }) => html`<button type="button" class=${`operacion ${clase}`} onClick=${() => alTocar(o)}>
   <${Foto} de=${o.piso.foto}><span class="foto-pie"><${Avatar} nombre=${o.nombre} tam="44" /></span><//>
   <span class="chapa">${t(o.tipo === 'venta' ? 'operaciones.vende' : 'operaciones.compra')}</span>
   <span class="operacion-pie"><strong>${o.nombre || t('sin_nombre')}</strong>${o.sigue && html`<em>${o.sigue}</em>`}</span></button>`;
 
 /** La que está más cerca de la firma, con su camino entero. */
-export const CercaDeFirma = ({ o, a = 'operaciones' }) => html`<button type="button" class="firma" onClick=${() => (a === 'operaciones' ? ve('operaciones') : ve('cliente', o.cliente))}>
+export const CercaDeFirma = ({ o, alTocar }) => html`<button type="button" class="firma" onClick=${() => (alTocar ? alTocar(o) : ve('operaciones'))}>
   <${Foto} de=${o.piso.foto}><span class="foto-pie"><span><strong>${o.piso.nombre}</strong><em>${junto(o.nombre || t('sin_nombre'), o.sigue)}</em></span><${Avatar} nombre=${o.nombre} tam="48" /></span><//>
   <${Pasos} paso=${o.paso} nombres /></button>`;
 
