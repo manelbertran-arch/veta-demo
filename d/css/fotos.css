@@ -46,7 +46,7 @@ button:active>.foto img{transform:scale(1.03)}
 .visita-foto .foto::before{content:"";grid-area:1/1;aspect-ratio:16/9}
 .visita-foto .foto img{position:absolute;inset:0}
 .visita-foto .foto-pie{position:relative;grid-area:1/1;align-self:end}
-.visita-foto .foto-sin>.icono{position:absolute;inset:0;margin:auto;opacity:.4}
+.visita-foto .foto-sin>.icono{position:absolute;top:18px;right:18px}
 .visita-grande .foto::before{aspect-ratio:5/4}
 .visita-hora{display:block;font:600 2.3529rem/1 var(--titular);letter-spacing:-.03em;margin-bottom:7px}
 .visita-grande .visita-hora{font-size:4rem}
@@ -74,7 +74,7 @@ button:active>.foto img{transform:scale(1.03)}
 .sin-apuntar{margin:14px 0 0;color:var(--tinta-2)}
 .camino-toca{display:block;width:100%;text-align:center}
 .cuantas{color:var(--tinta-3);font-weight:500;margin-left:4px}
-.estante>*{width:min(9.65rem,78vw);text-align:left}
+.estante>*{width:min(9.65rem,78vw);text-align:left;align-self:start}
 .operacion,.retrato{position:relative;display:block}
 .operacion .foto,.retrato .foto{aspect-ratio:1}
 .operacion-pie{display:block;padding:10px 2px 0}
@@ -248,7 +248,7 @@ button:active>.foto img{transform:scale(1.03)}
 .hueco{display:grid;align-content:start;justify-items:center;gap:8px;color:var(--tinta-2);font-size:.9118rem;font-weight:600;line-height:1.2;text-align:center}
 .hueco-caja{display:grid;place-items:center;width:100%;height:96px;border-radius:22px;background:var(--capa);overflow:hidden;transition:box-shadow .2s,background .2s}
 .hueco-caja .foto{width:100%;height:100%;border-radius:0}
-.hueco-pie{max-width:100%;overflow-wrap:anywhere}
+.hueco-pie{max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .hueco.lleno{color:var(--tinta)}
 .hueco[aria-current]{color:var(--accion)}
 .hueco[aria-current] .hueco-caja{background:var(--accion-velo);box-shadow:inset 0 0 0 2.5px var(--accion)}

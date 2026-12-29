@@ -374,5 +374,7 @@ select.habla-piso,input[type=date].habla-piso{width:100%;border-width:0 0 1.5px;
   .ficha-gestos,.ficha-gestos.uno,.ficha-gestos.dos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
   .ficha-gestos button,.ficha-gestos.uno button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 8px;border-radius:22px;font-size:0.8529rem;white-space:nowrap}
   .ficha-gestos .icono{width:19px;height:19px}
+  .ficha-gestos.cuatro{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.2rem,1fr));gap:6px}
+  .ficha-gestos.cuatro button{flex-direction:column;gap:1px;padding:3px 0;border-radius:16px}
 }
 .entrada-hebra path{fill:none;stroke:var(--oro-claro);stroke-width:1.25;vector-effect:non-scaling-stroke;animation:traza-abajo 1.6s .2s var(--curva) backwards}

@@ -2,8 +2,9 @@
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, tn, diaDeTira, diasHasta, hora as horaDe } from '../nucleo/texto.js';
 import { usaDatos, quedan } from '../nucleo/datos.js';
+import { ve } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Avatar, Cargando, Tropiezo } from './comunes.js';
+import { Avatar, Boton, Cargando, Tropiezo } from './comunes.js';
 import { Foto, PorTandas } from './pisos.js';
 
 const llano = (s) => (typeof s === 'string' ? s : '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -51,7 +52,7 @@ export function EligePiso({ antes = [], quita = [], elegido, alElegir }) {
   const pisos = todos.filter((p) => llano(`${p.nombre} ${p.zona || ''}`).includes(llano(q.trim()))).sort((a, b) => vale(a) - vale(b));
   return html`${todos.length > SOBRAN && html`<${Buscador} q=${q} pon=${pon} rotulo=${t('elige.busca_piso')} />`}
     <div class="mosaico elige-pisos"><${PorTandas} de=${pisos}>${(p) => html`<button type="button" class="piso" key=${p.id} aria-pressed=${p.id === elegido} onClick=${() => alElegir(p)}><${Foto} de=${p.foto}><span class="foto-pie"><strong>${p.nombre}</strong></span><//></button>`}<//></div>
-    ${!pisos.length && html`<p class="elige-nada">${t(todos.length ? 'elige.ninguno' : 'pisos.nada')}</p>`}`;
+    ${!pisos.length && html`<p class="elige-nada">${t(todos.length ? 'elige.ninguno' : 'pisos.nada')}</p>${!todos.length && html`<${Boton} tipo="suave" icono="anade" onClick=${() => ve('alta')}>${t('pisos.anade')}<//>`}`}`;
 }
 
 const HORAS = Array.from({ length: 14 }, (_, i) => String(i + 8).padStart(2, '0'));
