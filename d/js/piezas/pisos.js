@@ -1,11 +1,14 @@
 // Lo que se mira en vez de leerse: la foto del piso, las caras y el camino hasta la firma.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t, dia, hora } from '../nucleo/texto.js';
+import { t, tn, dia, hora } from '../nucleo/texto.js';
 import { demostracion, usaDatos, guardado, traeFoto, fotoGuardada } from '../nucleo/datos.js';
 import { puede, RAIZ } from '../nucleo/version.js';
 import { ve } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar } from './comunes.js';
+
+/** Cero no es «no consta»: es un estudio. */
+export const habitaciones = (n) => (n ? tn('piso.hab', n) : t('piso.estudio'));
 
 export const TRAMOS = [1, 2, 3, 4, 5];
 /** El piso del que se habla con ese cliente, si se sabe. */

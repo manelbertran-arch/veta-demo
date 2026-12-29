@@ -178,6 +178,7 @@ export default {
   'pisos.nada_que': ['Aquí saldrán en foto, con quién los vende y a quién le interesan.', 'Aquí sortiran en foto, amb qui els ven i a qui interessen.', 'They’ll show here in photos, with who is selling and who is interested.'],
   'operaciones.nada': ['Todavía no hay operaciones', 'Encara no hi ha operacions', 'No deals yet'],
   'operaciones.nada_que': ['Aquí verás por dónde va cada una y qué falta para firmar.', 'Aquí veuràs per on va cada una i què falta per signar.', 'You’ll see where each one stands and what is missing to sign.'],
+  'piso.estudio': ['Estudio', 'Estudi', 'Studio'],
   'piso.hab_1': ['1 habitación', '1 habitació', '1 bedroom'],
   'piso.hab_n': ['{n} habitaciones', '{n} habitacions', '{n} bedrooms'],
   'piso.sin_fotos': ['Faltan las fotos', 'Falten les fotos', 'No photos yet'],

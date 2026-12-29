@@ -647,6 +647,18 @@ await apartado(15, 'la ficha del piso: las fotos se pasan, se añaden, se quitan
   await p.locator('.aviso button').click();
   await p.waitForTimeout(150);
   cierto((await pideA(p, 'pisos/sants')).rasgos.luz == null, 'deshacer no quita el cambio');
+  // Cero habitaciones es un estudio, y no es lo mismo que no saberlo.
+  await va('alta-sants');
+  const menos = p.getByRole('button', { name: T('alta.menos') }), pone = () => p.locator('.pon-numero b').innerText();
+  for (let i = 0; i < previo.rasgos.hab; i++) await menos.click();
+  cierto((await pone()).startsWith('0') && await p.locator('.alta-linea', { hasText: T('piso.estudio') }).count() === 1, 'a cero habitaciones no lo llama estudio');
+  await p.locator('.piedra-accion .boton').click();
+  await p.waitForSelector('.piso-pagina');
+  cierto((await pideA(p, 'pisos/sants')).rasgos.hab === 0 && (await p.locator('.rasgos').innerText()).includes(T('piso.estudio')), 'un estudio no se guarda o no se dice');
+  await va('alta-sants');
+  await menos.click();
+  cierto((await pone()).startsWith('–') && await menos.isDisabled(), 'por debajo de cero no queda sin apuntar');
+  await va('piso-sants');
   // Con una operación abierta no se retira; sin ella, sí, y se puede deshacer.
   await va('alta-sants');
   await p.locator('.alta-aparte').click();

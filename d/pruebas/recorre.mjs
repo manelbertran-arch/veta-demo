@@ -552,6 +552,12 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   await espera('POST pisos/p2/fotos', 3);
   cierto(pisos[1].fotos.length === 2, `${donde}: la foto que falló no se vuelve a subir`);
 
+  // Al editar, si el servidor no dice la dirección, se ve el nombre y no se toca: el nombre que le da la oficina no es una calle.
+  await ve('alta-p1');
+  cierto(await p.locator('#alta-calle').count() === 0 && (await p.locator('.alta').innerText()).includes(pisos[0].nombre), `${donde}: al editar pone el nombre del piso como si fuera su dirección`);
+  await p.getByRole('button', { name: textos['piso.terraza'][0] }).click(); await p.locator('.piedra-accion .boton-principal').click();
+  igual((await espera('PATCH pisos/p1')).cuerpo, { terraza: true }, 'editar');
+
   // De quién es: con el mensaje de la propuesta. Deshacer la separa.
   await ve('piso-p1'); await p.locator('.une-propuesta').first().click();
   igual((await espera('POST pisos/p1/uniones')).cuerpo, { cliente: ids()[0].cliente, mensaje: 'm9', papel: 'vende' }, 'de quién es');

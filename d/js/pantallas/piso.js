@@ -1,6 +1,6 @@
 // Un piso: sus fotos, por dónde va, quién lo mira y de quién es. Todo se cambia desde aquí.
 import { html, useState, useRef } from '../vendor/preact-htm.js';
-import { t, tn } from '../nucleo/texto.js';
+import { t } from '../nucleo/texto.js';
 import { usaDatos, pide, quita, quedan } from '../nucleo/datos.js';
 import { rutaFoto } from '../nucleo/real.js';
 import { FUNCIONAL } from '../nucleo/version.js';
@@ -8,13 +8,13 @@ import { ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { usaSubidas, sube, quitaSubida } from '../nucleo/fotos.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cargando, Tropiezo, Barra, Opciones } from '../piezas/comunes.js';
-import { Foto, VisitaFoto, chapaDe } from '../piezas/pisos.js';
+import { Foto, VisitaFoto, chapaDe, habitaciones } from '../piezas/pisos.js';
 import { abreVisita } from '../piezas/visita.js';
 import { CaminoToca, alDia } from '../piezas/operacion.js';
 import { Gente } from '../piezas/une.js';
 import { usaCamara } from '../piezas/camara.js';
 
-const RASGOS = [['hab', 'cama', (n) => tn('piso.hab', n)], ['metros', 'plano', (n) => `${n} m²`], ['terraza', 'terraza', () => t('piso.terraza')], ['ascensor', 'ascensor', () => t('piso.ascensor')], ['luz', 'hoy', () => t('piso.luz')]];
+const RASGOS = [['hab', 'cama', habitaciones], ['metros', 'plano', (n) => `${n} m²`], ['terraza', 'terraza', () => t('piso.terraza')], ['ascensor', 'ascensor', () => t('piso.ascensor')], ['luz', 'hoy', () => t('piso.luz')]];
 export function Piso({ id }) {
   const x = usaDatos(`pisos/${encodeURIComponent(id)}`);
   if (!x.datos) return html`<div class="pagina"><${Barra} padre="pisos" />${x.cargando ? html`<${Cargando} filas="2" />` : html`<${Tropiezo} ...${x} />`}</div>`;
@@ -37,7 +37,7 @@ function Ficha({ p }) {
   const masFotos = () => abreHoja({ titulo: t('foto.fotos'), cuerpo: html`<${Opciones} de=${[{ titulo: t('foto.hacer'), icono: 'camara', hace: camara.camara }, { titulo: t('foto.elegir'), icono: 'galeria', hace: camara.galeria }]} />` });
   const visitas = quedan(p.visitas);
   const operacion = alDia(p.operacion);
-  const rasgos = RASGOS.filter(([k]) => p.rasgos[k]);
+  const rasgos = RASGOS.filter(([k]) => p.rasgos[k] || p.rasgos[k] === 0);
   const chapa = p.estado === 'sin_fotos' && !p.visita && !p.sin_dia ? null : chapaDe(p);
   const nombre = html`<span>${chapa && html`<span class="chapa">${chapa}</span>`}<h1>${p.nombre}</h1>${p.zona && !p.nombre.includes(p.zona) && html`<em>${p.zona}</em>`}</span>`;
 
