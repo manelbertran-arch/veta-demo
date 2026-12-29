@@ -42,6 +42,24 @@ export const estado = {
   hoja: null,
 };
 
+// ── Haber salido a WhatsApp ────────────────────────────────────────────────────────────
+// Por tarjeta: hasta dónde había leído al pulsar (`visto`, que solo entiende el servidor) y si cambió el mensaje.
+// Va en el teléfono y no en la sesión: mientras se escribe en WhatsApp, el sistema puede cerrar la app.
+const CLAVE_SALIDAS = 'veta_v_salidas';
+let salidas = (local && lee(local, CLAVE_SALIDAS)) || {};
+const conSalidas = (xs) => {
+  salidas = Object.fromEntries(xs.slice(-20)); // las que se quedaron sin contestar no se amontonan
+  if (local) guarda(local, CLAVE_SALIDAS, xs.length ? salidas : null);
+};
+const otras = (id) => Object.entries(salidas).filter(([x]) => x !== id);
+export const salida = {
+  de: (id) => salidas[id] || null,
+  ultima: () => Object.keys(salidas).pop() || null,
+  pon: (id, x) => conSalidas([...otras(id), [id, x]]),
+  quita: (id) => conSalidas(otras(id)),
+  olvida: () => conSalidas([]),
+};
+
 const oyentes = new Set();
 let version = 0;
 export function cambia(trozo) {

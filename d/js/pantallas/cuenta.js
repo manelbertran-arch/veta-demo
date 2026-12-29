@@ -3,7 +3,7 @@ import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, hace, porQue, IDIOMAS } from '../nucleo/texto.js';
 import { usaDatos, pide, refresca, demostracion, olvidaTodo } from '../nucleo/datos.js';
 import { puede, FUNCIONAL, OTRA } from '../nucleo/version.js';
-import { usaEstado, cambia, avisa, estado, ve } from '../nucleo/estado.js';
+import { usaEstado, cambia, avisa, estado, ve, salida } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Elige, Grupo } from '../piezas/comunes.js';
 import { Vendra, VetaPorVenir, cuentas } from '../piezas/vendra.js';
@@ -43,6 +43,7 @@ export function Cuenta() {
   const sale = async () => {
     try { await pide('POST', 'sesion/salir'); } catch { /* se sale igual */ }
     olvidaTodo();
+    salida.olvida();
     cambia({ sesion: null });
     location.replace('#');
   };

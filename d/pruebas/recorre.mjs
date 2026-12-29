@@ -241,6 +241,56 @@ if (toca('red')) for (const papel of ['agente', 'direccion']) await sinCaer(`por
   await p.locator('.cuenta-pie .boton').last().click().catch(() => {});
   await ctx.close();
 });
+// Al salir a WhatsApp se guarda lo que tenía delante; al decir «enviado» se manda eso, y solo si salió por el enlace.
+if (toca('red')) await sinCaer('salir y volver', async () => {
+  const donde = 'salir y volver';
+  const RARO = ' Zm9v+/=\u00a0«1» '; // no se lee, no se recorta: vuelve igual
+  for (const [caso, { primero, luego = 'otro', haz = async () => {}, sinTelefono, manda }] of Object.entries({
+    'la app sigue abierta y Hoy se ha releído': { primero: RARO, manda: { visto_hasta: RARO } },
+    'el teléfono cerró la app': { primero: RARO, haz: async ({ cierra }) => cierra(), manda: { visto_hasta: RARO } },
+    'dijo que aún no y volvió a salir': { primero: RARO, luego: 'el nuevo', haz: async ({ p, sal, di }) => { await di('piedra.aun_no'); await sal(); }, manda: { visto_hasta: 'el nuevo' } },
+    'el servidor no lo sabe': { primero: null, luego: 'el nuevo', manda: null },
+    'un servidor de antes': { primero: undefined, luego: undefined, manda: null },
+    'sin teléfono, copiado': { primero: RARO, sinTelefono: true, manda: null },
+  })) {
+    reinicia();
+    let sesion = null, visto = primero, enviado, vales = 0;
+    const con = (x) => x && (visto === undefined ? x : { ...x, visto_hasta: visto });
+    const api = async (ruta) => {
+      const q = ruta.request(), camino = q.url().split('/api/v1/')[1];
+      if (camino.endsWith('/enviado')) enviado = q.postDataJSON();
+      if (camino.endsWith('wa-link')) { vales += 1; return sinTelefono ? ruta.fulfill({ status: 409, json: { error: { codigo: 'conflicto', mensaje: 'x', motivo: 'sin_telefono' } } }) : ruta.fulfill({ json: { abrir: casa.url, vale: 'x' } }); }
+      const d = camino === 'sesion' ? (sesion = atiende('POST', 'sesion', { papel: 'agente' }, { idioma: 'es' })) : atiende(q.method(), camino, q.postDataJSON(), { idioma: 'es', sesion });
+      await ruta.fulfill({ json: d.tarjetas ? { ...d, tarjetas: d.tarjetas.map(con) } : d.toca ? { ...d, toca: con(d.toca) } : d });
+    };
+    const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
+    if (sinTelefono) { p.removeAllListeners('console'); await ctx.grantPermissions(['clipboard-read', 'clipboard-write']); }
+    const entra = async () => { await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien'); };
+    const di = (k) => p.getByRole('button', { name: textos[k][0], exact: true }).click();
+    const relee = async () => { const r = p.waitForResponse(/\/api\/v1\/hoy$/); await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/datos.js`)).refresca('hoy')); await r; await quieta(p); };
+    const sal = async () => { const v = sinTelefono ? null : p.waitForEvent('popup'); await di('piedra.abrir'); if (v) await (await v).close(); };
+    const cierra = async () => { await p.evaluate(() => sessionStorage.clear()); await p.reload(); await entra(); };
+    await entra();
+    // La segunda de la lista: al volver tiene que seguir siendo ella la que está delante.
+    await p.locator('.hoy-lista .fila-toca').first().click(); await quieta(p);
+    const quien = await p.locator('.piedra-quien strong').innerText();
+    await sal();
+    if (sinTelefono) await di('piedra.copiar');
+    await p.getByRole('button', { name: textos['piedra.si_enviado'][0], exact: true }).waitFor();
+    visto = luego; await relee();
+    await haz({ p, sal, di, cierra });
+    cierto(await p.locator('.piedra-quien strong').innerText() === quien, `${donde}, ${caso}: al volver ya no está ${quien}`);
+    await di('piedra.si_enviado');
+    await p.waitForSelector('.aviso'); await p.evaluate(() => dispatchEvent(new Event('pagehide')));
+    for (let i = 0; enviado === undefined && i < 40; i++) await p.waitForTimeout(50);
+    cierto(JSON.stringify(enviado) === JSON.stringify(manda), `${donde}, ${caso}: manda ${JSON.stringify(enviado)} y tocaba ${JSON.stringify(manda)}`);
+    await p.waitForTimeout(80);
+    cierto(!(await p.evaluate(() => localStorage.veta_v_salidas)), `${donde}, ${caso}: ya enviado, sigue guardado`);
+    cierto(vales > 0, `${donde}, ${caso}: no ha pasado por el enlace`);
+    await ctx.close();
+  }
+  bien('al volver de WhatsApp manda lo que tenía delante al salir, aunque la app se cierre');
+});
 for (const x of porRed) cierto(existe(x), `por la red ha pedido ${x}, que el servidor no tiene`);
 if (toca('red')) bien(`${porRed.size} peticiones distintas por la red, todas de rutas que existen`);
 

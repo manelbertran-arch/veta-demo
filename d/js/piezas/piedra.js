@@ -3,7 +3,7 @@ import { html, useState, useRef, useEffect, useLayoutEffect } from '../vendor/pr
 import { t, porQue } from '../nucleo/texto.js';
 import { Icono } from '../nucleo/iconos.js';
 import { pide, gesto, refresca, demostracion } from '../nucleo/datos.js';
-import { abreHoja, avisa, ve, quieto, toque } from '../nucleo/estado.js';
+import { abreHoja, avisa, ve, quieto, toque, salida } from '../nucleo/estado.js';
 import { Avatar, Boton, Cita, Opciones, primero, copiaTexto } from './comunes.js';
 import { ChatDeMentira } from './whatsapp.js';
 import { Foto, pisoDe } from './pisos.js';
@@ -21,10 +21,11 @@ export function Losa({ arriba, abajo, clase = '', cerrando }) {
 }
 
 export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
-  const [fase, ponFase] = useState('lista'); // lista · cambia · whatsapp · vuelta · aprende · cierra
+  // Si salió a WhatsApp y el teléfono cerró la app, al volver se le pregunta igual si lo envió.
+  const [fase, ponFase] = useState(() => (salida.de(tarjeta.id) ? 'vuelta' : 'lista')); // lista · cambia · whatsapp · vuelta · aprende · cierra
   const [texto, ponTexto] = useState(tarjeta.borrador);
   const [ocupada, ponOcupada] = useState(false);
-  const [cambiado, ponCambiado] = useState(false);
+  const [cambiado, ponCambiado] = useState(() => !!salida.de(tarjeta.id)?.cambiado);
   const [sinTelefono, ponSinTelefono] = useState(false); // lo dice el servidor al ir a abrir WhatsApp
   const sello = useRef(tarjeta.borrador_sello);
   const campo = useRef(null);
@@ -85,11 +86,13 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
     if (demostracion()) return ponFase('whatsapp');
     // La ventana se abre en el mismo toque: si se espera a la respuesta, el teléfono la bloquea.
     const ventana = window.open('', 'veta_wa');
+    const visto = tarjeta.visto_hasta; // lo que tiene delante al pulsar: lo que llegue después no lo ha leído
     ponOcupada(true);
     try {
       const { abrir, vale } = await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/wa-link`, { sello: sello.current });
       const f = Object.assign(document.createElement('form'), { method: 'POST', action: abrir, target: ventana ? 'veta_wa' : '_self' });
       f.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'vale', value: vale }));
+      salida.pon(tarjeta.id, { visto, cambiado }); // antes de salir: sin ventana nueva, WhatsApp ocupa el sitio de la app
       document.body.append(f);
       f.submit();
       f.remove();
@@ -105,7 +108,9 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
   };
 
   const enviado = (alcance) => termina(t('piedra.enviado', { nombre: quien }), async () => {
-    await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/enviado`);
+    const visto = salida.de(tarjeta.id)?.visto; // sin haber salido por el enlace no se sabe, y no se dice
+    await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/enviado`, visto ? { visto_hasta: visto } : undefined);
+    salida.quita(tarjeta.id);
     if (alcance) await pide('POST', `hoy/${encodeURIComponent(tarjeta.id)}/aprender`, { alcance });
   });
 
@@ -146,7 +151,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
       <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.dejalo')}<//>
       <${Boton} tipo="principal" disabled=${ocupada} onClick=${guarda}>${t('piedra.guardar')}<//></div>`,
     vuelta: html`<h3>${t('piedra.enviaste', { nombre: quien })}</h3>
-      <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => ponFase('lista')}>${t('piedra.aun_no')}<//>
+      <div class="piedra-dos"><${Boton} tipo="piedra" onClick=${() => { salida.quita(tarjeta.id); ponFase('lista'); }}>${t('piedra.aun_no')}<//>
       <${Boton} tipo="principal" icono="hecho" onClick=${() => (cambiado ? ponFase('aprende') : enviado())}>${t('piedra.si_enviado')}<//></div>`,
     aprende: html`<h3>${t('aprende.titulo')}</h3><p class="piedra-nota izquierda">${t('aprende.nota')}</p>
       <ul class="piedra-lista"><li><button type="button" onClick=${() => enviado('siempre')}>${t('aprende.siempre')}</button></li>

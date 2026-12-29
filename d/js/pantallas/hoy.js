@@ -2,7 +2,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, saludo, dia, hora, porQue, diasHasta } from '../nucleo/texto.js';
 import { usaDatos, pide, gesto, refresca } from '../nucleo/datos.js';
-import { usaEstado, quieto, avisa } from '../nucleo/estado.js';
+import { usaEstado, quieto, avisa, salida } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Cabecera, Avatar, Boton, Cita, Fila, Cargando, Tropiezo, primero } from '../piezas/comunes.js';
 import { puede } from '../nucleo/version.js';
@@ -12,7 +12,7 @@ import { usaRecados, Recados } from './recados.js';
 import { pisoDe, Foto, VisitaFoto, CercaDeFirma } from '../piezas/pisos.js';
 
 const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
-let elegida = null;
+let elegida = salida.ultima(); // si salió a escribir a alguien, al volver sigue delante
 
 /** La tarjeta que toca, a la vista y con el foco en su titular: nunca se envía sin ver a quién. */
 export const alTitular = () => requestAnimationFrame(() => {
