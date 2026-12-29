@@ -60,14 +60,24 @@ for (let i = 0; ; i++) {
 /** Un mensaje que entra ahora para lo que no mira la entrada: lo apunta la siembra, sin pasar por el webhook. */
 const llega = (nombre, texto) => siembra('llega', mundo.org, nombre, texto);
 /** Un mensaje suyo que entra en directo por el webhook de WhatsApp, firmado como lo firma Meta. El 200 llega antes de leerlo. */
-async function llegaEnDirecto(nombre, texto) {
+async function llegaEnDirecto(nombre, texto, segundo = Math.ceil) {
   const de = mundo.telefonos[nombre];
-  const mensaje = { from: de, id: `wamid.${randomUUID()}`, timestamp: String(Math.ceil(Date.now() / 1000)), type: 'text', text: { body: texto } };
+  const mensaje = { from: de, id: `wamid.${randomUUID()}`, timestamp: String(segundo(Date.now() / 1000)), type: 'text', text: { body: texto } };
   const valor = { messaging_product: 'whatsapp', metadata: { phone_number_id: mundo.canal }, contacts: [{ wa_id: de, profile: { name: nombre } }], messages: [mensaje] };
   const cuerpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'pruebas', changes: [{ field: 'messages', value: valor }] }] });
   const r = await fetch(new URL('/webhooks/whatsapp', URL_APP), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': `sha256=${createHmac('sha256', SECRETO).update(cuerpo).digest('hex')}` }, body: cuerpo });
   exige(r.status === 200, `el webhook ha contestado ${r.status}`);
 }
+
+/** ¿Le queda algo por contestar? Lo dice el servidor con la misma cuenta que enseña a dirección cuando nadie la lleva. */
+const pendiente = (nombre) => python('-c', `
+import sys, uuid
+from apps.api.db import SessionLocal
+from apps.api.services.decisiones_service import con_algo_pendiente
+from scripts.siembra_app import contactos
+org = uuid.UUID(sys.argv[1])
+with SessionLocal() as db:
+    print(con_algo_pendiente(db, org, contactos(db, org)[sys.argv[2]]))`, mundo.org, nombre).trim().split('\n').pop() === 'True';
 
 // ── Utilidades ───────────────────────────────────────────────────────────────────────────────
 /** La frase de la app tal como se lee: en castellano, salvo mientras una prueba cambia de idioma (0 es, 1 ca, 2 en). */
@@ -1390,6 +1400,75 @@ prueba('ordenes', 'agente', async (p) => {
   exige(elDia(enBase.fecha).test(pie), `no lleva la fecha del mensaje (${enBase.fecha}): «${pie}»`);
   await p.foto('ensaya-caso');
   return `sin casos, desde cuándo y que solo apunta en directo · entra por el webhook: Aina, «${frase}», ${pie} y «${hace}»`;
+});
+
+// El cliente escribe de uno en uno. Lo que ella tenía delante al salir a WhatsApp queda contestado; lo que él escribe
+// mientras ella está fuera, no, aunque el teléfono cierre la app y Hoy traiga ya lo nuevo.
+prueba('whatsapp', 'agente', async (p) => {
+  const { page } = p, quien = 'Aina Ficticia';
+  const pide = (ruta) => page.evaluate(async (x) => {
+    const { token } = JSON.parse(sessionStorage.veta_v_sesion);
+    return (await fetch(`/api/v1/${x}`, { headers: { Authorization: `Bearer ${token}` } })).json();
+  }, ruta);
+  const suTarjeta = async () => (await pide('hoy')).tarjetas.find((x) => x.nombre === quien && x.tipo !== 'recordatorio');
+  /** Escribe por el webhook y espera a que VETA lo haya leído: la tarjeta trae otro `visto_hasta`. */
+  const escribe = async (texto) => {
+    const antes = (await suTarjeta())?.visto_hasta;
+    await page.waitForTimeout(1100); // cada uno en su segundo, y nunca con fecha posterior a su llegada
+    await llegaEnDirecto(quien, texto, Math.floor);
+    for (let i = 0; i < 60; i++) {
+      const x = await suTarjeta();
+      if (x?.visto_hasta && x.visto_hasta !== antes) return x;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(`VETA no ha leído «${texto}»: ${JSON.stringify(await suTarjeta())}`);
+  };
+  const delante = async () => {
+    await p.va('veta');
+    await page.waitForTimeout(10.5e3); // lo leído vale diez segundos
+    await p.va('hoy');
+    if (!(await p.texto('.piedra-quien')).includes(quien)) await page.locator('.hoy-lista .fila-toca').filter({ hasText: quien }).first().click();
+    await p.quieta();
+  };
+  const sale = async () => {
+    const ventana = luego(page.waitForEvent('popup'));
+    igual(await p.manda(page.getByRole('button', { name: t('piedra.abrir') }), /\/wa-link$/), 200, 'salir a WhatsApp');
+    const v = await ventana;
+    await v.waitForURL(/wa\.me|whatsapp/, { timeout: 10000 }).catch(() => {}); // que haya pasado por el enlace del servidor
+    await v.close();
+  };
+  const enviado = async () => {
+    const va = luego(page.waitForRequest((r) => /\/enviado$/.test(r.url()), { timeout: 20000 }));
+    igual(await p.manda(page.getByRole('button', { name: t('piedra.si_enviado') }), /\/enviado$/), 200, 'marcarlo enviado');
+    return (await va).postDataJSON()?.visto_hasta;
+  };
+  const espera = () => pendiente(quien);
+
+  await escribe('Hola, ¿sigue disponible el piso?');
+  const dos = await escribe('¿Se podría ver el sábado por la mañana?');
+  igual(espera(), true, 'antes de contestar, espera');
+  await delante();
+  await p.foto('enviada-antes');
+  await sale();
+  igual(await enviado(), dos.visto_hasta, 'lo que tenía delante');
+  igual(espera(), false, 'contestado todo lo que había leído');
+
+  const otra = await escribe('Por cierto, quiero vender mi piso este año. ¿Me haríais una valoración?');
+  await delante();
+  await sale();
+  const ultima = 'Ah, y otra cosa: ¿admite mascotas?';
+  await escribe(ultima);
+  await page.reload(); // el teléfono ha cerrado la app mientras escribía en WhatsApp
+  await page.locator('.piedra-quien').waitFor();
+  await p.quieta();
+  igual([await p.texto('.piedra-quien strong'), await page.getByRole('button', { name: t('piedra.si_enviado') }).count()], [quien, 1], 'al volver le pregunta por ella');
+  await p.foto('enviada-vuelta');
+  igual(await enviado(), otra.visto_hasta, 'lo que tenía delante al salir, no lo que ha llegado después');
+  igual(espera(), true, 'lo que escribió mientras ella estaba fuera sigue sin contestar');
+  await p.ficha(quien);
+  exige((await p.texto()).includes(ultima), 'la ficha no enseña lo que queda por contestar');
+  await p.foto('enviada-queda');
+  return 'dos mensajes seguidos: contestados · el que llega con ella en WhatsApp: pendiente, aunque se cierre la app';
 });
 
 // Lo cerrado hoy se puede deshacer: la tarjeta vuelve en la base; y si ya no se puede, se dice por qué y se relee.
