@@ -9,7 +9,7 @@ import { Cabecera, Fila, Cargando, Tropiezo, Avatar, primero } from '../piezas/c
 import { Respuesta } from '../piezas/respuesta.js';
 import { lineaDe } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
-import { Foto, pisoDe } from '../piezas/pisos.js';
+import { Foto, pisoDe, usaCartera } from '../piezas/pisos.js';
 
 const llano = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pareceUnaPregunta = (s) => /\?|^(¿|qui[eé]n|qui |cu[aá]n|quan|qu[eéè] |d[oó]nde|who|what|when|how)/i.test(s.trim());
@@ -28,6 +28,7 @@ export function Clientes({ activo }) {
   const campo = useRef(null);
   const [enServidor, ponEnServidor] = useState('');
   const todos = usaDatos('clientes?limite=50');
+  usaCartera(); // cada persona sale con su piso
   // Si no caben todos, quien busca es el servidor, en cuanto la persona para de escribir.
   const hayMas = !!(todos.datos?.siguiente || todos.datos?.tope_superado);
   useEffect(() => {

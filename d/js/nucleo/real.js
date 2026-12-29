@@ -34,8 +34,14 @@ const LINEAS = {
 };
 const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
 
+// Un piso trae el nombre de su foto, no la foto: se pide aparte y con la sesión (`traeFoto`).
+const conFoto = (p) => p && { ...p, foto: p.foto && `pisos/${encodeURIComponent(p.id)}/fotos/${encodeURIComponent(p.foto)}` };
+// La próxima visita llega con quién la hace; el mosaico solo dice cuándo. Apuntada sin día, eso es lo que falta.
+const piso = ({ visita: v, ...p }) => ({ ...conFoto(p), visita: v?.fecha ?? null, sin_dia: !!v && !v.fecha });
+const conPiso = (x) => x && { ...x, piso: conFoto(x.piso) };
+
 // Sin el día de la visita se sabe solo cuándo la contó: va ese día y se dice (`contada`).
-const visita = (v) => ({ ...v, fecha: v.fecha || v.guardada, contada: !v.fecha, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
+const visita = (v) => ({ ...v, ...(v.piso && { piso: conFoto(v.piso) }), fecha: v.fecha || v.guardada, contada: !v.fecha, valorado: v.resumen?.valorado || [], frena: (v.resumen?.fricciones || []).map((x) => x.replace(/^(pero|però|but)\s+/i, '').replace(/[.\s]+$/, '').replace(/^./, (c) => c.toUpperCase())), promesas: (v.promesas || []).map((p) => ({ ...p, cuando: p.fecha_ambigua ? null : enDias(p.dias) })) });
 const caso = (c) => ({ ...c, cita: cita(c.cita, c.de) });
 /** Los casos que se pueden leer. Los demás llegan sin nombre y contados en `ocultos`: se dice cuántos son, no se pintan. */
 const aLaVista = (casos) => casos.filter((c) => c.nombre || c.cita?.texto).map(caso);
@@ -183,6 +189,12 @@ const PUERTAS = [
   ['POST', 'aprendido/:id/olvidar', 'olvida'],
   ['GET', 'ensename', 'ensena', (d) => ({ ...d, preguntas: d.preguntas.filter((p) => tema(p.clase)).map(pregunta).filter((p) => p.casos.length) })],
   ['GET', 'semana', 'avisos_semana', (d) => ({ semanas: [], avisos: d.motivo ? null : d.avisos })],
+  // La cartera. En la ficha, cada interesado viene con la frase por la que se le unió, si la hay.
+  ['GET', 'pisos', 'pisos', (d) => ({ pisos: d.pisos.map(piso) })],
+  ['GET', 'pisos/:id', 'pisos', (d) => ({ ...piso(d), interesa: d.interesa.map((x) => ({ ...x, cita: cita(x.cita) })), visitas: d.visitas.map(conPiso), operacion: conPiso(d.operacion) })],
+  ['GET', 'agenda', 'agenda', (d) => ({ visitas: d.visitas.map(conPiso), sin_contar: d.sin_contar.map(conPiso) })],
+  ['GET', 'operaciones', 'operaciones', (d) => (d.operaciones ? { operaciones: d.operaciones.map(conPiso) } : d)],
+  ['GET', 'cartera/:id', 'operaciones', (d) => ({ operacion: conPiso(d.operacion), visita: conPiso(d.visita) })],
   ['POST', 'decisiones/:id/asignar', 'reparte'],
   ['GET', 'equipo', 'equipo'],
   ['PUT', 'cuenta/nombre', 'nombre'],

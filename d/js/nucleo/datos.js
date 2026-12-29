@@ -149,6 +149,39 @@ export function refresca(...prefijos) {
 }
 export function olvidaTodo() {
   memoria.clear();
+  for (const ruta of [...fotos.keys()]) sueltaFoto(ruta);
+}
+/** Lo que ya se ha leído de esa ruta, sin pedir nada. */
+export const guardado = (ruta) => memoria.get(ruta)?.datos;
+
+// ── Las fotos de los pisos son de un cliente: se piden con la sesión, viven en la memoria y se van al salir ──
+const fotos = new Map(); // ruta → { url } cuando ha llegado, { pide } mientras llega
+const CABEN = 90;
+function sueltaFoto(ruta) {
+  const url = fotos.get(ruta)?.url;
+  if (url) URL.revokeObjectURL(url);
+  fotos.delete(ruta);
+}
+export const fotoGuardada = (ruta) => fotos.get(ruta)?.url;
+/** La dirección de esa foto en este aparato, o `null` si no se puede ver. La que falla se vuelve a pedir la próxima vez. */
+export function traeFoto(ruta) {
+  const hay = fotos.get(ruta);
+  if (hay) return hay.url ? Promise.resolve(hay.url) : hay.pide;
+  const token = estado.sesion?.token;
+  const ficha = {};
+  ficha.pide = fetch(BASE + ruta, { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' })
+    .then((r) => (r.ok ? r.blob() : null))
+    .catch(() => null)
+    .then((blob) => {
+      if (fotos.get(ruta) !== ficha) return null; // ha salido de su cuenta mientras llegaba
+      if (!blob) { fotos.delete(ruta); return null; }
+      ficha.url = URL.createObjectURL(blob);
+      // Las más antiguas se sueltan: un móvil no puede tener delante cien fotos a la vez.
+      for (const vieja of [...fotos.keys()].slice(0, Math.max(0, fotos.size - CABEN))) if (fotos.get(vieja).url) sueltaFoto(vieja);
+      return ficha.url;
+    });
+  fotos.set(ruta, ficha);
+  return ficha.pide;
 }
 /** Lo que ya no se puede ver (un cliente que pasa a llevar otra persona) no se vuelve a pedir. */
 export function olvida(...prefijos) {

@@ -171,3 +171,6 @@ button:active>.foto img{transform:scale(1.03)}
   .piedra-chat .piedra-arriba .cita-piedra{margin-top:8px;padding:8px 14px 7px}
   .portada{margin-bottom:10px}.portada .foto{height:150px}.portada .foto-pie{padding-bottom:13px}
 }
+.cartera-nada{display:grid;justify-items:center;text-align:center;padding:56px 12px 0;color:var(--tinta-2)}
+.cartera-nada .vacio{padding:18px 0;max-width:22rem}
+.fin-tanda{display:block;grid-column:1/-1;height:1px}

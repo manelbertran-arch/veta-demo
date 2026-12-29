@@ -1,5 +1,6 @@
 // La prueba de las dos versiones: `node d/pruebas/recorre.mjs`. Tarda menos de un minuto.
 // También por partes, para lanzarlas a la vez: `… recorre.mjs funcional`, `completa`, `idiomas`, `red` o `todo`.
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -411,6 +412,64 @@ if (toca('red')) await sinCaer('la orden parada', async () => {
     await ctx.close();
   }
   bien('un mensaje de una orden parada no sale: se cambia, se descarta o consta que ya se envió');
+});
+// La cartera con la forma del servidor (pisos, fotos con sesión, agenda, operaciones): lo que no sabe llega vacío.
+if (toca('red')) await sinCaer('la cartera', async () => {
+  const donde = 'la cartera', FOTO = await readFile(new URL('../assets/pisos/gracia.webp', import.meta.url));
+  reinicia();
+  let sesion = null, vacia = false;
+  const fotos = [], cliente = () => atiende('GET', 'clientes', null, { idioma: 'es', sesion }).clientes[0];
+  const corto = (n, foto) => ({ id: `p/${n}`, nombre: `Calle Ficticia ${n}`, tipo: 'piso', zona: n % 2 ? 'Gràcia' : null, foto });
+  const dentro = (dias) => new Date(Date.now() + dias * 864e5).toISOString();
+  const lista = () => Array.from({ length: 45 }, (_, i) => ({
+    ...corto(i + 1, i === 1 ? null : `f+${i + 1}`), rasgos: { hab: 3, metros: 82.5, terraza: true, ascensor: null, luz: false },
+    estado: i === 1 ? 'sin_fotos' : i === 3 ? 'Falta la nota simple' : null, de: i === 2 ? null : { cliente: cliente().cliente, nombre: null },
+    visita: i === 0 ? { fecha: dentro(1), cliente: 'x', nombre: null } : i === 2 ? { fecha: null, cliente: 'x', nombre: null } : null, interesa: i ? [] : [{ cliente: 'x', nombre: null }, { cliente: 'y', nombre: 'Berta Ficticia' }],
+  }));
+  const cita = (id, fecha, n) => ({ id, cliente: cliente().cliente, nombre: null, piso: corto(n, `f+${n}`), fecha, con: null, version: 1 });
+  const venta = () => ({ id: 'o1', cliente: cliente().cliente, nombre: cliente().nombre, tipo: 'venta', paso: 4, piso: corto(1, 'f+1'), sigue: null, version: 2 });
+  const DA = {
+    pisos: () => ({ pisos: vacia ? [] : lista() }),
+    'pisos/p%2F1': () => ({ ...lista()[0], interesa: [{ cliente: 'x', nombre: null, cita: null }], visitas: [cita('v1', dentro(1), 1)], operacion: venta(), fotos: ['f+1'], uniones_sin_frase: 1 }),
+    agenda: () => ({ visitas: vacia ? [] : [cita('v1', dentro(1), 1), cita('v2', null, 5)], sin_contar: vacia ? [] : [cita('v3', dentro(-1), 6)] }),
+    operaciones: () => ({ operaciones: vacia ? [] : [venta()] }),
+  };
+  const api = async (ruta) => {
+    const q = ruta.request(), camino = q.url().split('/api/v1/')[1];
+    if (camino.includes('/fotos/')) { fotos.push([camino, q.headers().authorization]); return ruta.fulfill({ body: FOTO, contentType: 'image/webp' }); }
+    if (camino.startsWith('cartera/')) return ruta.fulfill({ json: { operacion: vacia ? null : venta(), visita: null } });
+    if (DA[camino]) return ruta.fulfill({ json: DA[camino]() });
+    await ruta.fulfill({ json: camino === 'sesion' ? (sesion = atiende('POST', 'sesion', { papel: 'agente' }, { idioma: 'es' })) : atiende(q.method(), camino, q.postDataJSON(), { idioma: 'es', sesion }) });
+  };
+  const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
+  // Las tres se encienden a la vez: aquí se encienden antes de tiempo para verlas con datos de verdad.
+  await ctx.route('**/js/nucleo/capacidades.js', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/(c\('(?:pisos|agenda|operaciones)', 'clientes', )'construir'/g, "$1'funciona'") }); });
+  await p.reload();
+  await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien');
+  const lee = async (hash) => { await p.evaluate((h) => { location.hash = h; }, `#${hash}`); await quieta(p); await p.waitForTimeout(150); return p.locator('#contenido').innerText(); };
+  const conBlob = () => p.locator('#contenido .foto img').evaluateAll((xs) => xs.length > 0 && xs.every((x) => x.src.startsWith('blob:') && x.naturalWidth > 0));
+  for (const x of ['hoy', 'pisos', 'visitas', 'operaciones', 'piso-p%2F1', `cliente-${encodeURIComponent(cliente().cliente)}`, 'clientes']) {
+    const texto = await lee(x);
+    cierto(!/sin_fotos|null|undefined|\[object/.test(texto), `${donde}: en #${x} se lee un código`);
+    cierto(!/·\s*(\n|$)/.test(texto), `${donde}: en #${x} queda un punto suelto`);
+    cierto(await p.locator('#contenido .foto').count() > 0 && await conBlob(), `${donde}: en #${x} no salen las fotos de verdad`);
+  }
+  let texto = await lee('pisos');
+  for (const x of ['piso.sin_fotos', 'visitas.falta_dia']) cierto(texto.includes(textos[x][0]), `${donde}: en #pisos falta «${textos[x][0]}»`);
+  cierto(texto.includes('Falta la nota simple'), `${donde}: no dice lo que ella escribió que falta`);
+  const pintados = await p.locator('.mosaico .piso').count();
+  cierto(pintados === 40 && fotos.length < 40, `${donde}: de 45 pisos pinta ${pintados} de golpe y ha pedido ${fotos.length} fotos`);
+  await p.locator('.mosaico .piso').nth(39).scrollIntoViewIfNeeded(); await p.waitForTimeout(250);
+  cierto(await p.locator('.mosaico .piso').count() === 45, `${donde}: al bajar no salen los demás`);
+  cierto(fotos.every(([ruta, llave]) => /^Bearer ./.test(llave || '') && /^pisos\/p%2F\d+\/fotos\/f%2B\d+$/.test(ruta)), `${donde}: alguna foto se pide sin la sesión o con mala dirección`);
+  cierto(new Set(fotos.map((x) => x[0])).size === fotos.length, `${donde}: pide dos veces la misma foto`);
+  cierto((await lee('visitas')).includes(textos['visitas.sin_contar'][0]), `${donde}: la visita sin contar no sale`);
+  vacia = true; await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/datos.js`)).refresca());
+  for (const [x, clave] of [['pisos', 'pisos.nada'], ['operaciones', 'operaciones.nada']]) { texto = await lee(x); cierto(texto.includes(textos[clave][0]), `${donde}: #${x} vacío no lo dice`); }
+  await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/datos.js`)).olvidaTodo());
+  cierto(await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/datos.js`)).fotoGuardada('pisos/p%2F1/fotos/f%2B1')) === undefined, `${donde}: al salir se queda una foto`);
+  await ctx.close();
+  bien('la cartera con la forma del servidor: fotos con la sesión y por tandas, lo que falta dicho y nada de códigos');
 });
 for (const x of porRed) cierto(existe(x), `por la red ha pedido ${x}, que el servidor no tiene`);
 if (toca('red')) bien(`${porRed.size} peticiones distintas por la red, todas de rutas que existen`);

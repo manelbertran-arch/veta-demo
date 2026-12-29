@@ -141,7 +141,7 @@ export function Piedra({ tarjeta, alCerrar, alAbrir, alUsar, conFoto }) {
   });
 
   // En Hoy, el piso del que se habla va delante; en la ficha ya está arriba.
-  const foto = conFoto && pisoDe(tarjeta.id)?.foto;
+  const foto = conFoto && pisoDe(tarjeta.cliente ?? tarjeta.id)?.foto;
   const arriba = foto ? html`<div class="piedra-foto"><${Foto} de=${foto} pronto><span class="foto-pie"><button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}><${Avatar} nombre=${nombre} tam="40" /><strong>${nombre || t('sin_nombre')}</strong></button>
       <h2 data-titular tabindex="-1">${tarjeta.motivo || tarjeta.porque}</h2></span><//></div>${tarjeta.cita && html`<${Cita} cita=${tarjeta.cita} piedra=${true} />`}` : html`
     <button type="button" class="piedra-quien" disabled=${!chat} onClick=${() => ve('cliente', chat)}>

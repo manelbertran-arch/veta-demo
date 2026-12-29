@@ -4,8 +4,8 @@ import { t, tn, dia, diaDeTira, diasHasta } from '../nucleo/texto.js';
 import { usaDatos } from '../nucleo/datos.js';
 import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Cabecera, Cargando, Tropiezo, Cita, Grupo, Avatar, Barra } from '../piezas/comunes.js';
-import { Foto, PisoFoto, VisitaFoto, OperacionFoto, CercaDeFirma, Camino, Pasos, TRAMOS, chapaDe } from '../piezas/pisos.js';
+import { Cabecera, Cargando, Tropiezo, Vacio, Cita, Grupo, Avatar, Barra } from '../piezas/comunes.js';
+import { Foto, PisoFoto, PorTandas, VisitaFoto, OperacionFoto, CercaDeFirma, Camino, Pasos, TRAMOS, chapaDe } from '../piezas/pisos.js';
 
 const VISTAS = [['pisos', 'casa'], ['visitas', 'calendario'], ['operaciones', 'llave']];
 const Marco = ({ de, clase = '', children }) => html`<div class=${`pagina cartera ${clase}`}><${Cabecera} titulo=${t(`cartera.${de}`)} />
@@ -13,9 +13,12 @@ const Marco = ({ de, clase = '', children }) => html`<div class=${`pagina carter
   ${children}</div>`;
 const mal = (x) => (x.cargando ? html`<${Cargando} filas="2" />` : !x.datos ? html`<${Tropiezo} ...${x} />` : null);
 
+/** Sin nada todavía: se dice qué va a salir aquí, con su dibujo y sin un cero. */
+const Nada = ({ de, icono }) => html`<div class="cartera-nada"><${Icono} de=${icono} tam="44" /><${Vacio} titulo=${t(`${de}.nada`)}><p>${t(`${de}.nada_que`)}</p><//></div>`;
+
 export function Pisos() {
   const x = usaDatos('pisos');
-  return html`<${Marco} de="pisos">${mal(x) || html`<div class="mosaico">${x.datos.pisos.map((p, i) => html`<${PisoFoto} key=${p.id} p=${p} pronto=${i < 3} clase=${i ? '' : 'piso-grande'} />`)}</div>`}<//>`;
+  return html`<${Marco} de="pisos">${mal(x) || (x.datos.pisos.length ? html`<div class="mosaico"><${PorTandas} de=${x.datos.pisos}>${(p, i) => html`<${PisoFoto} key=${p.id} p=${p} pronto=${i < 3} clase=${i ? '' : 'piso-grande'} />`}<//></div>` : html`<${Nada} de="pisos" icono="casa" />`)}<//>`;
 }
 
 /** Catorce días que se tocan: el punto dice cuáles tienen visita. */
@@ -47,7 +50,7 @@ export function Visitas() {
     ${!!sinDia.length && html`<section class="tramo"><h2>${t('visitas.falta_dia')}</h2><div class="agenda">${sinDia.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} />`)}</div></section>`}
     ${!!hechas.length && html`<section class="tramo"><h2>${t('visitas.hechas')}</h2><ul class="hechas">${hechas.map((v) => html`<li key=${v.id}><button type="button" onClick=${() => ve('cliente', v.cliente)}>
       <span class="hecha-foto"><${Foto} de=${v.piso?.foto ?? v.foto} /><${Avatar} nombre=${v.nombre} tam="34" /></span>
-      <span><strong>${v.nombre}</strong><em>${v.inmueble} · ${dia(v.fecha)}</em>
+      <span><strong>${v.nombre || t('sin_nombre')}</strong><em>${v.inmueble} · ${dia(v.fecha)}</em>
         ${v.valorado.slice(0, 1).map((y) => html`<small class="gusta" key=${y}><${Icono} de="corazon" tam="16" /><i class="solo-lector">${t('visita.bien')}: </i>${y}</small>`)}
         ${v.frena.slice(0, 1).map((y) => html`<small class="frena" key=${y}><${Icono} de="para" tam="16" /><i class="solo-lector">${t('visita.frena')}: </i>${y}</small>`)}</span></button></li>`)}</ul></section>`}`}<//>`;
 }
@@ -66,7 +69,7 @@ export function Operaciones() {
   const todas = x.datos?.operaciones || [];
   const primera = todas.find((o) => o.paso >= 4);
   const cuentas = TRAMOS.map((n) => todas.filter((o) => o.paso === n).length);
-  return html`<${Marco} de="operaciones">${mal(x) || html`<${Camino} cuentas=${cuentas} />
+  return html`<${Marco} de="operaciones">${mal(x) || !todas.length && html`<${Nada} de="operaciones" icono="llave" />` || html`<${Camino} cuentas=${cuentas} />
     ${primera && html`<section class="tramo"><h2>${t('operaciones.cerca')}</h2><${CercaDeFirma} o=${primera} a="cliente" /></section>`}
     ${[...TRAMOS].reverse().map((n) => {
       const suyas = todas.filter((o) => o.paso === n && o !== primera);
@@ -85,7 +88,7 @@ export function Piso({ id }) {
     ${!!rasgos.length && html`<ul class="rasgos">${rasgos.map(([k, icono, dice]) => html`<li key=${k}><${Icono} de=${icono} tam="26" /><span>${dice(p.rasgos[k])}</span></li>`)}</ul>`}
     ${p.operacion && html`<section class="tramo"><h2>${t('piso.camino')}</h2><${Pasos} paso=${p.operacion.paso} nombres /></section>`}
     ${!!p.visitas.length && html`<section class="tramo"><h2>${t('cartera.visitas')}</h2><div class="agenda">${p.visitas.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} />`)}</div></section>`}
-    ${!!p.interesa.length && html`<${Grupo} titulo=${t('piso.interesa')}><ul class="interesa">${p.interesa.map((c) => html`<li key=${c.cliente}><button type="button" aria-label=${c.nombre} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="52" /></button><div><strong>${c.nombre}</strong><${Cita} cita=${c.cita} /></div></li>`)}</ul><//>`}
-    ${p.de && html`<${Grupo} titulo=${t('piso.de')}><button type="button" class="fila-toca" onClick=${() => ve('cliente', p.de.cliente)}><${Avatar} nombre=${p.de.nombre} tam="52" /><span class="fila-texto"><strong>${p.de.nombre}</strong></span><${Icono} de="sigue" tam="18" /></button><//>`}
+    ${!!p.interesa.length && html`<${Grupo} titulo=${t('piso.interesa')}><ul class="interesa">${p.interesa.map((c) => html`<li key=${c.cliente}><button type="button" aria-label=${c.nombre || t('sin_nombre')} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="52" /></button><div><strong>${c.nombre || t('sin_nombre')}</strong>${c.cita && html`<${Cita} cita=${c.cita} />`}</div></li>`)}</ul><//>`}
+    ${p.de && html`<${Grupo} titulo=${t('piso.de')}><button type="button" class="fila-toca" onClick=${() => ve('cliente', p.de.cliente)}><${Avatar} nombre=${p.de.nombre} tam="52" /><span class="fila-texto"><strong>${p.de.nombre || t('sin_nombre')}</strong></span><${Icono} de="sigue" tam="18" /></button><//>`}
   </div>`;
 }

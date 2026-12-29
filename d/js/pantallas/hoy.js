@@ -9,7 +9,7 @@ import { puede } from '../nucleo/version.js';
 import { Piedra, Losa, lineaDe } from '../piezas/piedra.js';
 import { Vendra } from '../piezas/vendra.js';
 import { usaRecados, Recados } from './recados.js';
-import { pisoDe, Foto, VisitaFoto, CercaDeFirma } from '../piezas/pisos.js';
+import { pisoDe, usaCartera, Foto, VisitaFoto, CercaDeFirma } from '../piezas/pisos.js';
 
 const ocultas = new Set(); // lo recién cerrado que aún espera su «Deshacer»
 let elegida = salida.ultima(); // si salió a escribir a alguien, al volver sigue delante
@@ -40,7 +40,7 @@ export function Vigilado({ x, conHilo = true }) {
 }
 
 /** Lo siguiente, en foto: el piso del que se habla, la cara y una línea. */
-const Asunto = ({ x, onClick }) => html`<li><button type="button" class="asunto" onClick=${onClick}><${Foto} de=${pisoDe(x.id).foto}><span class="foto-pie"><${Avatar} nombre=${x.nombre} tam="44" /></span><//>
+const Asunto = ({ x, onClick }) => html`<li><button type="button" class="asunto" onClick=${onClick}><${Foto} de=${pisoDe(x.cliente ?? x.id).foto}><span class="foto-pie"><${Avatar} nombre=${x.nombre} tam="44" /></span><//>
   <strong>${x.nombre}</strong><em>${lineaDe(x)}</em></button></li>`;
 
 /** Quien te espera y lo que ya venció es para hacer: no va en «no tienes que acordarte». */
@@ -55,8 +55,7 @@ export function Hoy() {
   const recados = usaRecados();
   const hecho = usaDatos(puede('hechas') ? 'hoy/hecho' : null);
   const cuenta = usaDatos(puede('hechas') ? null : 'veta-hoy');
-  const agenda = usaDatos(puede('agenda') ? 'agenda' : null);
-  const operaciones = usaDatos(puede('operaciones') ? 'operaciones' : null);
+  const { agenda, operaciones } = usaCartera();
   const [verHecho, ponVerHecho] = useState(false);
   const [verVigilo, ponVerVigilo] = useState(false);
 
@@ -75,7 +74,7 @@ export function Hoy() {
   const hechas = hecho.datos?.hechas || [];
   const visita = agenda.datos?.visitas.find((v) => v.fecha && diasHasta(v.fecha) === 0);
   const cerca = operaciones.datos?.operaciones.find((o) => o.paso >= 4);
-  const enFoto = resto.filter((x) => pisoDe(x.id)?.foto);
+  const enFoto = resto.filter((x) => pisoDe(x.cliente ?? x.id)?.foto);
   const enLinea = resto.filter((x) => !enFoto.includes(x));
   const elige = (id) => {
     elegida = id;

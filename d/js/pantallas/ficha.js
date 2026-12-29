@@ -52,7 +52,7 @@ export function Ficha({ id }) {
   const se = c.se || [];
   const mensajes = hilo.datos?.mensajes || [];
   const ultimoSuyo = [...mensajes].reverse().find((m) => m.de === 'contacto' && m.texto);
-  const portada = !callado && pisoDe(id)?.foto;
+  const portada = !callado && (pisoDe(id) || cartera?.operacion?.piso || cartera?.visita?.piso)?.foto;
   const piso = !portada && demostracion()?.pisoDe?.(id);
   const toca = !callado && c.toca && c.toca.id !== cerrada ? c.toca : null;
   // Lo que espera respuesta o ya venció es de la persona, no «lo vigilo yo».
@@ -85,7 +85,7 @@ export function Ficha({ id }) {
   const llamable = puede('llama') && c.puede_llamar === true && !callado && (CONECTADA || !FUNCIONAL);
 
   return html`<div class=${`pagina ficha${portada ? ' con-portada' : ''}`}><${Barra} padre="clientes" titulo="" />
-    ${portada ? html`<header class="portada"><${Foto} de=${portada} pronto><span class="foto-pie"><${Avatar} nombre=${c.nombre} tam="72" /><span><h1>${c.nombre}</h1><em>${c.quien_es}</em></span></span><//></header>` : html`<header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>`}
+    ${portada ? html`<header class="portada"><${Foto} de=${portada} pronto><span class="foto-pie"><${Avatar} nombre=${c.nombre} tam="72" /><span><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es && html`<em>${c.quien_es}</em>`}</span></span><//></header>` : html`<header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>`}
     <nav class=${`ficha-gestos${callado ? ' uno' : llamable && puede('visita') ? '' : llamable || puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
       ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
       ${llamable && html`<${Llamar} id=${id} />`}
