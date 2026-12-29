@@ -14,10 +14,14 @@ const semanaDe = (n) => new Date(el(n, '12:00')).getUTCDay();
 const nada = (pregunta, opciones = []) => ({ dia: null, pregunta, opciones });
 const leido = (n) => ({ dia: unDia(n), pregunta: null, opciones: [] });
 
+// Un día dicho para descartarlo («el jueves no puede», «cualquiera menos el jueves», «antes del jueves») no es el día.
+const DIA = '(?:hoy|manana|avui|dema|today|tomorrow|domingo|diumenge|sunday|lunes|dilluns|monday|martes|dimarts|tuesday|miercoles|dimecres|wednesday|jueves|dijous|thursday|viernes|divendres|friday|sabado|dissabte|saturday)';
+const DESCARTA = new RegExp(`\\b${DIA}(?: \\w+){0,5} (?:no|not|isn t|can t|cannot|doesn t|won t|imposible|impossible)\\b|\\b(?:no|ni|not|menos|menys|excepto|excepte|salvo|except|antes|abans|before|despues|despres|after|hasta|fins|until|partir)(?: (?:el|en|de|del|d|a|al|on|this|the|que sea|sea|pasado))* ${DIA}\\b`);
+
 export function leeDia(texto) {
   let s = llano(texto).replace(/por la manana|al mati|in the morning/g, ' ');
   if (/\bayer\b|\bahir\b|\byesterday\b/.test(s)) return nada('pasada');
-  if (NO_LEO.test(s)) return nada('que_dia');
+  if (NO_LEO.test(s) || DESCARTA.test(s.replace(/[.,;:]/g, ' ').replace(/ +/g, ' '))) return nada('que_dia');
   const n = new Set();
   const toma = (re, dias) => { if (re.test(s)) { n.add(dias); s = s.replace(re, ' '); } };
   toma(/pasado manana|dema passat|day after tomorrow/, 2);

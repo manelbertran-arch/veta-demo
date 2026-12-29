@@ -438,7 +438,14 @@ const PROHIBEN = [
   'A qui demani valoració no li enviïs el dossier', 'Mai enviïs el dossier a qui demani valoració', 'Oblida’t d’enviar el dossier quan demanin valoració', 'Deixa d’enviar el dossier a qui demani valoració', 'No em recordis els que no contesten',
   'Never send the dossier to anyone who asks for a valuation', 'Don’t send the dossier when someone asks for a valuation', 'Stop sending the dossier to people asking for a valuation', 'Forget the dossier when someone asks for a valuation',
 ];
+/** Prohíben de otra manera. Da igual si lo entiende o pregunta: lo que no puede es leer una orden. */
+const NUNCA_ORDEN = [
+  'Cuando pidan valoración, mándale el folleto en lugar del dossier', 'Cuando pidan valoración, quita el dossier', 'Cuando pidan valoración, ningún dossier: mándale la ficha', 'Cuando pidan valoración, sin dossier', 'Cuando pidan valoración, pasa del dossier',
+  'Se terminó lo de mandar el dossier cuando pidan valoración', 'Páralo ya, eso de mandar el dossier a los que piden valoración', 'Prohibido mandar el dossier a los que pidan valoración', 'No hace falta que mandes el dossier a los que pidan valoración',
+  'Quan demanin valoració, sense dossier', 'When they ask for a valuation, no dossier', 'When someone asks for a valuation, call them instead of sending the dossier',
+];
 const MANDAN = [
+  'Cuando pidan valoración, no dejes de mandarles el dossier', 'Que no se te olvide mandar el dossier a los que pidan valoración', 'Cuando acabe una visita, mándale el resumen al propietario', 'Si un comprador lleva una semana sin contestar, avísame', 'A los que pidan valoración, el dossier',
   'Cuando alguien pida una valoración, prepárale el dossier.', 'Si alguien no me contesta en tres días, recuérdamelo', 'Si un cliente no escribe en una semana, recuérdamelo', 'Si nadie contesta en tres días, avísame', 'Si alguien deja de contestar, recuérdamelo',
   'Si un cliente cancela una visita, avísame', 'Cuando mandes el dossier y no contesten, recuérdamelo', 'Cuando pidan valoración y no les haya mandado el dossier, mándaselo', 'Si alguien quiere volver a ver un piso, proponle dos horarios',
   'Quan algú demani una valoració, prepara-li el dossier', 'Si algú no em contesta en tres dies, recorda-m’ho', 'If someone doesn’t reply in three days, remind me', 'If they don’t send a reply after the visit, remind me',
@@ -447,7 +454,10 @@ await apartado(12, 'lo que se prohíbe no se lee al revés, ni lo que se manda s
   const { intencion, interpreta } = await import('../js/demo/entiende.js');
   for (const f of PROHIBEN) cierto(intencion(f) === 'orden' && interpreta(f)?.prohibe === true, `no se lee como prohibición: «${f}»`);
   for (const f of MANDAN) cierto(intencion(f) === 'orden' && !!interpreta(f) && !interpreta(f).prohibe, `no se lee como orden: «${f}»`);
-  cierto(interpreta('Cuando pidan valoración, en vez de mandarle el dossier llámale') === null, 'dos cosas a la vez: se da por entendida');
+  for (const f of NUNCA_ORDEN) cierto(!interpreta(f) || interpreta(f).prohibe, `se lee como orden: «${f}»`);
+  const { leeDia } = await import('../js/demo/recados.js');
+  for (const f of ['llamar a Marta, el jueves no puede', 'el jueves los García no pueden, buscar otro día', 'cualquier día menos el jueves', 'trucar a la Marta, dijous no pot']) cierto(!leeDia(f).dia, `apunta el día que dicen que no: «${f}»`);
+  cierto(!!leeDia('llamar a Marta el jueves').dia, 'un día claro se pregunta');
   const { p, ctx, va } = await abre('');
   await va('habla');
   await p.fill('#habla', PROHIBEN[0]);
