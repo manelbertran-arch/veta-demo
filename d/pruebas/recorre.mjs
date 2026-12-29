@@ -268,7 +268,13 @@ if (toca('red')) await sinCaer('salir y volver', async () => {
     const entra = async () => { await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien'); };
     const di = (k) => p.getByRole('button', { name: textos[k][0], exact: true }).click();
     const relee = async () => { const r = p.waitForResponse(/\/api\/v1\/hoy$/); await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/datos.js`)).refresca('hoy')); await r; await quieta(p); };
-    const sal = async () => { const v = sinTelefono ? null : p.waitForEvent('popup'); await di('piedra.abrir'); if (v) await (await v).close(); };
+    // La ventana de WhatsApp se queda abierta, como en el teléfono, y la segunda vez se usa la misma.
+    const sal = async () => {
+      const antes = vales;
+      await di('piedra.abrir');
+      for (let i = 0; vales === antes && i < 80; i++) await p.waitForTimeout(50);
+      cierto(vales === antes + 1 && (sinTelefono || ctx.pages().length === 2), `${donde}, ${caso}: ${vales - antes} enlaces y ${ctx.pages().length} ventanas`);
+    };
     const cierra = async () => { await p.evaluate(() => sessionStorage.clear()); await p.reload(); await entra(); };
     await entra();
     // La segunda de la lista: al volver tiene que seguir siendo ella la que está delante.
@@ -281,15 +287,130 @@ if (toca('red')) await sinCaer('salir y volver', async () => {
     await haz({ p, sal, di, cierra });
     cierto(await p.locator('.piedra-quien strong').innerText() === quien, `${donde}, ${caso}: al volver ya no está ${quien}`);
     await di('piedra.si_enviado');
-    await p.waitForSelector('.aviso'); await p.evaluate(() => dispatchEvent(new Event('pagehide')));
+    await p.locator('.aviso', { hasText: textos['piedra.enviado'][0] }).waitFor(); // no el «Copiado» de antes
+    await p.evaluate(() => dispatchEvent(new Event('pagehide')));
     for (let i = 0; enviado === undefined && i < 40; i++) await p.waitForTimeout(50);
     cierto(JSON.stringify(enviado) === JSON.stringify(manda), `${donde}, ${caso}: manda ${JSON.stringify(enviado)} y tocaba ${JSON.stringify(manda)}`);
-    await p.waitForTimeout(80);
-    cierto(!(await p.evaluate(() => localStorage.veta_v_salidas)), `${donde}, ${caso}: ya enviado, sigue guardado`);
+    cierto(await p.waitForFunction(() => !localStorage.veta_v_salidas).catch(() => false), `${donde}, ${caso}: ya enviado, sigue guardado`);
     cierto(vales > 0, `${donde}, ${caso}: no ha pasado por el enlace`);
     await ctx.close();
   }
   bien('al volver de WhatsApp manda lo que tenía delante al salir, aunque la app se cierre');
+});
+// Los dos contratos que salen con el servidor nuevo, simulados letra a letra: la pregunta de antes de guardar y la orden parada.
+if (toca('red')) await sinCaer('la pregunta', async () => { // comparten el servidor simulado: una detrás de otra
+  const donde = 'la pregunta';
+  const FRASE = 'a los que pidan valoración, mándales el dossier al día siguiente';
+  const LARGA = `¿Quieres que ${'prepare un mensaje diciendo que le enviarás el dossier y '.repeat(16)}nada más?`;
+  const UNA = '¿Quieres que prepare un mensaje diciendo que le enviarás el dossier para quien pide una valoración, al día siguiente? Ojo: todavía no sé esperar días. Lo prepararé en cuanto me llegue su mensaje. ';
+  reinicia();
+  let sesion = null, preguntas = [UNA, UNA], niega = 0, sinPrueba = false;
+  const mandado = [];
+  const pone = (o) => ({ ...o, ...(o.prohibe ? { pregunta: null, si: null, no: null } : { pregunta: preguntas.shift(), si: 'Sí, prepáralo', no: 'No, no es eso' }) });
+  const api = async (ruta) => {
+    const q = ruta.request(), camino = q.url().split('/api/v1/')[1], c = q.postDataJSON();
+    if (/^reglas\/dict/.test(camino)) mandado.push([camino.replace(/dictadas\/[^/]+/, 'dictadas/*'), c]);
+    if (camino.endsWith('/confirmar') && camino.includes('dictadas') && niega-- > 0) return ruta.fulfill({ status: 409, json: { error: { codigo: 'conflicto', motivo: 'pregunta_no_vista', mensaje: 'x' } } });
+    if (camino.endsWith('/probar') && sinPrueba) return ruta.fulfill({ status: 503, json: { error: { codigo: 'x', mensaje: 'x' } } });
+    const d = camino === 'sesion' ? (sesion = atiende('POST', 'sesion', { papel: 'agente' }, { idioma: 'es' })) : atiende(q.method(), camino, c, { idioma: 'es', sesion });
+    await ruta.fulfill({ json: /^reglas\/(dictar|dictadas\/[^/]+\/corregir)$/.test(camino) ? pone(d) : d });
+  };
+  const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
+  p.removeAllListeners('console'); // los 409 y el 503 son parte del caso
+  await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien');
+  const abreOrden = async () => { await p.evaluate(() => { location.hash = '#hoy'; }); await quieta(p); await p.evaluate(() => { location.hash = '#habla'; }); await p.locator('.habla-tipos button', { hasText: textos['habla.abre.orden'][0] }).click(); };
+  const dice = async (f) => { await p.fill('#habla', f); await p.keyboard.press('Enter'); await p.waitForSelector('.fase-dicho'); await quieta(p); };
+  const botones = () => p.locator('.habla-acciones .boton').evaluateAll((xs) => xs.map((x) => [x.textContent.trim(), x.className, Math.round(x.getBoundingClientRect().width), !!x.querySelector('svg')]));
+  await abreOrden(); await dice(FRASE);
+  cierto(await p.locator('.habla-pregunta').evaluate((x) => x.textContent) === UNA, `${donde}: no enseña la pregunta tal cual`);
+  cierto((await p.locator('.habla-caso').innerText()).includes('Solo haré esto. Si has pedido algo más, corrígelo.') && (await p.locator('.habla-frase').innerText()).includes(FRASE), `${donde}: falta la frase o la línea de debajo`);
+  const [no, si] = await botones();
+  cierto(no[0] === 'No, no es eso' && si[0] === 'Sí, prepáralo' && no[1] === si[1] && Math.abs(no[2] - si[2]) <= 1 && !no[3] && !si[3], `${donde}: los botones no pesan igual (${JSON.stringify([no, si])})`);
+  cierto(!(await p.evaluate(() => document.activeElement?.closest('.habla-acciones'))), `${donde}: un botón viene marcado`);
+  // No: se descarta, lo dice, y la frase queda para cambiarla y volver a dictarla.
+  await p.locator('.habla-acciones .boton').first().click(); await p.waitForSelector('.fase-espera'); await quieta(p);
+  cierto((await p.locator('.habla').innerText()).includes('No la he guardado. Esto no prohíbe nada: sigo como hasta ahora. Si querías otra cosa, cámbiala aquí y mándala otra vez.') && await p.inputValue('#habla') === FRASE, `${donde}: tras el no, no lo explica o pierde la frase`);
+  cierto(JSON.stringify(mandado.map((x) => x[0])) === JSON.stringify(['reglas/dictar', 'reglas/dictadas/*/descartar']) && !mandado[1][1], `${donde}: tras el no manda ${JSON.stringify(mandado)}`);
+  // Sí: vuelve la misma pregunta, con su espacio del final. Si ha cambiado, enseña la nueva y no contesta por ella.
+  niega = 1; preguntas = [UNA, LARGA]; mandado.length = 0;
+  await dice(`${FRASE} siempre`);
+  await p.locator('.habla-acciones .boton').last().click();
+  await p.waitForFunction(() => document.querySelector('.fase-dicho .habla-pregunta-larga')); await quieta(p);
+  cierto(await p.locator('.habla-pregunta').evaluate((x) => x.textContent) === LARGA, `${donde}: no enseña entera la pregunta nueva`);
+  await p.waitForTimeout(400);
+  cierto(JSON.stringify(mandado) === JSON.stringify([['reglas/dictar', { texto: `${FRASE} siempre` }], ['reglas/dictadas/*/confirmar', { pregunta: UNA }], ['reglas/dictadas/*/corregir', { texto: `${FRASE} siempre` }]]), `${donde}: con la pregunta cambiada manda ${JSON.stringify(mandado).slice(0, 700)}`);
+  await p.locator('.habla-cuerpo').evaluate((x) => x.scrollTo(0, x.scrollHeight));
+  cierto(await p.evaluate(() => { const n = document.querySelector('.habla-caso .habla-nota').getBoundingClientRect(), b = document.querySelector('.habla-acciones .boton').getBoundingClientRect(); return n.bottom <= b.top && document.documentElement.scrollWidth <= innerWidth; }), `${donde}: con mil letras no se llega a leer el final`);
+  sinPrueba = true; mandado.length = 0;
+  await p.locator('.habla-acciones .boton').last().click();
+  await p.waitForSelector('.fase-hecho');
+  cierto(await p.locator('.habla-hecho h1').innerText() === 'Guardada. Todavía no está en marcha: falta probarla y activarla.', `${donde}: sin poder probarla no dice cómo queda`);
+  cierto(mandado[0][1].pregunta === LARGA, `${donde}: no devuelve la pregunta entera`);
+  // Un límite sigue como siempre y no manda pregunta.
+  sinPrueba = false; mandado.length = 0;
+  await abreOrden(); await dice('No mandes el dossier a quien pida valoración');
+  cierto(!(await p.locator('.habla-pregunta').count()) && (await p.locator('.habla-caso h2').innerText()) === textos['habla.limite'][0], `${donde}: un límite no se dice como límite`);
+  await p.locator('.habla-acciones .boton').last().click(); await p.waitForSelector('.fase-casos');
+  cierto(mandado.at(-1)[0].endsWith('/confirmar') && !mandado.at(-1)[1], `${donde}: un límite manda pregunta (${JSON.stringify(mandado)})`);
+  await ctx.close();
+  bien('antes de guardar una orden, la pregunta entera, dos botones iguales y la misma pregunta de vuelta');
+});
+if (toca('red')) await sinCaer('la orden parada', async () => {
+  const donde = 'la orden parada';
+  const PARADA = { marca: ' ñ/+=«7» ', frase: 'La orden que preparó este mensaje está parada. Cambia el texto o descártalo.' };
+  const no = (motivo) => ({ status: 409, json: { error: { codigo: 'conflicto', motivo, mensaje: 'x' } } });
+  for (const [caso, haz] of Object.entries({
+    'ya se sabía': async ({ p, di, hay, mandado, pon }) => {
+      cierto(await hay(PARADA.frase) && !(await hay(textos['piedra.abrir'][0])) && !(await hay(textos['piedra.copiar'][0])), `${donde}: no lo dice, o deja sacarlo`);
+      cierto(JSON.stringify(await p.locator('.piedra-fase button').allInnerTexts()) === JSON.stringify(['Cambiar el texto', 'Descartar', 'Ya lo he enviado']), `${donde}: no ofrece las tres salidas`);
+      await di('piedra.parada.cambia'); cierto(await hay(PARADA.frase), `${donde}: al cambiarlo ya no se lee el aviso`);
+      await di('piedra.guardar'); await p.waitForSelector('.aviso');
+      cierto(!mandado.length && await p.locator('#borrador').count() === 1, `${donde}: guarda el mismo texto`);
+      await p.fill('#borrador', 'Otro texto'); pon(null); await di('piedra.guardar'); await p.waitForSelector('.piedra-borrador'); await quieta(p);
+      cierto(mandado[0]?.[1].orden_parada_vista === PARADA.marca, `${donde}: no devuelve la marca (${JSON.stringify(mandado)})`);
+      cierto(await hay(textos['piedra.abrir'][0]) && !(await hay(PARADA.frase)), `${donde}: con el texto cambiado sigue parada`);
+      cierto(!(await p.locator('.aviso').count()), `${donde}: guardado el texto nuevo, sigue diciendo que es el mismo`);
+    },
+    'la paran mientras escribe': async ({ p, di, hay, mandado, pon, falla }) => {
+      await di('piedra.cambiar'); await p.fill('#borrador', 'Lo que he escrito yo');
+      pon(PARADA); falla('borrador', 'orden_parada'); await di('piedra.guardar');
+      await p.waitForSelector('.piedra-parada'); await quieta(p);
+      cierto(await p.inputValue('#borrador') === 'Lo que he escrito yo' && !('orden_parada_vista' in mandado[0][1]), `${donde}: pierde lo escrito o manda una marca que no ha visto`);
+      pon(null); await di('piedra.guardar'); await p.waitForSelector('.piedra-borrador');
+      cierto(mandado[1]?.[1].orden_parada_vista === PARADA.marca, `${donde}: leída ya, no devuelve la marca`);
+    },
+    'la paran antes de abrir WhatsApp': async ({ p, di, hay, pon, falla }) => {
+      pon(PARADA); falla('wa-link', 'orden_parada');
+      const v = p.waitForEvent('popup').catch(() => null); await di('piedra.abrir'); await v;
+      await p.waitForSelector('.piedra-parada'); await quieta(p);
+      cierto(!(await hay(textos['piedra.abrir'][0])) && !(await p.evaluate(() => localStorage.veta_v_salidas)), `${donde}: sigue ofreciendo enviarlo`);
+      await di('piedra.parada.descarta'); await p.waitForSelector('.aviso');
+    },
+    'dice que ya lo envió': async ({ p, di, mandado, pon }) => {
+      await di('piedra.parada.enviado'); await p.waitForSelector('.aviso');
+      cierto((await p.locator('.aviso').innerText()).includes('Queda como enviado. La orden que preparó este mensaje está parada.'), `${donde}: no dice cómo queda`);
+      pon(null); await p.evaluate(() => dispatchEvent(new Event('pagehide'))); await p.waitForTimeout(200);
+      cierto(mandado.at(-1)?.[0] === 'enviado', `${donde}: no lo apunta como enviado`);
+    },
+  })) {
+    reinicia();
+    let sesion = null, parada = /^(ya se|dice)/.test(caso) ? PARADA : null; const fallos = {}, mandado = [];
+    const con = (x, i = 0) => x && { ...x, orden_parada: i ? null : parada };
+    const api = async (ruta) => {
+      const q = ruta.request(), camino = q.url().split('/api/v1/')[1], gesto = camino.split('/')[2];
+      if (/^hoy\/.+\/(borrador|enviado|estado)$/.test(camino)) mandado.push([gesto, q.postDataJSON()]);
+      if (fallos[gesto]) { const r = no(fallos[gesto]); delete fallos[gesto]; return ruta.fulfill(r); }
+      const d = camino === 'sesion' ? (sesion = atiende('POST', 'sesion', { papel: 'agente' }, { idioma: 'es' })) : atiende(q.method(), /^hoy\/[^/]+$/.test(camino) && camino !== 'hoy/hecho' ? 'hoy' : camino, q.postDataJSON(), { idioma: 'es', sesion });
+      await ruta.fulfill({ json: d.tarjetas ? (camino === 'hoy' ? { ...d, tarjetas: d.tarjetas.map(con) } : con(d.tarjetas[0])) : gesto === 'enviado' ? { ...d, aviso: parada && 'x' } : d });
+    };
+    const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
+    p.removeAllListeners('console');
+    await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien'); await quieta(p);
+    await haz({ p, mandado, pon: (x) => { parada = x; }, falla: (g, m) => { fallos[g] = m; },
+      di: (k) => p.getByRole('button', { name: textos[k][0], exact: true }).first().click(), hay: async (x) => (await p.locator('.piedra').innerText()).includes(x) });
+    await ctx.close();
+  }
+  bien('un mensaje de una orden parada no sale: se cambia, se descarta o consta que ya se envió');
 });
 for (const x of porRed) cierto(existe(x), `por la red ha pedido ${x}, que el servidor no tiene`);
 if (toca('red')) bien(`${porRed.size} peticiones distintas por la red, todas de rutas que existen`);

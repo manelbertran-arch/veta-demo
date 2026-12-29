@@ -212,6 +212,10 @@ async function entra(papel) {
 
 // ── Las comprobaciones ───────────────────────────────────────────────────────────────────────
 const PRUEBAS = [];
+// Con el servidor que pregunta antes de guardar, los botones los nombra él; con el de antes, la app. El sí va siempre a la derecha.
+const elBoton = (p, que) => (que === 'si' ? p.page.locator('.fase-dicho .habla-acciones .boton').last() : p.page.locator('.fase-dicho .habla-acciones .boton').first());
+const pregunta = async (p) => (await p.page.locator('.habla-pregunta').count()) > 0;
+const entendida = (p) => p.page.locator('.entendido, .habla-pregunta').first().waitFor();
 const prueba = (capacidad, papel, hace) => PRUEBAS.push({ capacidad, papel, hace });
 
 /** La historia tal como se pinta: cada frase con su rótulo, y las visitas. */
@@ -296,7 +300,7 @@ for (const papel of ['agente', 'direccion']) {
       await p.page.locator('.regla-fila button', { hasText: frase }).click();
       await p.quieta();
       igual(await p.texto('.regla-frase h1'), `«${frase.replace(/[.]$/, '')}»`, 'la orden que se abre');
-      exige((await p.page.locator('.entendido dd').count()) >= 2, `«${frase}» no dice cuándo ni qué hace`);
+      exige(await pregunta(p) || (await p.page.locator('.entendido dd').count()) >= 2, `«${frase}» no dice cuándo ni qué hace`);
       igual(await p.texto('.regla-estado'), t('regla.sin_activar'), `«${frase}» está confirmada y sin activar`);
       const mia = mundo.ordenes.find((o) => o.frase === frase).duena === papel;
       igual(await p.page.locator('.regla .boton').allTextContents(), mia ? [t('regla.prueba'), t('regla.para')] : [], `lo que se puede hacer con «${frase}»`);
@@ -555,7 +559,7 @@ prueba('voz', 'agente', async (p) => {
   page.on('request', (r) => r.url().endsWith('/reglas/dictar') && cuerpos.push(r.postDataJSON()));
   await p.dice('Cuando prometa algo y no llegue en dos días, déjame escrito un mensaje');
   igual(cuerpos.map((x) => [x.texto.endsWith('un mensaje'), typeof x.audio]), [[true, 'string']], 'va lo corregido, y que fue de viva voz');
-  igual(await page.locator('.habla-caso h2').textContent(), t('habla.entendido'), 'lo entiende como orden');
+  exige(await page.locator('.habla-pregunta').count() || await page.locator('.habla-caso h2').textContent() === t('habla.entendido'), 'no lo entiende como orden');
   igual(base().dictadas.length, reglas + 1, 'ahora sí hay una orden por confirmar');
   await p.foto('voz-entendida');
 
@@ -692,20 +696,26 @@ for (const papel of ['agente', 'direccion']) {
 
     // Dictar no crea nada.
     await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();
-    await p.page.locator('.entendido').waitFor();
+    await entendida(p);
     await p.quieta();
-    const entendido = await p.texto('.entendido');
-    exige(/^Cuando .*quiere vender Antes miro .* Entonces Preparar un seguimiento$/.test(entendido), `no enseña cómo la ha entendido: «${entendido}»`);
+    const entendido = await p.texto(await pregunta(p) ? '.habla-pregunta' : '.entendido');
+    exige(await pregunta(p) ? /^¿Quieres que prepare un seguimiento .*vender.*\?/.test(entendido) : /^Cuando .*quiere vender Antes miro .* Entonces Preparar un seguimiento$/.test(entendido), `no enseña cómo la ha entendido: «${entendido}»`);
     igual([nuevos(), reglas()], [[[VENDER, 'pendiente_confirmacion']], n], 'dictada y sin crear');
     await p.foto('orden-entendida');
 
     // Cambiar la frase corrige la que había, no deja dos.
-    await p.page.getByRole('button', { name: t('habla.no_es_eso') }).click();
-    await p.page.getByRole('button', { name: t('habla.cambio_frase') }).click();
+    // Con la pregunta delante, «No, no es eso» la descarta y deja la frase en la caja.
+    const pregunto = await pregunta(p);
+    if (pregunto) igual(await p.manda(elBoton(p, 'no'), /\/descartar$/), 200, 'decir que no');
+    else {
+      await p.page.getByRole('button', { name: t('habla.no_es_eso') }).click();
+      await p.page.getByRole('button', { name: t('habla.cambio_frase') }).click();
+    }
+    igual(await p.page.inputValue('#habla'), VENDER, 'la frase, lista para cambiarla');
     await p.dice(OTRA_FRASE);
-    igual([nuevos(), reglas()], [[[VENDER, 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
+    igual([nuevos(), reglas()], [[[VENDER, pregunto ? 'descartada' : 'corregida'], [OTRA_FRASE, 'pendiente_confirmacion']], n], 'la primera queda corregida');
 
-    exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/confirmar$/)) === 200, 'confirmar no ha ido bien');
+    exige((await p.manda(elBoton(p, 'si'), /\/confirmar$/)) === 200, 'confirmar no ha ido bien');
     await p.page.locator('.fase-casos').waitFor();
     await p.page.getByRole('button', { name: t('habla.ahora_no') }).click();
     igual(await p.texto('.habla-hecho h1'), t('habla.guardada'), 'dice que queda guardada y sin poner en marcha');
@@ -720,10 +730,10 @@ for (const papel of ['agente', 'direccion']) {
     igual((await p.page.locator('.regla-fila strong').allTextContents()).sort(), base().ordenes.filter((o) => o.duena === papel || o.oficina).map((o) => o.frase).sort(), 'la lista de órdenes');
 
     // Dejarla, con su botón o cerrando, la descarta.
-    for (const [como, deja] of [['botón', () => p.page.getByRole('button', { name: t('habla.dejalo') })], ['aspa', () => p.page.locator('.habla header button')]]) {
+    for (const [como, deja] of [['botón', () => elBoton(p, 'no')], ['aspa', () => p.page.locator('.habla header button')]]) {
       await p.habla('orden');
       await p.dice(EJEMPLO);
-      await p.page.locator('.entendido').waitFor();
+      await entendida(p);
       exige((await p.manda(deja(), /\/descartar$/)) === 200, `descartar (${como}) no ha ido bien`);
       igual(nuevos().at(-1), [EJEMPLO, 'descartada'], `dejada con el ${como}`);
     }
@@ -752,10 +762,10 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
         await p.habla('orden');
         await p.dice(frase);
         const visto = await p.texto('.habla-caso');
-        for (const x of [t('habla.entendido'), ...espera]) exige(visto.includes(x), `${nombre}: ante «${frase}» no se lee «${x}» («${visto}»)`);
+        for (const x of await pregunta(p) ? ['¿Quieres que ', 'Vols que ', 'Do you want me to '].slice(i, i + 1) : [t('habla.entendido'), ...espera]) exige(visto.includes(x), `${nombre}: ante «${frase}» no se lee «${x}» («${visto}»)`);
         exige(!/PROH|FORBIDS|(Cuando|Quan|When) (cuando|quan|when)/i.test(visto), `${nombre}: repite un rótulo o grita: «${visto}»`);
         if (frase === frases[0][0]) await p.foto(`idioma-${sigla}`);
-        await p.manda(p.page.getByRole('button', { name: t('habla.dejalo') }), /\/descartar$/);
+        await p.manda(elBoton(p, 'no'), /\/descartar$/);
       }
       // Las órdenes que ya había también se leen en el idioma de la app.
       await p.va('veta');
@@ -798,9 +808,9 @@ prueba('prueba', 'agente', async (p) => {
   await p.dice('Que nadie escriba a un cliente después de las ocho');
   p.esperaba(422);
   await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();
-  await p.page.locator('.entendido').waitFor();
+  await entendida(p);
   await p.quieta();
-  exige((await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/)) === 200, 'probar no ha ido bien');
+  exige((await p.manda(elBoton(p, 'si'), /\/probar$/)) === 200, 'probar no ha ido bien');
   await p.page.locator('.fase-casos').waitFor();
   await p.quieta();
   const n = await casosDeVerdad(p, deVenta);
@@ -925,9 +935,9 @@ prueba('escalon', 'direccion', async (p) => {
   await p.dice('Que nadie escriba a un cliente después de las ocho');
   p.esperaba(422);
   await p.page.locator('.habla-temas button', { hasText: t('tema.herencia_divorcio_cambio_vital').slice(1) }).click();
-  await p.page.locator('.entendido').waitFor();
+  await entendida(p);
   await p.quieta();
-  await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+  await p.manda(elBoton(p, 'si'), /\/probar$/);
   await p.page.locator('.fase-casos').waitFor();
   exige(!(await p.texto('.habla-caso')).includes('Dora Ficticia'), 'a dirección, los casos van sin nombre');
   await enciende('hered');
@@ -997,8 +1007,8 @@ for (const [papel, [clase, una, otra, quien]] of Object.entries(REPITEN))
     await pregunta.getByRole('button', { name: idea }).click();
     await p.page.locator('.fase-dicho').waitFor();
     await p.quieta();
-    igual(await p.texto('.habla-caso h2'), t('habla.entendido'), 'la idea se entiende como orden');
-    await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+    exige(await pregunta(p) || await p.texto('.habla-caso h2') === t('habla.entendido'), 'la idea no se entiende como orden');
+    await p.manda(elBoton(p, 'si'), /\/probar$/);
     exige(base().ordenes.some((o) => o.frase === idea && o.duena === papel), 'la orden no está en la base');
     await p.va('veta');
     igual(await pregunta.count(), 0, 'ya sabe qué hacer: deja de preguntarlo');
@@ -1361,9 +1371,9 @@ prueba('ordenes', 'agente', async (p) => {
   await p.dice('Que nadie escriba a un cliente después de las ocho');
   p.esperaba(422);
   await p.page.locator('.habla-temas button', { hasText: t('tema.mudanza_traslado').slice(1) }).click();
-  await p.page.locator('.entendido').waitFor();
+  await entendida(p);
   await p.quieta();
-  await p.manda(p.page.getByRole('button', { name: t('habla.si'), exact: true }), /\/probar$/);
+  await p.manda(elBoton(p, 'si'), /\/probar$/);
   const abre = async () => {
     await p.va('hoy');
     await p.va('veta');

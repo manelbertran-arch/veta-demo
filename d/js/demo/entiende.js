@@ -24,8 +24,8 @@ const NIEGAN = [
   `\\b(?:stop|quit|avoid) (?:sending|writing|texting|messaging|reminding|preparing|offering|getting|leaving|giving|telling)\\b`,
   `\\b(?:forget|cancel|skip|hold) (?:about )?(?:the )?${ENVIO}\\b`,
 ].map((x) => new RegExp(x));
-/** «No olvides mandarlo» y «no dejes de mandarlo» mandan: la doble negación se quita antes de mirar. */
-const sinDobles = (s) => s.replace(/\b(que )?no (se )?(me |te |os |t |us )?(olvid|oblid)\w* (de |d )?|\bno (dej|deix)\w* (de|d) |\b(don t|do not|never) forget (to )?/g, ' ');
+/** «No olvides mandarlo» y «no dejes de mandarlo» mandan: la doble negación se quita antes de mirar. Y «al cap de dos dies» es un plazo. */
+const sinDobles = (s) => s.replace(/\b(que )?no (se )?(me |te |os |t |us )?(olvid|oblid)\w* (de |d )?|\bno (dej|deix)\w* (de|d) |\bal cap (de|d) |\b(don t|do not|never) forget (to )?/g, ' ');
 const niega = (s) => NIEGAN.some((r) => r.test(sinDobles(s)));
 /** Lo que se niega de la situación, no de lo que haría Veta: «no me contestan», «cancela una visita», «sin respuesta». */
 const DEL_CASO = new RegExp([
@@ -55,13 +55,15 @@ export function intencion(texto) {
 // ── Órdenes: qué la dispara, qué comprueba y qué hace ───────────────────────────────────────
 const DISPARA = [
   [/valor|tasaci|cuanto vale|cuanto puede valer|quant val|preu del|worth|valuation/, 'valora', L('Alguien te pide una valoración', 'Algú et demana una valoració', 'Someone asks you for a valuation'), L('Que no se lo hayas mandado ya', 'Que no li hagis enviat ja', 'That you haven’t sent it already')],
-  [/no (me |em )?(contest|respon|dig)|no (escribe|escriu)\b|(nadie|ningu|ningun\w* \w+) (me |em |no )*(contest|respon)|(dej|deix)\w+ de (contest|respon)|(sin|sense) (contest|respon)|no se (nada|res) d|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
+  [/no (me |em )?(contest|respon|dig)|no (escribe|escriu)\b|(nadie|ningu|ningun\w* \w+) (me |em |no )*(contest|respon)|(dej|deix)\w+ de (contest|respon)|(sin|sense) (contest|respon|respuesta|resposta)|no se (nada|res) d|silen|(doesn|don) t (answer|reply)|no reply/, 'calla', L('Pasan días sin respuesta', 'Passen dies sense resposta', 'Days go by without a reply'), L('Que no hayáis hablado por otro lado', 'Que no hàgiu parlat per una altra banda', 'That you haven’t talked elsewhere')],
   [/volver a ver|verlo otra vez|repetir (la )?visita|tornar.{0,4}a veure|segunda visita|segona visita|see (it|a flat|the flat) again|second visit/, 'repite', L('Alguien quiere volver a ver un piso', 'Algú vol tornar a veure un pis', 'Someone wants to see a flat again'), L('Que el piso siga disponible', 'Que el pis segueixi disponible', 'That the flat is still available')],
   [/visita|visit|viewing/, 'visita', L('Cuentas cómo ha ido una visita', 'Expliques com ha anat una visita', 'You tell me how a visit went'), L('Que el piso tenga propietario', 'Que el pis tingui propietari', 'That the flat has an owner on file')],
 ];
+/** Dos horas para proponer, no «al cabo de dos horas». */
+const DOS_HORAS = /(?<!\b(?:al cap de|al cabo de|dins de|dentro de|pasadas|despues de|a las|en|after|in|within) )(dos hora|dues hores|two times)/;
 const HACE = [
   [/dossier/, L('Te deja escrito el mensaje con el dossier', 'Et deixa escrit el missatge amb el dossier', 'Leaves the message with the dossier written')],
-  [/dos hora|dues hores|dos horari|two times/, L('Te prepara dos horarios para proponer', 'Et prepara dos horaris per proposar', 'Gets two times ready to offer')],
+  [DOS_HORAS, L('Te prepara dos horarios para proponer', 'Et prepara dos horaris per proposar', 'Gets two times ready to offer')],
   [/resum|informe|summary|report/, L('Te escribe el resumen para el propietario', 'T’escriu el resum per al propietari', 'Writes the summary for the owner')],
   [/recuerd|recorda|avis|remind|tell me/, L('Te lo pone en Hoy con un mensaje escrito', 'T’ho posa a Avui amb un missatge escrit', 'Puts it in Today with a message ready')],
   [/manda|envi|escrib|escri|prepar|send|write/, L('Te deja escrito el mensaje', 'Et deixa escrit el missatge', 'Leaves the message written')],
@@ -69,6 +71,51 @@ const HACE = [
 const NO_TOCA = L('No preparo nada: lo llevas tú', 'No preparo res: ho portes tu', 'I won’t prepare anything: it’s yours');
 const SIN_DOSSIER = L('No preparo el dossier ni lo envío', 'No preparo el dossier ni l’envio', 'I won’t prepare the dossier or send it');
 const ESCRIBIR = /\b(escrib|escrig|escriu|write|text|message)/;
+
+// ── La pregunta de antes de guardar: dice entero lo que va a hacer, y nada más ──────────────
+export const SI = L('Sí, prepáralo', 'Sí, prepara-ho', 'Yes, prepare it');
+export const NO = L('No, no es eso', 'No, no és això', 'No, that’s not it');
+const PREGUNTA = [
+  [/dossier/, L('te deje escrito el mensaje con el dossier', 'et deixi escrit el missatge amb el dossier', 'write the message with the dossier for you')],
+  [DOS_HORAS, L('te prepare dos horarios para proponer', 'et prepari dos horaris per proposar', 'get two times ready to offer')],
+  [/resum|informe|summary|report/, L('escriba el resumen para el propietario', 'escrigui el resum per al propietari', 'write the summary for the owner')],
+  [/recuerd|recorda|avis|remind|tell me/, L('te lo ponga en Hoy con un mensaje escrito', 't’ho posi a Avui amb un missatge escrit', 'put it in Today with a message ready')],
+  [/./, L('te deje escrito el mensaje', 'et deixi escrit el missatge', 'write the message for you')],
+];
+const CUANDO = {
+  valora: L('cuando alguien pida una valoración', 'quan algú demani una valoració', 'When someone asks for a valuation'),
+  calla: L('cuando alguien deje de contestar', 'quan algú deixi de contestar', 'When someone stops replying'),
+  repite: L('cuando alguien quiera volver a ver un piso', 'quan algú vulgui tornar a veure un pis', 'When someone wants to see a flat again'),
+  visita: L('después de cada visita', 'després de cada visita', 'After every viewing'),
+};
+const CIFRA = { un: 1, una: 1, uno: 1, one: 1, a: 1, dos: 2, dues: 2, two: 2, tres: 3, three: 3, cuatro: 4, quatre: 4, four: 4, cinco: 5, cinc: 5, five: 5, seis: 6, sis: 6, six: 6, siete: 7, set: 7, seven: 7, ocho: 8, vuit: 8, eight: 8, nueve: 9, nou: 9, nine: 9, diez: 10, deu: 10, ten: 10, quince: 15, quinze: 15, fifteen: 15 };
+// En cada idioma: uno solo («una semana», «a la semana») y varios («días», «a los»).
+const MEDIDA = [
+  [/^(hor|hour)/, ['una hora', 'a la hora', 'horas', 'a las'], ['una hora', 'hores'], ['an hour', 'hours']],
+  [/^(dia|die|day)/, ['un día', 'al día siguiente', 'días', 'a los'], ['un dia', 'dies'], ['a day', 'days']],
+  [/^(seman|setman|week)/, ['una semana', 'a la semana', 'semanas', 'a las'], ['una setmana', 'setmanes'], ['a week', 'weeks']],
+  [/^(mes|month)/, ['un mes', 'al mes', 'meses', 'a los'], ['un mes', 'mesos'], ['a month', 'months']],
+];
+/** El plazo que ha dicho, para que lo lea antes de decir que sí: `dura` («3 días») y `pasa` («a los 3 días»). */
+const plazo = (texto) => {
+  const s = texto.replace(DOS_HORAS, ' ');
+  if (/al dia siguiente|al dia seguent|l endema|next day|day after/.test(s)) return { pasa: L('al día siguiente', 'l’endemà', 'the next day') };
+  if (/mismo dia|mateix dia|same day/.test(s)) return { pasa: L('el mismo día', 'el mateix dia', 'the same day') };
+  const x = s.match(/\b(\d{1,3}|[a-z]+) (horas?|hores|hours?|dias?|dies|days?|semanas?|setman(?:a|es)|weeks?|mes(?:es|os)?|months?)\b/);
+  const n = x && (Number(x[1]) || CIFRA[x[1]]);
+  if (!n) return null;
+  const [, es, ca, en] = MEDIDA.find(([r]) => r.test(x[2]));
+  return n === 1 ? { dura: L(es[0], ca[0], en[0]), pasa: L(es[1], `al cap d’${ca[0]}`, `after ${en[0]}`) }
+    : { dura: L(`${n} ${es[2]}`, `${n} ${ca[1]}`, `${n} ${en[1]}`), pasa: L(`${es[3]} ${n} ${es[2]}`, `al cap de ${n} ${ca[1]}`, `after ${n} ${en[1]}`) };
+};
+const pregunta = (s, familia) => {
+  const hace = PREGUNTA.find(([r]) => r.test(s))[1].__l;
+  const p = plazo(s);
+  const calla = familia === 'calla' && p?.dura?.__l;
+  const cuando = calla ? L(`cuando alguien lleve ${calla.es} sin contestar`, `quan algú porti ${calla.ca} sense contestar`, `When someone hasn’t replied for ${calla.en}`).__l : CUANDO[familia].__l;
+  const [es, ca, en] = ['es', 'ca', 'en'].map((i) => (p && !calla ? ` ${p.pasa.__l[i]}` : ''));
+  return L(`¿Quieres que, ${cuando.es}, ${hace.es}${es}?`, `Vols que, ${cuando.ca}, ${hace.ca}${ca}?`, `${cuando.en}, do you want me to ${hace.en}${en}?`);
+};
 /** `clase`: la pregunta que se está contestando ya dice qué la dispara. */
 export function interpreta(texto, clase) {
   const s = llano(texto);
@@ -81,7 +128,7 @@ export function interpreta(texto, clase) {
     return { familia: 'limite', prohibe: true, cuando: L('Cuando toque escribir a un cliente', 'Quan toqui escriure a un client', 'When it’s time to write to a client'), comprueba: L('El día y la hora', 'El dia i l’hora', 'The day and the time'), hace: L('Nada sale en ese rato: espera al siguiente momento bueno', 'No surt res en aquesta estona: espera el següent moment bo', 'Nothing goes out then: it waits for the next good moment'), excepto: [] };
   const h = HACE.find(([r]) => r.test(s));
   if (!d || !h) return null;
-  return { familia: d[1], cuando: d[2], comprueba: d[3], hace: h[1], excepto: [] };
+  return { familia: d[1], cuando: d[2], comprueba: d[3], hace: h[1], excepto: [], pregunta: pregunta(s, d[1]) };
 }
 export const FAMILIAS = {
   valora: /valor|precio tendr|valer|val hoy|preu/,

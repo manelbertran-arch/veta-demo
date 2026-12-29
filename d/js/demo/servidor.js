@@ -3,7 +3,7 @@ import { creaMundo, L } from './mundo.js';
 import { el } from './tiempo.js';
 import { leeDia, rutasRecados } from './recados.js';
 import { sinRecuerdame } from '../nucleo/recado.js';
-import { intencion, interpreta, responde, acta, FAMILIAS, llano } from './entiende.js';
+import { intencion, interpreta, responde, acta, FAMILIAS, SI, NO, llano } from './entiende.js';
 
 // La cartera lleva funciones: va aparte, que el mundo se copia entero antes de cada gesto.
 const { cartera, ...nuevo } = creaMundo();
@@ -48,7 +48,11 @@ const suyo = (id, s) => {
 };
 const ultimo = (id) => m.mensajes[id][m.mensajes[id].length - 1];
 const cita = (chat, msg) => ({ texto: msg.texto, fecha: msg.fecha, mensaje: msg.id, chat, de: msg.de });
-const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i) => ({ ...x, orden: i + 1 }));
+/** Un mensaje que escribió una orden que ahora está parada, mientras siga con el texto de Veta. */
+const FRENADA = L('La orden que preparó este mensaje está parada. Cambia el texto o descártalo.', 'L’ordre que va preparar aquest missatge està aturada. Canvia’n el text o descarta’l.', 'The order that prepared this message is paused. Change the text or discard it.');
+const parada = (x) => (!x.propio && m.reglas.some((r) => r.regla === x.regla && r.estado === 'parada') ? { marca: `parada-${x.regla}`, frase: FRENADA } : null);
+const enHoy = ({ regla: _, propio: __, ...x }, orden) => ({ ...x, orden });
+const pendientes = () => m.hoy.filter((x) => x.estado === 'pendiente').map((x, i) => ({ ...enHoy(x, i + 1), orden_parada: parada(x) }));
 
 const filaCliente = (c, s) => {
   const callada = deNadie(c, s);
@@ -83,6 +87,11 @@ const RUTAS = [
   // Hoy
   ['GET', 'hoy', () => ({ actualizado: ahora(), hay_mas: false, tarjetas: pendientes() })],
   ['GET', 'hoy/hecho', () => ({ hechas: m.hechas.map((h) => ({ ...h, puede_deshacer: m.hoy.some((x) => x.id === h.id && x.estado === 'hecha') })) })],
+  ['GET', 'hoy/:id', ({ id }) => {
+    const x = pendientes().find((y) => y.id === id);
+    if (!x) throw noExiste();
+    return x;
+  }],
   ['POST', 'hoy/:id/deshacer', ({ id }) => {
     const x = m.hoy.find((y) => y.id === id);
     if (!x) throw noExiste();
@@ -95,6 +104,10 @@ const RUTAS = [
     const x = m.hoy.find((y) => y.id === id);
     if (!x) throw noExiste();
     if (c.sello !== x.borrador_sello) throw falla('conflicto', 'El mensaje ha cambiado. Vuelve a abrirlo.', 'borrador_cambiado');
+    if (parada(x) && c.orden_parada_vista !== parada(x).marca) throw falla('conflicto', '', 'orden_parada');
+    const limpio = (s) => s.replace(/\s+/g, ' ').trim();
+    if (parada(x) && limpio(c.texto) === limpio(x.borrador)) throw falla('conflicto', '', 'orden_parada_mismo_texto');
+    x.propio = true;
     x.borrador = c.texto;
     x.borrador_sello = `sello-${id}-${Number(x.borrador_sello.split('-')[2]) + 1}`;
     return x;
@@ -165,12 +178,18 @@ const RUTAS = [
       throw falla('datos_mal', 'Esto todavía no lo sé hacer.', 'no_la_entiendo');
     }
     const orden = `o${Object.keys(m.dictadas).length + 1}`;
-    m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), entendido: e, prohibe: !!e.prohibe, estado: 'pendiente', clase: c.clase || null };
+    const { pregunta = null, ...entendido } = e;
+    m.dictadas[orden] = { orden, frase: c.texto, fecha: ahora(), entendido, prohibe: !!e.prohibe, estado: 'pendiente', clase: c.clase || null, pregunta, si: pregunta && SI, no: pregunta && NO };
     return m.dictadas[orden];
   }],
-  ['POST', 'reglas/dictadas/:id/confirmar', ({ id }) => {
+  ['POST', 'reglas/dictadas/:id/corregir', ({ id }, c, s) => {
+    if (m.dictadas[id]) m.dictadas[id].estado = 'corregida';
+    return atiende('POST', 'reglas/dictar', c, s);
+  }],
+  ['POST', 'reglas/dictadas/:id/confirmar', ({ id }, c) => {
     const d = m.dictadas[id];
     if (!d) throw noExiste();
+    if (d.pregunta && !Object.values(d.pregunta.__l).includes(c.pregunta)) throw falla('conflicto', '', 'pregunta_no_vista');
     d.estado = 'confirmada';
     const casos = [];
     for (const c of Object.values(m.clientes).filter((c) => c.lleva === 'laura')) {

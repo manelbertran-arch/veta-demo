@@ -169,6 +169,8 @@
 .habla-cuerpo{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 22px 20px;width:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column}
 .habla h1{font-size:clamp(1.9412rem,9vw,2.5882rem);animation:entra .4s var(--curva)}
 .habla h2{font-size:1.5882rem;margin-bottom:4px}
+.habla h2.habla-pregunta{white-space:pre-line;overflow-wrap:anywhere;margin-bottom:12px}
+.habla h2.habla-pregunta-larga{font-size:1.1765rem;line-height:1.4}
 .habla-nota{color:var(--p-tinta-2);margin-top:10px;font-size:1rem}
 .onda{display:block;width:calc(100% + 44px);height:150px;margin:8px -22px;flex:none}
 .fase-oye .onda{height:230px}
@@ -199,6 +201,7 @@
 .no-es-eso-abre[aria-expanded=true] .icono{transform:rotate(180deg)}
 .habla-temas h3{color:var(--p-tinta-3);font-size:0.8824rem;font-weight:400}
 .no-es-eso div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.no-es-eso div button{background:var(--capa)}
 .no-es-eso button{min-height:46px;padding:0 17px;border-radius:23px;font-size:0.9118rem;font-weight:500}
 
 /* ── Cuenta y equipo ─────────────────────────────────────────────────────────────────────── */

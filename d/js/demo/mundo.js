@@ -170,6 +170,7 @@ export function creaMundo() {
       cita('pere', 5),
       `Buenos días, Pere. Esta semana lo han visto dos familias. A las dos les ha gustado la luz; a una le frena que no haya trastero. La otra me dice algo el ${di(2)}. ¿Te llamo el ${di(v1)} a las 10 y te lo cuento bien? Un abrazo, Laura`),
   ];
+  hoy[2].regla = 'informe'; // el resumen de las visitas para quien vende: lo prepara esa orden
   const hechas = [
     { id: 'sergi', nombre: 'Sergi Mas', texto: L('Le dijiste la hora y el sitio de la visita', 'Li vas dir l’hora i el lloc de la visita', 'You sent the time and place of the visit'), fecha: el(0, '08:52') },
     { id: 'carme', nombre: 'Carme Font', texto: L('Recibida la nota simple', 'Rebuda la nota simple', 'Land registry note received'), fecha: el(0, '09:06') },

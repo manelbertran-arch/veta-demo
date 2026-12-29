@@ -18,8 +18,11 @@ const MOTIVOS = {
 };
 const quienLoDijo = (motivo) => (motivo === PROMESA ? 'agente' : 'contacto');
 const cita = (c, de = 'contacto') => (c ? { ...c, texto: c.texto == null ? null : sinComillas(c.texto), de: c.de || de } : null);
+/** El aviso de la orden parada llega en castellano: la frase que conozco se dice en el idioma de la app; otra, tal cual. */
+const PARADA = 'La orden que preparó este mensaje está parada. Cambia el texto o descártalo.';
+const parada = (p) => p && { ...p, frase: p.frase === PARADA ? t('piedra.parada') : p.frase };
 const tarjeta = (x) => x && {
-  ...x, motivo: null, porque: t(x.cita ? MOTIVOS[x.motivo] || 'motivo.sigue' : x.motivo === INFORME ? 'motivo.informe' : 'motivo.sin_cita'), borrador: x.borrador || '', cita: cita(x.cita, quienLoDijo(x.motivo)),
+  ...x, orden_parada: parada(x.orden_parada), motivo: null, porque: t(x.cita ? MOTIVOS[x.motivo] || 'motivo.sigue' : x.motivo === INFORME ? 'motivo.informe' : 'motivo.sin_cita'), borrador: x.borrador || '', cita: cita(x.cita, quienLoDijo(x.motivo)),
 };
 const fila = (c) => ({ ...c, motivo: null, quien_es: null, cita: cita(c.cita || c.sin_contestar_cita, c.cita ? quienLoDijo(c.motivo) : 'contacto') });
 
@@ -72,7 +75,8 @@ const partes = (r) => ({
   cuando: enCristiano(r.cuando), comprueba: enCristiano(r.comprueba), hace: enCristiano(r.hace),
   excepto: salvo(r.excepto || []), ademas: (r.excepto || []).filter((x) => !FUERA.test(x)).map(enCristiano).filter(Boolean),
 });
-const entendida = ({ orden, frase: f, prohibe, ...e }) => ({ orden, frase: f, prohibe, entendido: partes(e) });
+// La pregunta y sus dos respuestas no se tocan: la pregunta vuelve tal cual al contestar que sí.
+const entendida = ({ orden, frase: f, prohibe, pregunta, si, no, ...e }) => ({ orden, frase: f, prohibe, pregunta, si, no, entendido: partes(e) });
 const deRegla = (r) => ({
   ...r, ...partes(r), probada: r.prueba === 'probada' ? true : null,
   puede: r.puede && r.puede.filter((g) => PIDE[g]?.every((capacidad) => puede(capacidad)) && !(r.prohibe && g === 'subir')),
@@ -112,6 +116,7 @@ const PUERTAS = [
   ['GET', 'yo', 'entra'],
 
   ['GET', 'hoy', 'tareas', (d) => ({ ...d, tarjetas: d.tarjetas.map(tarjeta) })],
+  ['GET', 'hoy/:id', 'tareas', tarjeta],
   ['POST', 'hoy/:id/borrador', 'borrador'],
   ['POST', 'hoy/:id/wa-link', 'whatsapp'],
   ['POST', 'hoy/:id/enviado', 'whatsapp'],

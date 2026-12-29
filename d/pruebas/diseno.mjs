@@ -186,7 +186,7 @@ await apartado(4, 'lo que pregunta Veta: la idea entra ya dictada y sus casos di
       const idea = await p.locator('.pregunta-ideas button').nth(i).innerText();
       await p.locator('.pregunta-ideas button').nth(i).click();
       const bien = await p.waitForSelector('.fase-dicho', { timeout: 3000 }).then(() => p.locator('.habla-caso h2').first().innerText()).catch(() => 'nada dictado');
-      cierto(bien === T('habla.entendido') || bien === T('habla.limite'), `${version}: «${idea}» acaba en «${bien}»`);
+      cierto(bien === T('habla.entendido') || bien === T('habla.limite') || /^¿Quieres que, .+\?$/.test(bien), `${version}: «${idea}» acaba en «${bien}»`);
       await va('hoy');
     }
     await ctx.close();
@@ -466,6 +466,49 @@ await apartado(12, 'lo que se prohíbe no se lee al revés, ni lo que se manda s
   const leido = await p.locator('#contenido, main').first().innerText();
   cierto(leido.includes(T('habla.limite')) && !/deja escrito/i.test(leido), 'en la pantalla no dice que es un límite');
   if (process.env.VETA_FOTOS) await p.screenshot({ path: `${process.env.VETA_FOTOS}/limite.png` });
+  await ctx.close();
+});
+
+await apartado(13, 'antes de guardar una orden pregunta entero lo que hará, con su plazo, y las dos respuestas pesan igual', async (cierto) => {
+  const { interpreta } = await import('../js/demo/entiende.js');
+  for (const f of MANDAN) {
+    const [es, ca, en] = Object.values(interpreta(f)?.pregunta?.__l || {});
+    cierto(/^¿Quieres que, .+\?$/.test(es) && /^Vols que, .+\?$/.test(ca) && /, do you want me to .+\?$/.test(en), `sin pregunta en los tres idiomas: «${f}»`);
+  }
+  // El plazo que dice es el que lee: ni se calla ni se inventa.
+  for (const [f, es] of [
+    ['A los que pidan valoración, mándales el dossier al día siguiente', '¿Quieres que, cuando alguien pida una valoración, te deje escrito el mensaje con el dossier al día siguiente?'],
+    ['Si alguien no me contesta en tres días, recuérdamelo', '¿Quieres que, cuando alguien lleve 3 días sin contestar, te lo ponga en Hoy con un mensaje escrito?'],
+    ['Quan passin set dies sense resposta, avisa’m', '¿Quieres que, cuando alguien lleve 7 días sin contestar, te lo ponga en Hoy con un mensaje escrito?'],
+    ['Quan algú demani una valoració, envia-li un missatge al cap de dues hores', '¿Quieres que, cuando alguien pida una valoración, te deje escrito el mensaje a las 2 horas?'],
+    ['Si alguien quiere volver a ver un piso, proponle dos horas', '¿Quieres que, cuando alguien quiera volver a ver un piso, te prepare dos horarios para proponer?'],
+    ['A los dos días de una visita, escríbele', '¿Quieres que, después de cada visita, te deje escrito el mensaje a los 2 días?'],
+  ]) cierto(interpreta(f)?.pregunta?.__l.es === es, `«${f}» pregunta «${interpreta(f)?.pregunta?.__l.es}»`);
+  for (const f of PROHIBEN) cierto(!interpreta(f)?.pregunta, `pregunta un límite: «${f}»`);
+  const { p, ctx, va } = await abre('');
+  const reglas = async () => { await va('veta'); return p.locator('.regla-fila').count(); };
+  const antes = await reglas();
+  const dicta = async () => { await va('habla'); await p.fill('#habla', MANDAN[1]); await p.press('#habla', 'Enter'); await p.waitForSelector('.fase-dicho .habla-pregunta'); };
+  await dicta();
+  const clases = await p.locator('.habla-acciones .boton').evaluateAll((xs) => xs.map((x) => x.className));
+  cierto(clases.length === 2 && clases[0] === clases[1], `un botón pesa más que el otro (${clases})`);
+  await p.locator('.habla-acciones .boton').first().click();
+  await p.waitForSelector('.fase-espera');
+  cierto(await p.inputValue('#habla') === MANDAN[1] && (await p.locator('.habla').innerText()).includes(T('habla.pregunta.no')), 'tras el no se pierde la frase o no se explica');
+  cierto(await reglas() === antes, 'decir que no crea una orden');
+  await dicta();
+  await p.locator('.habla-acciones .boton').last().click();
+  await p.waitForSelector('.fase-casos');
+  cierto(await reglas() === antes + 1, 'decir que sí no la guarda');
+  // Una orden parada frena el mensaje que había escrito, y solo ese.
+  await va('regla-informe');
+  await p.locator('.regla-para .boton').click();
+  const seguro = p.locator('.hoja .boton');
+  if (await seguro.count()) await seguro.first().click();
+  await va('cliente-pere');
+  cierto((await p.locator('.piedra').innerText()).includes(T('piedra.parada')) && !(await p.getByRole('button', { name: T('piedra.abrir') }).count()), 'el mensaje de una orden parada todavía se puede enviar');
+  await va('cliente-marta');
+  cierto(!!(await p.getByRole('button', { name: T('piedra.abrir') }).count()), 'frena un mensaje que no es de esa orden');
   await ctx.close();
 });
 

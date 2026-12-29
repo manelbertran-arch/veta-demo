@@ -17,6 +17,7 @@
 .piedra-borrador::before,.propuesta::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:1.5px;border-radius:1px;background:var(--oro-claro);animation:traza-abajo .7s .1s var(--curva) backwards}
 .piedra-borrador{position:relative;padding-left:18px;font-size:1.0588rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .piedra-aviso{color:var(--p-tinta-2);font-size:0.8824rem;margin-top:12px}
+.piedra-parada{color:var(--p-tinta);font-weight:600;line-height:1.4;margin:16px 0 12px}
 /* La acción principal no se pierde nunca: si la piedra es más alta que la pantalla, se queda al alcance del pulgar. */
 .piedra-accion{position:sticky;bottom:calc(84px + var(--inf));z-index:3;margin:8px 0 0;padding:18px 0 0;background:linear-gradient(transparent,var(--p-fondo) 18px)}
 .piedra-nota{color:var(--p-tinta-3);font-size:0.8529rem;text-align:center;margin-top:10px}
