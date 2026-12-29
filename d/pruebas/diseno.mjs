@@ -223,7 +223,7 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
     const regla = await p.locator('.regla-fila button').first().count();
     if (regla) await p.locator('.regla-fila button').first().click();
     const conRegla = regla ? await p.evaluate(() => location.hash.slice(1)) : null;
-    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol', 'alta', 'alta-sants'])].filter(Boolean)) {
+    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol', 'alta', 'alta-sants', 'apunta', 'apunta-cliente-sergi'])].filter(Boolean)) {
       await va(x);
       const malas = await p.evaluate(() => {
         const r = [];
@@ -603,6 +603,136 @@ await apartado(14, 'un piso se mete con su foto, la dirección y dos toques; lo 
   for (const x of ['alta', 'alta-sants']) { await d.va(x); cierto(!(await d.p.locator('.alta').count()), `dirección abre #${x}`); }
   await d.va('operaciones');
   cierto(!(await d.p.locator('.cabecera-mas').count()), 'dirección tiene el «+»');
+  await d.ctx.close();
+});
+
+await apartado(15, 'la ficha del piso: las fotos se pasan, se añaden, se quitan y se deshace; se edita y se retira', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const cuantas = () => p.locator('.galeria > .foto').count();
+  await va('piso-sants');
+  const antes = await cuantas();
+  cierto(antes > 1, 'no hay más de una foto que pasar');
+  await p.locator('.galeria').evaluate((e) => e.scrollTo(e.clientWidth, 0));
+  await p.waitForTimeout(200);
+  cierto((await p.locator('.galeria-cuenta').innerText()).startsWith('2'), 'al pasar la foto no cambia la cuenta');
+  const segunda = await p.locator('.galeria img').nth(1).getAttribute('src');
+  const estan = () => p.locator('.galeria img').evaluateAll((xs) => xs.map((x) => x.getAttribute('src')));
+  await p.getByRole('button', { name: T('foto.quitar') }).click();
+  await p.waitForTimeout(150);
+  cierto(!(await estan()).includes(segunda) && await cuantas() === antes - 1, 'no quita la foto que se está mirando');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(150);
+  cierto((await estan()).includes(segunda), 'deshacer no devuelve la foto');
+  await p.setInputFiles('.de-camara', FOTO('local'));
+  await p.waitForFunction((n) => document.querySelectorAll('.galeria > .foto').length === n, antes + 1);
+  await seToca(p, cierto, 'ficha del piso');
+  // Sin fotos, lo primero es hacer una.
+  await va('piso-albert');
+  await p.locator('.portada .alta-camara').click();
+  cierto(await p.locator('.hoja .opciones button').count() === 2, 'no ofrece hacerla o elegirla');
+  await p.keyboard.press('Escape');
+  await p.setInputFiles('.de-galeria', FOTO('local'));
+  await p.waitForSelector('.galeria > .foto');
+  // Editar trae lo que hay y solo cambia lo que se toca.
+  const previo = await pideA(p, 'pisos/sants');
+  await va('piso-sants');
+  await p.locator('.ficha-gestos').getByRole('button', { name: T('alta.editar') }).click();
+  await p.waitForSelector('.alta');
+  cierto(await p.inputValue('#alta-metros') === String(previo.rasgos.metros), 'editar no trae los metros');
+  await p.getByRole('button', { name: T('piso.luz') }).click();
+  await p.locator('.piedra-accion .boton').click();
+  await p.waitForSelector('.piso-pagina');
+  const luego = await pideA(p, 'pisos/sants');
+  cierto(luego.rasgos.luz === true && luego.rasgos.metros === previo.rasgos.metros && luego.nombre === previo.nombre, 'editar cambia más de lo que se ha tocado');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(150);
+  cierto((await pideA(p, 'pisos/sants')).rasgos.luz == null, 'deshacer no quita el cambio');
+  // Con una operación abierta no se retira; sin ella, sí, y se puede deshacer.
+  await va('alta-sants');
+  await p.locator('.alta-aparte').click();
+  cierto((await p.locator('.aviso').innerText()).includes(T('error.con_operacion')) && await p.locator('.alta').count() === 1, 'retira un piso con una operación abierta');
+  await va('alta');
+  await p.fill('#alta-calle', 'Carrer Fictici 3');
+  await p.getByRole('radio', { name: T('tipo.casa') }).click();
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForSelector('.piso-pagina');
+  const id = (await hash(p)).slice(6);
+  await va(`alta-${id}`);
+  await p.locator('.alta-aparte').click();
+  await p.waitForSelector('.mosaico');
+  cierto(!(await p.locator('.mosaico').innerText()).includes('Fictici 3'), 'el piso retirado sigue en Pisos');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(150);
+  cierto((await p.locator('.mosaico').innerText()).includes('Fictici 3'), 'deshacer no devuelve el piso');
+  await ctx.close();
+});
+
+await apartado(16, 'una visita se apunta con una cara, una foto, un día y una hora; se cambia, se anula y se deshace', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const visitas = async () => (await pideA(p, 'agenda')).visitas;
+  const antes = await visitas();
+  const boton = p.locator('.piedra-accion .boton');
+  await va('visitas');
+  await p.locator('.cabecera').getByRole('button', { name: T('visitas.anade') }).click();
+  await p.waitForSelector('.apunta .cara');
+  await seToca(p, cierto, 'visita, quién');
+  await p.locator('.cara', { hasText: 'Pere' }).click();
+  cierto(!(await p.locator('.elige-pisos').innerText()).includes('Olla'), 'a quien lo vende le ofrece ver su propio piso');
+  await seToca(p, cierto, 'visita, qué piso');
+  await p.locator('.elige-pisos .piso', { hasText: 'Sants' }).click();
+  await p.locator('.dias button').nth(3).click();
+  // Un día sin hora no se guarda.
+  cierto((await boton.innerText()).trim() === T('apunta.falta_hora'), 'con el día y sin la hora no dice que falta');
+  await boton.click();
+  cierto((await visitas()).length === antes.length, 'guarda un día sin hora');
+  await p.locator('.horas button', { hasText: /^11$/ }).click();
+  await p.locator('.cuartos button', { hasText: '11:15' }).click();
+  await seToca(p, cierto, 'visita, cuándo');
+  await boton.click();
+  await p.waitForSelector('.agenda');
+  const nueva = (await visitas()).find((v) => !antes.some((x) => x.id === v.id));
+  const reloj = nueva && new Date(nueva.fecha).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const dia = await p.evaluate(async () => (await import(`${location.origin}/js/nucleo/texto.js`)).claveEn(3));
+  cierto(reloj === `${dia} 11:15:00` && nueva.cliente === 'pere' && nueva.piso.id === 'sants', `apunta otra cosa: ${reloj}`);
+  // Desde el cliente ya viene puesto, y no saber el día vale.
+  await va('cliente-nuria');
+  await p.locator('.ficha-gestos').getByRole('button', { name: T('apunta.corto') }).click();
+  await p.waitForSelector('.apunta .elige-pisos');
+  cierto((await p.locator('.hueco').first().innerText()).includes('Núria'), 'desde el cliente vuelve a preguntar quién');
+  await p.locator('.elige-pisos .piso').first().click();
+  await p.locator('.sin-saber').click();
+  await boton.click();
+  await p.waitForSelector('.ficha .visita-foto');
+  cierto((await p.locator('.ficha .visita-foto').innerText()).includes(T('visitas.sin_dia')), 'sin día no se ve en su ficha');
+  // Y desde el piso.
+  await va('piso-poblenou');
+  await p.locator('.ficha-gestos').getByRole('button', { name: T('apunta.corto') }).click();
+  await p.waitForSelector('.apunta .cara');
+  cierto((await p.locator('.hueco').nth(1).innerText()).includes('Poblenou'), 'desde el piso vuelve a preguntar cuál');
+  // Cambiarla y anularla, desde ella misma.
+  await va('visitas');
+  await p.locator('.agenda .visita-foto', { hasText: 'Pere' }).click();
+  await p.locator('.hoja .boton-principal').click();
+  await seToca(p, cierto, 'cambiar la visita');
+  await p.locator('.hoja .dias button').nth(5).click();
+  await p.locator('.hoja .boton-principal').click();
+  await p.waitForSelector('.hoja', { state: 'detached' });
+  const esa = async () => (await visitas()).find((v) => v.id === nueva.id);
+  cierto((await esa()).fecha !== nueva.fecha, 'no cambia el día');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(150);
+  cierto((await esa()).fecha === nueva.fecha, 'deshacer no devuelve el día');
+  await p.locator('.agenda .visita-foto', { hasText: 'Pere' }).click();
+  await p.locator('.hoja .alta-aparte').click();
+  await p.waitForTimeout(150);
+  cierto(!(await p.locator('.agenda .visita-foto', { hasText: 'Pere' }).count()), 'la anulada sigue ahí');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(150);
+  cierto(await p.locator('.agenda .visita-foto', { hasText: 'Pere' }).count() === 1, 'deshacer no la devuelve');
+  await ctx.close();
+  const d = await abre('', { papel: 'direccion', tamano: [390, 844] });
+  await d.va('apunta'); cierto(!(await d.p.locator('.apunta').count()), 'dirección apunta visitas');
+  await d.va('cliente-toni'); cierto(!(await d.p.locator('.ficha-gestos').getByRole('button', { name: T('apunta.corto') }).count()), 'dirección tiene «Visita» en un cliente');
   await d.ctx.close();
 });
 

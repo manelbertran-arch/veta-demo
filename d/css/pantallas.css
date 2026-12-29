@@ -282,6 +282,7 @@
 
 /* ── Las dos versiones y lo que todavía no hace ──────────────────────────────────────────── */
 .menu-micro-puntos{outline:2px dotted var(--accion);outline-offset:3px}
+.ficha-gestos.cuatro{grid-template-columns:repeat(auto-fit,minmax(4.6rem,1fr));gap:8px}
 .ficha-gestos.uno{grid-template-columns:1fr}.ficha-gestos.dos{grid-template-columns:1fr 1fr}
 .ficha-gestos.uno button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0;border-radius:27px;font-size:0.9706rem}
 .hecho-dicho{padding-top:16px;color:var(--tinta-2);line-height:1.35}

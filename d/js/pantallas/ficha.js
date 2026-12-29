@@ -2,12 +2,13 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, fechaLarga, dia, hora, porQue } from '../nucleo/texto.js';
 import { puede, RAIZ, FUNCIONAL, CONECTADA } from '../nucleo/version.js';
-import { usaDatos, demostracion, refresca, pide } from '../nucleo/datos.js';
-import { ve, avisa } from '../nucleo/estado.js';
+import { usaDatos, demostracion, refresca, pide, quedan } from '../nucleo/datos.js';
+import { ve, avisa, estado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Avatar, Barra, Boton, Cita, Cargando, Tropiezo, Grupo, primero } from '../piezas/comunes.js';
 import { Piedra } from '../piezas/piedra.js';
 import { Foto, Pasos, VisitaFoto, pisoDe } from '../piezas/pisos.js';
+import { abreVisita } from '../piezas/visita.js';
 import { Vendra, VendraAqui } from '../piezas/vendra.js';
 import { Informe } from '../piezas/informe.js';
 import { Vigilado, teToca } from './hoy.js';
@@ -38,6 +39,7 @@ export function Ficha({ id }) {
   const callado = !!(f.datos?.ultimo || f.datos?.sin_contestar_cita)?.oculta;
   const hilo = usaDatos(f.datos && !callado ? `chats/${encodeURIComponent(f.datos.chats?.[0] || id)}/mensajes?limite=${FUNCIONAL && entera ? 100 : 30}` : null);
   const cartera = usaDatos(puede('operaciones') && f.datos && !callado ? `cartera/${encodeURIComponent(id)}` : null).datos;
+  const visita = quedan(cartera?.visita ? [cartera.visita] : [])[0];
   const [toda, ponToda] = useState(false);
   const [cerrada, ponCerrada] = useState(null);
 
@@ -84,18 +86,23 @@ export function Ficha({ id }) {
   // La demostración congelada no llama: se queda como estaba.
   const llamable = puede('llama') && c.puede_llamar === true && !callado && (CONECTADA || !FUNCIONAL);
 
+  // Los que caben en una fila salen en una fila: con cuatro, dos y dos.
+  const apunta = puede('agenda') && !callado && estado.sesion?.yo.papel === 'agente';
+  const gestos = [!callado, llamable, apunta, puede('visita')].filter(Boolean).length;
+
   return html`<div class=${`pagina ficha${portada ? ' con-portada' : ''}`}><${Barra} padre="clientes" titulo="" />
     ${portada ? html`<header class="portada"><${Foto} de=${portada} pronto><span class="foto-pie"><${Avatar} nombre=${c.nombre} tam="72" /><span><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es && html`<em>${c.quien_es}</em>`}</span></span><//></header>` : html`<header class="ficha-cara"><${Avatar} nombre=${c.nombre} tam="76" /><div><h1>${c.nombre || t('sin_nombre')}</h1>${c.quien_es ? html`<p>${c.quien_es}</p>` : html`<${VendraAqui} id="quien_es" />`}</div></header>`}
-    <nav class=${`ficha-gestos${callado ? ' uno' : llamable && puede('visita') ? '' : llamable || puede('visita') ? ' dos' : ' uno'}`} aria-label=${t('ficha.gestos')}>
+    <nav class=${`ficha-gestos${['', ' uno', ' dos', '', ' cuatro'][gestos]}`} aria-label=${t('ficha.gestos')}>
       ${!callado && html`<button type="button" onClick=${() => ve('chat', chat)}><${Icono} de="chat" /><span>${t('ficha.chat')}</span></button>`}
       ${llamable && html`<${Llamar} id=${id} />`}
+      ${apunta && html`<button type="button" onClick=${() => ve('apunta', 'cliente', id)}><${Icono} de="calendario" /><span>${t('apunta.corto')}</span></button>`}
       ${puede('visita') && html`<button type="button" onClick=${() => ve('habla', id)}><${Icono} de="micro" /><span>${t('ficha.contar')}</span></button>`}</nav>
     ${puede('llama') && c.llamada_prohibida === true && !callado && html`<p class="nota-pie llamada-prohibida">${t('ficha.llamar.prohibido')}</p>`}
 
     ${callado && html`<${Callado} id=${id} ultimo=${c.ultimo} espera=${c.sin_contestar} />`}
     ${toca && html`<section class="ficha-toca"><${Piedra} key=${toca.id} tarjeta=${toca} alCerrar=${ponCerrada} alAbrir=${() => { ponCerrada(null); refresca('clientes'); }} /></section>`}
     ${piso?.foto && html`<figure class="ficha-piso"><img src=${`${RAIZ}assets/pisos/${piso.foto}.webp`} alt="" loading="lazy" width="720" height="480" /><figcaption>${piso.nombre}</figcaption></figure>`}
-    ${cartera?.visita && html`<section class="tramo"><h2>${t('ficha.visita_que_viene')}</h2><${VisitaFoto} v=${cartera.visita} a="agenda" /></section>`}
+    ${visita && html`<section class="tramo"><h2>${t('ficha.visita_que_viene')}</h2><${VisitaFoto} v=${visita} alTocar=${abreVisita} /></section>`}
     ${cartera?.operacion && html`<section class="tramo"><h2>${t(cartera.operacion.tipo === 'venta' ? 'ficha.su_venta' : 'ficha.su_compra')}</h2><${Pasos} paso=${cartera.operacion.paso} nombres />${cartera.operacion.sigue && html`<p class="sigue-esto">${cartera.operacion.sigue}</p>`}</section>`}
     ${!toca && !puede('antes_de_llamar') && espera && html`<${Grupo} titulo=${t('ficha.espera')}><${Cita} cita=${espera} /><//>`}
     ${!!tuyas.length && html`<${Grupo} titulo=${t('ficha.te_toca')}><ul>${tuyas.map((x) => html`<${Vigilado} key=${x.id || x.clase} x=${x} conHilo=${false} />`)}</ul><//>`}

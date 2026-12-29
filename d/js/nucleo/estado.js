@@ -142,7 +142,7 @@ export function usaRuta() {
 }
 
 // ── Hojas y avisos ──────────────────────────────────────────────────────────────────────────
-export const abreHoja = (hoja) => cambia({ hoja });
+export const abreHoja = (hoja) => { recogeAviso(); cambia({ hoja }); }; // un aviso de antes taparía sus botones
 export const cierraHoja = () => cambia({ hoja: null });
 
 let pendiente = null; // lo último hecho, que todavía se puede deshacer
