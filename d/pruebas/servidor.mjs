@@ -1049,7 +1049,7 @@ prueba('orden', 'agente', async (p) => {
 prueba('equipo', 'direccion', async (p) => {
   await p.va('hoy');
   const menu = (await p.page.locator('.menu-pastilla button').allInnerTexts()).map(plano);
-  igual(menu, [t('menu.hoy'), t('menu.clientes'), t('menu.veta')], 'el menú de dirección');
+  igual(menu, [t('menu.hoy'), t('menu.operaciones'), t('menu.clientes'), t('menu.veta')], 'el menú de dirección');
   // Los nombres salen solo al elegir a quién, sin cifras.
   await p.page.getByRole('button', { name: t('decide.elige') }).click();
   await p.page.locator('.opciones').waitFor();
