@@ -197,7 +197,9 @@ export function creaMundo() {
     { persona: 'marc', nombre: 'Marc Vidal' }, { persona: 'montse', nombre: 'Montse Ribas' },
   ];
 
-  return { clientes, mensajes, hoy, cerradas: 2, vigilo, reglas, aprendido, ensename, sinEntender: [], semana, visitas, equipo, sinNombre: 1, dictadas: {} };
+  return { clientes, mensajes, hoy, cerradas: 2, vigilo, reglas, aprendido, ensename, sinEntender: [], semana, visitas, equipo, sinNombre: 1, dictadas: {},
+    // La cartera, como el primer día de una oficina: vacía. `parados: null` es «esto aún no lo sé», no «no hay ninguno».
+    cartera: { pisos: [], agenda: [], operaciones: [], oficina: { camino: [0, 0, 0, 0, 0], sin_operacion: 0, parados: null }, n: 0 } };
 }
 /** Las fotos son de la demostración, no del contrato: el servidor real no las tiene. */
 export const FOTOS = Object.fromEntries('Marta Puig,Elena Vives,Pere Soler,Jordi Ferrer,Laia Casas,Albert Roca,Núria Camps,Sergi Mas,Carme Font,Joan Serra,Ramon Vila,Laura Martí'.split(',').map((n) => [n, n.split(' ')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')]));

@@ -19,7 +19,8 @@ const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET h
   'POST preguntas', 'GET visitas', 'POST visitas', 'POST visitas/leer', 'GET equipo', 'POST decisiones/*/asignar',
   'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'reanudar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender', 'deshacer'].map((x) => `POST hoy/*/${x}`),
-  'POST tareas/leer', 'POST tareas', 'GET tareas', 'POST tareas/*/cerrar'].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
+  'POST tareas/leer', 'POST tareas', 'GET tareas', 'POST tareas/*/cerrar',
+  'GET pisos', 'POST pisos', 'GET pisos/*', 'PATCH pisos/*', 'GET pisos/*/propuestas', 'GET agenda', 'GET operaciones', 'GET cartera/*'].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
 const PARTE = process.argv[2];
@@ -119,7 +120,7 @@ const recoge = async (p) => { await abreTodo(p); await p.waitForTimeout(30); (aw
 
 // ── 3. Las dos versiones, en los dos papeles, dos tamaños y dos temas ───────────────────────
 const PANTALLAS = {
-  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-aprende'], direccion: ['hoy', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
+  funcional: { agente: ['hoy', 'clientes', 'cliente-marta', 'cliente-joan', 'chat-elena-elena5', 'veta', 'habla', 'cuenta', 'falta', 'falta-aprende', 'pisos', 'visitas', 'operaciones', 'alta', 'fichero'], direccion: ['hoy', 'operaciones', 'clientes', 'cliente-toni', 'chat-toni', 'veta', 'habla', 'cuenta', 'falta-propone'] },
   completa: { agente: ['hoy', 'pisos', 'visitas', 'operaciones', 'piso-sants', 'piso-albert', 'alta', 'alta-sants', 'apunta', 'apunta-piso-sants', 'apunta-cliente-sergi', 'empieza', 'fichero', 'cliente-oriol', 'clientes', 'cliente-marta', 'chat-elena-elena5', 'veta', 'habla', 'cuenta'], direccion: ['hoy', 'operaciones', 'clientes', 'cliente-toni', 'veta', 'habla', 'cuenta'] },
 };
 await Promise.all(Object.entries(PANTALLAS).flatMap(([version, papeles]) => Object.entries(papeles).flatMap(([papel, pantallas]) => TAMANOS.flatMap((tamano) => ['light', 'dark'].map((tema) => sinCaer(`${version} ${papel} ${tamano[0]} ${tema}`, async () => {

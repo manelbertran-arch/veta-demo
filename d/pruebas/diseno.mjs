@@ -115,7 +115,7 @@ await apartado(3, 'dirección: sin chats ajenos, sin aprendido ajeno, sin equipo
       cierto(!texto.includes(T('aprendido.titulo')), `${version} ${donde}: sale «${T('aprendido.titulo')}»`);
     };
     const menu = (await p.locator('.menu-pastilla button span').allInnerTexts()).join(' · ');
-    cierto(menu === (version === 'funcional' ? 'Hoy · Clientes · Veta' : 'Hoy · Ventas · Clientes · Veta'), `${version}: el menú dice «${menu}»`);
+    cierto(menu === 'Hoy · Ventas · Clientes · Veta', `${version}: el menú dice «${menu}»`);
     await limpia('Hoy');
 
     // Cada decisión, una a una; la de subir una regla lleva sus casos encima del botón.

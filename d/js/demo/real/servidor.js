@@ -3,6 +3,7 @@
 import { creaMundo, FOTOS, L } from './mundo.js';
 import { el } from '../tiempo.js';
 import { rutasRecados } from '../recados.js';
+import { rutasCartera } from '../cartera.js';
 import { interpreta, responde, lee, FAMILIAS, llano } from './entiende.js';
 
 let m = creaMundo();
@@ -148,6 +149,7 @@ const enLista = (r) => solo(r, 'regla', 'frase', 'dictada', 'paso', 'estado', 'p
 const entera = (r, s) => ({ ...enLista(r), ...solo(r, 'cuando', 'comprueba', 'hace', 'excepto', 'prueba'), puede: puede(r, s) });
 
 const RUTAS = [
+  ...rutasCartera({ m: () => m, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }).RUTAS,
   ['POST', 'sesion', (_, c) => ({ token: 'demo', yo: yo(c.papel) })],
   ['POST', 'sesion/salir', () => ({ cerrada: true })],
   ['GET', 'yo', (_, __, s) => s.sesion?.yo],
