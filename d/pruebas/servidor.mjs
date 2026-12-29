@@ -1659,17 +1659,21 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
   return 'lo que cambia entre pintar y suscribirse se repinta';
 });
 
-/** ¿Las tarjetas de alguien las ha preparado una orden? Lo dice la base. */
+/** Qué orden ha preparado la tarjeta de alguien, con el nombre que le da la app («» si ninguna). Puede haber varias en marcha: lo dice la base. */
 const laPreparo = (nombre) => python('-c', `
 import sys, uuid
 from sqlalchemy import select
 from apps.api.db import SessionLocal
-from apps.api.models.action import Action
+from apps.api.models.action import Action, ActionStatus
+from apps.api.models.rule import Rule
+from apps.api.routers.api_v1.reglas import localizador
 from scripts.siembra_app import contactos
 org = uuid.UUID(sys.argv[1])
 with SessionLocal() as db:
     quien = contactos(db, org)[sys.argv[2]]
-    print(any(db.scalars(select(Action.regla_id).where(Action.org_id == org, Action.contact_id == quien))))`, mundo.org, nombre).trim().split('\n').pop() === 'True';
+    suya = select(Rule.familia_id).join(Action, Action.regla_id == Rule.id).where(Action.org_id == org, Action.contact_id == quien, Action.status == ActionStatus.SUGGESTED)
+    ultima = db.scalars(select(Rule.id).where(Rule.org_id == org, Rule.familia_id.in_(suya)).order_by(Rule.version.desc())).first()
+    print('orden:' + (localizador(org, ultima) if ultima else ''))`, mundo.org, nombre).trim().split('\n').pop().replace('orden:', '');
 
 // La orden que preparó un mensaje se para en otro teléfono mientras ella lo está cambiando: ni sale ni pierde lo escrito.
 prueba('para', 'agente', async (p) => {
@@ -1677,14 +1681,11 @@ prueba('para', 'agente', async (p) => {
   const pide = (ruta) => page.evaluate(async (x) => (await fetch(`/api/v1/${x}`, { headers: { Authorization: `Bearer ${JSON.parse(sessionStorage.veta_v_sesion).token}` } })).json(), ruta);
   const quien = deVenta[0], suya = async () => (await pide('hoy')).tarjetas.find((x) => x.nombre === quien && x.tipo !== 'recordatorio');
   if ((await pide('hoy')).tarjetas.some((x) => x.orden_parada === undefined)) return 'este servidor todavía no avisa de la orden parada';
-  const orden = async (q) => {
-    await q.va('hoy');
-    await q.va('veta');
-    await q.page.locator('.regla-fila button', { hasText: 'quiera vender' }).first().click();
-    await q.quieta();
-  };
   const enMarcha = async () => {
-    await orden(p);
+    await p.va('hoy');
+    await p.va('veta');
+    await page.locator('.regla-fila button', { hasText: 'quiera vender' }).first().click();
+    await p.quieta();
     for (const [boton, ruta] of [['regla.vuelve', /\/reanudar$/], ['prueba.confirma', /\/confirmar$/], ['regla.prueba', /\/probar$/], ['regla.activa', /\/activar$/]])
       igual(await p.manda(page.getByRole('button', { name: t(boton) }), ruta), 200, t(boton));
   };
@@ -1700,8 +1701,9 @@ prueba('para', 'agente', async (p) => {
   // Escribe por el webhook con la orden en marcha: la tarjeta la prepara ella, nadie la une a mano.
   await page.waitForTimeout(1100);
   await llegaEnDirecto(quien, 'Al final quiero vender el piso este año. ¿Cómo lo hacemos?', Math.floor);
-  for (let i = 0; !laPreparo(quien) && i < 20; i++) await page.waitForTimeout(1000);
-  exige(laPreparo(quien), `la orden en marcha no ha preparado nada para ${quien}`);
+  let cual = '';
+  for (let i = 0; !(cual = laPreparo(quien)) && i < 20; i++) await page.waitForTimeout(1000);
+  exige(cual, `la orden en marcha no ha preparado nada para ${quien}`);
   const una = await suya();
   exige(una?.borrador_sello, `la tarjeta de ${quien} no se puede cambiar: ${JSON.stringify(una)}`);
   igual(una.orden_parada, null, 'con la orden en marcha no avisa');
@@ -1715,7 +1717,7 @@ prueba('para', 'agente', async (p) => {
   await cambiaPor(mio);
 
   const otro = await entra('agente'); // el otro teléfono
-  await orden(otro);
+  await otro.va(`regla-${cual}`);
   igual(await otro.manda(otro.page.getByRole('button', { name: t('regla.para'), exact: true }), /\/parar$/), 200, 'pararla');
   await otro.page.context().close();
 
