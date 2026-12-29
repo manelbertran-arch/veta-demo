@@ -214,7 +214,7 @@ async function entra(papel) {
 const PRUEBAS = [];
 // Con el servidor que pregunta antes de guardar, los botones los nombra él; con el de antes, la app. El sí va siempre a la derecha.
 const elBoton = (p, que) => (que === 'si' ? p.page.locator('.fase-dicho .habla-acciones .boton').last() : p.page.locator('.fase-dicho .habla-acciones .boton').first());
-const pregunta = async (p) => (await p.page.locator('.habla-pregunta').count()) > 0;
+const veLaPregunta = async (p) => (await p.page.locator('.habla-pregunta').count()) > 0;
 const entendida = (p) => p.page.locator('.entendido, .habla-pregunta').first().waitFor();
 const prueba = (capacidad, papel, hace) => PRUEBAS.push({ capacidad, papel, hace });
 
@@ -300,7 +300,7 @@ for (const papel of ['agente', 'direccion']) {
       await p.page.locator('.regla-fila button', { hasText: frase }).click();
       await p.quieta();
       igual(await p.texto('.regla-frase h1'), `«${frase.replace(/[.]$/, '')}»`, 'la orden que se abre');
-      exige(await pregunta(p) || (await p.page.locator('.entendido dd').count()) >= 2, `«${frase}» no dice cuándo ni qué hace`);
+      exige(await veLaPregunta(p) || (await p.page.locator('.entendido dd').count()) >= 2, `«${frase}» no dice cuándo ni qué hace`);
       igual(await p.texto('.regla-estado'), t('regla.sin_activar'), `«${frase}» está confirmada y sin activar`);
       const mia = mundo.ordenes.find((o) => o.frase === frase).duena === papel;
       igual(await p.page.locator('.regla .boton').allTextContents(), mia ? [t('regla.prueba'), t('regla.para')] : [], `lo que se puede hacer con «${frase}»`);
@@ -698,14 +698,14 @@ for (const papel of ['agente', 'direccion']) {
     await p.page.locator('.habla-temas button', { hasText: 'Vender' }).click();
     await entendida(p);
     await p.quieta();
-    const entendido = await p.texto(await pregunta(p) ? '.habla-pregunta' : '.entendido');
-    exige(await pregunta(p) ? /^¿Quieres que prepare un seguimiento .*vender.*\?/.test(entendido) : /^Cuando .*quiere vender Antes miro .* Entonces Preparar un seguimiento$/.test(entendido), `no enseña cómo la ha entendido: «${entendido}»`);
+    const entendido = await p.texto(await veLaPregunta(p) ? '.habla-pregunta' : '.entendido');
+    exige(await veLaPregunta(p) ? /^¿Quieres que prepare un seguimiento .*vender.*\?/.test(entendido) : /^Cuando .*quiere vender Antes miro .* Entonces Preparar un seguimiento$/.test(entendido), `no enseña cómo la ha entendido: «${entendido}»`);
     igual([nuevos(), reglas()], [[[VENDER, 'pendiente_confirmacion']], n], 'dictada y sin crear');
     await p.foto('orden-entendida');
 
     // Cambiar la frase corrige la que había, no deja dos.
     // Con la pregunta delante, «No, no es eso» la descarta y deja la frase en la caja.
-    const pregunto = await pregunta(p);
+    const pregunto = await veLaPregunta(p);
     if (pregunto) igual(await p.manda(elBoton(p, 'no'), /\/descartar$/), 200, 'decir que no');
     else {
       await p.page.getByRole('button', { name: t('habla.no_es_eso') }).click();
@@ -762,7 +762,7 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
         await p.habla('orden');
         await p.dice(frase);
         const visto = await p.texto('.habla-caso');
-        for (const x of await pregunta(p) ? ['¿Quieres que ', 'Vols que ', 'Do you want me to '].slice(i, i + 1) : [t('habla.entendido'), ...espera]) exige(visto.includes(x), `${nombre}: ante «${frase}» no se lee «${x}» («${visto}»)`);
+        for (const x of await veLaPregunta(p) ? ['¿Quieres que ', 'Vols que ', 'Do you want me to '].slice(i, i + 1) : [t('habla.entendido'), ...espera]) exige(visto.includes(x), `${nombre}: ante «${frase}» no se lee «${x}» («${visto}»)`);
         exige(!/PROH|FORBIDS|(Cuando|Quan|When) (cuando|quan|when)/i.test(visto), `${nombre}: repite un rótulo o grita: «${visto}»`);
         if (frase === frases[0][0]) await p.foto(`idioma-${sigla}`);
         await p.manda(elBoton(p, 'no'), /\/descartar$/);
@@ -1007,7 +1007,7 @@ for (const [papel, [clase, una, otra, quien]] of Object.entries(REPITEN))
     await pregunta.getByRole('button', { name: idea }).click();
     await p.page.locator('.fase-dicho').waitFor();
     await p.quieta();
-    exige(await pregunta(p) || await p.texto('.habla-caso h2') === t('habla.entendido'), 'la idea no se entiende como orden');
+    exige(await veLaPregunta(p) || await p.texto('.habla-caso h2') === t('habla.entendido'), 'la idea no se entiende como orden');
     await p.manda(elBoton(p, 'si'), /\/probar$/);
     exige(base().ordenes.some((o) => o.frase === idea && o.duena === papel), 'la orden no está en la base');
     await p.va('veta');
@@ -1659,30 +1659,24 @@ prueba('ordenes_idiomas', 'agente', async (p) => {
   return 'lo que cambia entre pintar y suscribirse se repinta';
 });
 
-/** Deja las tarjetas de alguien como preparadas por la última orden suya puesta en marcha: es lo único que se apunta a mano. */
+/** ¿Las tarjetas de alguien las ha preparado una orden? Lo dice la base. */
 const laPreparo = (nombre) => python('-c', `
 import sys, uuid
 from sqlalchemy import select
 from apps.api.db import SessionLocal
 from apps.api.models.action import Action
-from apps.api.models.rule import Rule, RuleStatus
 from scripts.siembra_app import contactos
 org = uuid.UUID(sys.argv[1])
 with SessionLocal() as db:
     quien = contactos(db, org)[sys.argv[2]]
-    orden = db.scalars(select(Rule).where(Rule.org_id == org, Rule.status == RuleStatus.ACTIVE_SUPERVISED, Rule.deactivated_at.is_(None)).order_by(Rule.created_at.desc())).first()
-    for x in db.scalars(select(Action).where(Action.org_id == org, Action.contact_id == quien)):
-        x.regla_id, x.regla_version = orden.id, orden.version
-    db.commit()`, mundo.org, nombre);
+    print(any(db.scalars(select(Action.regla_id).where(Action.org_id == org, Action.contact_id == quien))))`, mundo.org, nombre).trim().split('\n').pop() === 'True';
 
 // La orden que preparó un mensaje se para en otro teléfono mientras ella lo está cambiando: ni sale ni pierde lo escrito.
 prueba('para', 'agente', async (p) => {
   const { page } = p;
   const pide = (ruta) => page.evaluate(async (x) => (await fetch(`/api/v1/${x}`, { headers: { Authorization: `Bearer ${JSON.parse(sessionStorage.veta_v_sesion).token}` } })).json(), ruta);
-  const una = (await pide('hoy')).tarjetas.find((x) => x.editable && x.borrador && x.tipo !== 'recordatorio');
-  exige(una, 'no queda ninguna tarjeta con texto que cambiar');
-  if (una.orden_parada === undefined) return 'este servidor todavía no avisa de la orden parada';
-  const quien = una.nombre, suya = async () => (await pide('hoy')).tarjetas.find((x) => x.id === una.id);
+  const quien = deVenta[0], suya = async () => (await pide('hoy')).tarjetas.find((x) => x.nombre === quien && x.tipo !== 'recordatorio');
+  if ((await pide('hoy')).tarjetas.some((x) => x.orden_parada === undefined)) return 'este servidor todavía no avisa de la orden parada';
   const orden = async (q) => {
     await q.va('hoy');
     await q.va('veta');
@@ -1703,13 +1697,22 @@ prueba('para', 'agente', async (p) => {
   };
   const boton = (clave) => page.locator('.piedra').getByRole('button', { name: t(clave), exact: true });
   await enMarcha();
-  laPreparo(quien);
-  igual((await suya()).orden_parada, null, 'con la orden en marcha no avisa');
+  // Escribe por el webhook con la orden en marcha: la tarjeta la prepara ella, nadie la une a mano.
+  await page.waitForTimeout(1100);
+  await llegaEnDirecto(quien, 'Al final quiero vender el piso este año. ¿Cómo lo hacemos?', Math.floor);
+  for (let i = 0; !laPreparo(quien) && i < 20; i++) await page.waitForTimeout(1000);
+  exige(laPreparo(quien), `la orden en marcha no ha preparado nada para ${quien}`);
+  const una = await suya();
+  exige(una?.borrador_sello, `la tarjeta de ${quien} no se puede cambiar: ${JSON.stringify(una)}`);
+  igual(una.orden_parada, null, 'con la orden en marcha no avisa');
   await delante();
   exige(await boton('piedra.abrir').count() || await boton('piedra.copiar').count(), 'con la orden en marcha no se puede enviar');
-  await boton('piedra.cambiar').click();
-  const mio = `Hola, soy Laura. Te llamo mañana y lo vemos con calma.`;
-  await page.fill('#borrador', mio);
+  // Si no la ha tocado, al parar la orden el servidor la rehace sin ella y no hay nada que frenar. Tocada, se queda como está y no sale.
+  const cambiaPor = async (texto) => { await boton('piedra.cambiar').click(); await page.fill('#borrador', texto); };
+  const antes = 'Hola, soy Laura. Te mando la valoración esta tarde.', mio = 'Hola, soy Laura. Te llamo mañana y lo vemos con calma.';
+  await cambiaPor(antes);
+  igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 200, 'cambiarla con la orden en marcha');
+  await cambiaPor(mio);
 
   const otro = await entra('agente'); // el otro teléfono
   await orden(otro);
@@ -1719,7 +1722,7 @@ prueba('para', 'agente', async (p) => {
   igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 409, 'guardar sin haber visto que está parada');
   p.esperaba(409);
   await page.locator('.piedra-parada').waitFor();
-  igual([await p.texto('.piedra-parada'), await page.inputValue('#borrador'), (await suya()).borrador], [t('piedra.parada'), mio, una.borrador], 'lo dice, no pierde lo escrito y no lo guarda');
+  igual([await p.texto('.piedra-parada'), await page.inputValue('#borrador'), (await suya()).borrador], [t('piedra.parada'), mio, antes], 'lo dice, no pierde lo escrito y no lo guarda');
   await p.foto('parada-cambia');
   await boton('piedra.dejalo').click();
   await p.quieta();
