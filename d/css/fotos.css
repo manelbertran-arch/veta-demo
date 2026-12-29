@@ -41,8 +41,13 @@ button:active>.foto img{transform:scale(1.03)}
 .dias [aria-pressed=true]::after{background:currentColor!important}
 .agenda{display:grid;gap:12px}
 .visita-foto{position:relative;display:block;width:100%;text-align:left}
-.visita-foto .foto{aspect-ratio:16/9}
-.visita-grande .foto{aspect-ratio:5/4}
+.visita-foto .foto{display:grid}
+/* El alto sale de la foto, pero con la letra grande manda lo escrito. */
+.visita-foto .foto::before{content:"";grid-area:1/1;aspect-ratio:16/9}
+.visita-foto .foto img{position:absolute;inset:0}
+.visita-foto .foto-pie{position:relative;grid-area:1/1;align-self:end}
+.visita-foto .foto-sin>.icono{position:absolute;inset:0;margin:auto;opacity:.4}
+.visita-grande .foto::before{aspect-ratio:5/4}
 .visita-hora{display:block;font:600 2.3529rem/1 var(--titular);letter-spacing:-.03em;margin-bottom:7px}
 .visita-grande .visita-hora{font-size:4rem}
 .visita-sin{font-size:1.7059rem}
@@ -124,9 +129,6 @@ button:active>.foto img{transform:scale(1.03)}
 .rasgos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.8rem),1fr));gap:8px}
 .rasgos li{display:grid;justify-items:center;align-content:start;gap:6px;padding:4px 2px 0;font-size:.8824rem;font-weight:500;text-align:center;line-height:1.25}
 .rasgos .icono{color:var(--tinta-2)}
-.interesa{display:grid;gap:18px}
-.interesa li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px}
-.interesa strong{display:block;font-weight:600;margin-bottom:5px}
 
 /* Las órdenes, en fichas */
 .ordenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:10px;margin:4px 0 16px}
@@ -154,7 +156,7 @@ button:active>.foto img{transform:scale(1.03)}
   .cartera{max-width:1080px}
   .mosaico{grid-template-columns:repeat(4,1fr);gap:14px}.piso-grande{grid-column:span 2;grid-row:span 2}.piso-grande .foto{aspect-ratio:auto;height:100%}
   .alta .alta-tipos{grid-template-columns:repeat(6,1fr)}
-  .agenda{grid-template-columns:1fr 1fr}.agenda .foto,.visita-grande .foto{aspect-ratio:16/10}
+  .agenda{grid-template-columns:1fr 1fr}.agenda .foto::before,.visita-grande .foto::before{aspect-ratio:16/10}
   .estante>*{width:200px}
   .cartera .firma .foto{aspect-ratio:auto;height:340px}
   .piso-pagina{max-width:760px}
@@ -275,3 +277,19 @@ button:active>.foto img{transform:scale(1.03)}
 .visita-de em::first-letter{text-transform:uppercase}
 .visita-hoja>.boton{margin-top:12px}
 .visita-hoja .cuando{margin-top:14px}
+.elige-pisos .foto-sin>.icono{align-self:start;margin-top:18px}
+/* La gente de un piso: la cara, lo que dijo y un toque */
+.une>header{align-items:center}
+.une ul{display:grid;gap:20px}
+.une-otra{background:var(--capa);color:var(--accion);width:44px;height:44px}
+.une-propuesta,.une-ya{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left}
+.une-propuesta i.redondo{background:var(--accion);color:var(--accion-tinta);width:44px;height:44px}
+.une-propuesta:disabled{opacity:.6}
+.une-dice strong{display:block;font-weight:600}
+.une-dice .cita{margin-top:6px;max-width:100%}
+.une-separa{color:var(--tinta-3);width:44px;height:44px}
+.une-nadie{color:var(--tinta-2)}
+.une-frases{display:grid;gap:12px}
+.une-frase{display:block;width:100%;text-align:left}
+.hoja-visita .busca{margin:8px 0 16px}
+@media (max-width:979px){.une-ya,.une-propuesta{align-items:start}.une-ya .une-separa,.une-propuesta i{margin-top:8px}.une-sola{align-items:center}.une-sola .une-separa{margin:0}}

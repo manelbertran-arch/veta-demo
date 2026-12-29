@@ -736,6 +736,47 @@ await apartado(16, 'una visita se apunta con una cara, una foto, un día y una h
   await d.ctx.close();
 });
 
+await apartado(17, 'de quién es y a quién le interesa: se propone con su frase, un toque une y se deshace', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const piso = (id) => pideA(p, `pisos/${id}`);
+  await va('piso-verdi');
+  cierto(!(await piso('verdi')).interesa.length, 'une a alguien sin que nadie lo toque');
+  const propuesta = p.locator('.une-propuesta');
+  cierto(await propuesta.count() === 1 && (await propuesta.innerText()).includes('calle Verdi'), 'no propone a quien habla de esa calle, con su frase');
+  await seToca(p, cierto, 'la gente del piso');
+  await propuesta.click();
+  await p.waitForSelector('.une-propuesta', { state: 'detached' });
+  const [una] = (await piso('verdi')).interesa;
+  cierto(una?.cliente === 'nuria' && una.cita.texto.includes('Verdi'), 'al tocarla no queda unida con su frase');
+  await p.locator('.aviso button').click();
+  await p.waitForSelector('.une-propuesta');
+  cierto(!(await piso('verdi')).interesa.length, 'deshacer no la separa');
+  // Sin dueño, primero se pregunta de quién es; quien habla de otra calle del barrio no sale.
+  await va('alta');
+  await p.fill('#alta-calle', 'Carrer Escorial 40');
+  await p.getByRole('radio', { name: T('tipo.piso'), exact: true }).click();
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForSelector('.une-propuesta');
+  const id = (await hash(p)).slice(6);
+  cierto((await p.locator('.une').first().innerText()).includes(T('une.de_quien')) && await p.locator('.une').first().locator('.une-propuesta').count() === 1, 'sin dueño no pregunta primero de quién es');
+  await propuesta.click();
+  await p.waitForSelector('.une-ya');
+  cierto((await piso(id)).de?.cliente === 'ramon', 'no queda como dueño');
+  // A quien no sale propuesto se le une con una frase suya.
+  await p.locator('.une').last().locator('.une-otra').click();
+  await p.locator('.hoja .cara', { hasText: 'Laia' }).click();
+  await p.waitForSelector('.une-frase');
+  const frase = (await p.locator('.une-frase .cita-texto').first().innerText()).trim();
+  await seToca(p, cierto, 'elegir su frase');
+  await p.locator('.une-frase').first().click();
+  await p.waitForSelector('.une-ya + .une-ya, .une:last-child .une-ya');
+  cierto((await piso(id)).interesa[0]?.cita.texto === frase, 'une sin la frase que se ha tocado');
+  await p.locator('.une').last().locator('.une-separa').click();
+  await p.waitForTimeout(150);
+  cierto(!(await piso(id)).interesa.length, 'no se puede separar después');
+  await ctx.close();
+});
+
 await nav.close();
 casa.cierra();
 console.log(fallos ? `\n✗ ${fallos} cosas mal` : '\nTodo bien.');

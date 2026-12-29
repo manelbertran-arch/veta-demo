@@ -431,6 +431,7 @@ if (toca('red')) await sinCaer('la cartera', async () => {
   const DA = {
     pisos: () => ({ pisos: vacia ? [] : lista() }),
     'pisos/p%2F1': () => ({ ...lista()[0], interesa: [{ cliente: 'x', nombre: null, cita: null }], visitas: [cita('v1', dentro(1), 1)], operacion: venta(), fotos: ['f+1'], uniones_sin_frase: 1 }),
+    'pisos/p%2F1/propuestas': () => [],
     agenda: () => ({ visitas: vacia ? [] : [cita('v1', dentro(1), 1), cita('v2', null, 5)], sin_contar: vacia ? [] : [cita('v3', dentro(-1), 6)] }),
     operaciones: () => ({ operaciones: vacia ? [] : [venta()] }),
   };

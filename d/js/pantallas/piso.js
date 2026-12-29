@@ -7,9 +7,10 @@ import { FUNCIONAL } from '../nucleo/version.js';
 import { ve, abreHoja, quieto } from '../nucleo/estado.js';
 import { usaSubidas, sube, quitaSubida } from '../nucleo/fotos.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Cargando, Tropiezo, Cita, Grupo, Avatar, Barra, Opciones } from '../piezas/comunes.js';
+import { Cargando, Tropiezo, Barra, Opciones } from '../piezas/comunes.js';
 import { Foto, VisitaFoto, Pasos, chapaDe } from '../piezas/pisos.js';
 import { abreVisita } from '../piezas/visita.js';
+import { Gente } from '../piezas/une.js';
 import { usaCamara } from '../piezas/camara.js';
 
 const RASGOS = [['hab', 'cama', (n) => tn('piso.hab', n)], ['metros', 'plano', (n) => `${n} m²`], ['terraza', 'terraza', () => t('piso.terraza')], ['ascensor', 'ascensor', () => t('piso.ascensor')], ['luz', 'hoy', () => t('piso.luz')]];
@@ -54,7 +55,6 @@ function Ficha({ p }) {
     ${!!rasgos.length && html`<ul class="rasgos">${rasgos.map(([k, icono, dice]) => html`<li key=${k}><${Icono} de=${icono} tam="26" /><span>${dice(p.rasgos[k])}</span></li>`)}</ul>`}
     ${p.operacion && html`<section class="tramo"><h2>${t('piso.camino')}</h2><${Pasos} paso=${p.operacion.paso} nombres /></section>`}
     ${!!visitas.length && html`<section class="tramo"><h2>${t('cartera.visitas')}</h2><div class="agenda">${visitas.map((v) => html`<${VisitaFoto} key=${v.id} v=${v} alTocar=${abreVisita} />`)}</div></section>`}
-    ${!!p.interesa.length && html`<${Grupo} titulo=${t('piso.interesa')}><ul class="interesa">${p.interesa.map((c) => html`<li key=${c.cliente}><button type="button" aria-label=${c.nombre || t('sin_nombre')} onClick=${() => ve('cliente', c.cliente)}><${Avatar} nombre=${c.nombre} tam="52" /></button><div><strong>${c.nombre || t('sin_nombre')}</strong>${c.cita && html`<${Cita} cita=${c.cita} />`}</div></li>`)}</ul><//>`}
-    ${p.de && html`<${Grupo} titulo=${t('piso.de')}><button type="button" class="fila-toca" onClick=${() => ve('cliente', p.de.cliente)}><${Avatar} nombre=${p.de.nombre} tam="52" /><span class="fila-texto"><strong>${p.de.nombre || t('sin_nombre')}</strong></span><${Icono} de="sigue" tam="18" /></button><//>`}
+    <${Gente} p=${p} />
   </div>`;
 }
