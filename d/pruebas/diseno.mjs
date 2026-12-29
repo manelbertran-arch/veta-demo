@@ -223,7 +223,7 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
     const regla = await p.locator('.regla-fila button').first().count();
     if (regla) await p.locator('.regla-fila button').first().click();
     const conRegla = regla ? await p.evaluate(() => location.hash.slice(1)) : null;
-    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol', 'alta', 'alta-sants', 'apunta', 'apunta-cliente-sergi'])].filter(Boolean)) {
+    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol', 'alta', 'alta-sants', 'apunta', 'apunta-cliente-sergi', 'empieza', 'fichero'])].filter(Boolean)) {
       await va(x);
       const malas = await p.evaluate(() => {
         const r = [];
@@ -774,6 +774,85 @@ await apartado(17, 'de quién es y a quién le interesa: se propone con su frase
   await p.locator('.une').last().locator('.une-separa').click();
   await p.waitForTimeout(150);
   cierto(!(await piso(id)).interesa.length, 'no se puede separar después');
+  await ctx.close();
+});
+
+await apartado(18, 'mover una operación: se toca el paso, se dice el día y qué falta, y se deshace; empezar una', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const de = async (quien) => (await pideA(p, 'operaciones')).operaciones.find((o) => o.cliente === quien);
+  await va('operaciones');
+  await p.locator('.operacion').first().click();
+  await p.waitForSelector('.hoja .camino-toca-paso .sigue');
+  await seToca(p, cierto, 'una operación');
+  const antes = (await pideA(p, 'operaciones')).operaciones;
+  await p.locator('.hoja .camino-toca-paso .sigue').click();
+  await p.waitForSelector('.mueve');
+  cierto(JSON.stringify((await pideA(p, 'operaciones')).operaciones) === JSON.stringify(antes), 'se mueve sin confirmar el día');
+  const dias = p.locator('.mueve .dias button');
+  cierto(await dias.count() === 14 && (await dias.last().getAttribute('aria-pressed')) === 'true', 'no viene puesto hoy, o deja elegir un día que aún no ha llegado');
+  await seToca(p, cierto, 'mover una operación');
+  await p.locator('.mueve-falta button').nth(1).click();
+  await p.locator('.mueve .boton-principal').click();
+  await p.waitForTimeout(200);
+  const movida = (await pideA(p, 'operaciones')).operaciones.find((o) => { const a = antes.find((x) => x.id === o.id); return a.paso !== o.paso; });
+  cierto(movida && movida.paso === antes.find((x) => x.id === movida.id).paso + 1 && movida.sigue === T('falta_para.nota'), 'no pasa al paso siguiente con lo que falta');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(200);
+  cierto(JSON.stringify((await pideA(p, 'operaciones')).operaciones) === JSON.stringify(antes), 'deshacer no la deja como estaba');
+  // Desde la ficha del piso y la del cliente, el mismo camino. Atrás también se puede.
+  for (const x of ['piso-verdi', 'cliente-oriol']) { await va(x); cierto(await p.locator('.camino-toca-paso button').count() === 5, `en ${x} el camino no se toca`); }
+  await p.locator('.camino-toca-paso button').nth(3).click();
+  await p.locator('.mueve .boton-principal').click();
+  await p.waitForFunction(() => document.querySelector('.camino-toca-paso button:nth-child(4)').getAttribute('aria-current') === 'step');
+  cierto((await de('oriol')).paso === 4, 'no deja volver un paso atrás');
+  // Empezar una: si el piso es suyo, ya se sabe que vende.
+  await va('operaciones');
+  await p.locator('.cabecera button.anade, .cabecera [aria-label="' + T('operaciones.anade') + '"]').first().click();
+  await p.locator('.cara', { hasText: 'Ramon' }).click();
+  await p.locator('.elige-pisos .piso', { hasText: 'Torrent' }).click();
+  await p.locator('.empieza-tipo [role=radio]').first().waitFor();
+  await seToca(p, cierto, 'empezar una operación');
+  await p.locator('.empieza-tipo [role=radio]').nth(1).click();
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForFunction(() => location.hash === '#operaciones');
+  cierto((await de('ramon'))?.tipo === 'compra' && (await de('ramon')).paso === 1, 'la operación nueva no queda, o no empieza por el principio');
+  await ctx.close();
+  const d = await abre('', { papel: 'direccion', tamano: [390, 844] });
+  await d.va('operaciones');
+  cierto(!await d.p.locator('.camino-toca-paso, [aria-label="' + T('operaciones.anade') + '"]').count(), 'dirección puede mover operaciones');
+  await d.ctx.close();
+});
+
+await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué está mal antes de guardar', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const cuantos = async () => (await pideA(p, 'pisos')).pisos.length;
+  const mete = async (texto, name = 'pisos.csv') => { await p.setInputFiles('.de-fichero', { name, mimeType: 'text/csv', buffer: Buffer.from(texto) }); await p.waitForTimeout(250); };
+  const cifras = async () => (await p.locator('.trae-cifras b').allInnerTexts()).join(' ');
+  await va('alta');
+  await p.locator('.alta-aparte').click();
+  await p.waitForSelector('.trae-caja');
+  await seToca(p, cierto, 'elegir fichero');
+  const antes = await cuantos();
+  await mete('Dirección;Tipo;Ref;Habitaciones;Terraza\nCarrer Fals 1;Piso;R1;3;sí\n;Piso;R2;tres;quizá\nCarrer Fals 3;Piso;R1;2;\n');
+  cierto(await cifras() === '1 0 2', `cuenta mal lo que entra: ${await cifras()}`);
+  const lineas = await p.locator('.trae-lineas li').allInnerTexts();
+  cierto(lineas.length === 2 && lineas[0].includes('3') && lineas[0].includes(T('fichero.col.direccion')) && lineas[1].includes(T('fichero.mal.repetida')), 'no dice qué líneas están mal y por qué');
+  cierto(await p.locator('.piedra-accion button').count() === 1 && (await p.locator('.piedra-accion').innerText()).trim() === T('fichero.otra_vez'), 'con líneas mal deja guardar');
+  await seToca(p, cierto, 'las líneas mal');
+  await mete('PK34', 'pisos.xlsx');
+  cierto((await p.locator('.trae-mal').innerText()) === T('fichero.mal.excel'), 'un Excel no se explica');
+  await mete('Dirección;Tipo;Ref;Metros\nCarrer Fals 1;Piso;R1;80\nCarrer Fals 2;Casa;R2;120\n');
+  cierto(await cifras() === '2 0' && await cuantos() === antes, 'guarda antes de que ella lo acepte');
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForFunction(() => location.hash === '#pisos');
+  cierto(await cuantos() === antes + 2, 'al aceptarlo no entran');
+  await va('fichero');
+  await mete('Dirección;Tipo;Ref;Metros\nCarrer Fals 1;Piso;R1;95\nCarrer Fals 4;Piso;R4;70\n');
+  cierto(await cifras() === '1 1', 'el que ya estaba no se cuenta como cambio');
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForFunction(() => location.hash === '#pisos');
+  const suyo = (await pideA(p, 'pisos')).pisos.find((x) => x.nombre === 'Carrer Fals 1');
+  cierto(suyo?.rasgos.metros === 95 && await cuantos() === antes + 3, 'no cambia el que ya estaba');
   await ctx.close();
 });
 

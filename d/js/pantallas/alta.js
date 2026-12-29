@@ -2,7 +2,7 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import { t, tn, porQue } from '../nucleo/texto.js';
 import { usaDatos, pide, anade, quita, alOlvidar } from '../nucleo/datos.js';
-import { sustituye, vuelve, avisa } from '../nucleo/estado.js';
+import { sustituye, vuelve, avisa, ve } from '../nucleo/estado.js';
 import { sube, olvidaSubidas, CABEN } from '../nucleo/fotos.js';
 import { Icono } from '../nucleo/iconos.js';
 import { Barra, Boton, Cargando, Tropiezo } from '../piezas/comunes.js';
@@ -86,5 +86,5 @@ function Hoja({ p }) {
       ${TIENE.some(([k]) => toca(f.tipo, k)) && html`<div class="alta-tiene" role="group" aria-label=${t('alta.tiene')}>${TIENE.filter(([k]) => toca(f.tipo, k)).map(([k, icono]) => html`<button type="button" key=${k} aria-pressed=${!!f[k]} onClick=${() => pon({ [k]: f[k] ? null : true })}><${Icono} de=${icono} tam="30" /><span>${t(`piso.${k}`)}</span></button>`)}</div>`}
     </div>`}
     <div class="piedra-accion"><${Boton} tipo=${falta ? 'linea' : 'principal'} ancho disabled=${guarda} onClick=${acaba}>${t(falta || (p ? 'alta.guardar_cambios' : 'alta.guardar'))}<//></div>
-    ${p ? html`<button type="button" class="enlace alta-aparte alta-retira" onClick=${() => { if (p.operacion) return avisa(t('error.con_operacion'), { segundos: 5 }); retiraPiso(p.id, p.nombre); return sustituye('pisos'); }}>${t('alta.retirar')}</button>` : null}</div>`;
+    ${p ? html`<button type="button" class="enlace alta-aparte alta-retira" onClick=${() => { if (p.operacion) return avisa(t('error.con_operacion'), { segundos: 5 }); retiraPiso(p.id, p.nombre); return sustituye('pisos'); }}>${t('alta.retirar')}</button>` : html`<button type="button" class="enlace alta-aparte" onClick=${() => ve('fichero')}>${t('fichero.titulo')}</button>`}</div>`;
 }
