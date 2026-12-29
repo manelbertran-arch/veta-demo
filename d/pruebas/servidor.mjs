@@ -1716,10 +1716,19 @@ prueba('para', 'agente', async (p) => {
   igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 200, 'cambiarla con la orden en marcha');
   await cambiaPor(mio);
 
-  const otro = await entra('agente'); // el otro teléfono
+  // La para quien puede: ella desde su otro teléfono o, si la orden es de la oficina, dirección.
+  const pararla = (q) => q.page.getByRole('button', { name: t('regla.para'), exact: true });
+  let otro = await entra('agente'), suyo = true;
   await otro.va(`regla-${cual}`);
-  igual(await otro.manda(otro.page.getByRole('button', { name: t('regla.para'), exact: true }), /\/parar$/), 200, 'pararla');
-  await otro.page.context().close();
+  if (!(await pararla(otro).count())) {
+    exige((await pide('reglas')).reglas.find((x) => x.regla === cual)?.oficina, 'su propia orden no la puede parar');
+    await otro.page.context().close();
+    otro = sesiones.direccion ||= await entra('direccion');
+    suyo = false;
+    await otro.va(`regla-${cual}`);
+  }
+  igual(await otro.manda(pararla(otro), /\/parar$/), 200, 'pararla');
+  if (suyo) await otro.page.context().close();
 
   igual(await p.manda(boton('piedra.guardar'), /\/borrador$/), 409, 'guardar sin haber visto que está parada');
   p.esperaba(409);
@@ -1737,7 +1746,7 @@ prueba('para', 'agente', async (p) => {
   igual([luegoDe.borrador, luegoDe.orden_parada, await page.locator('.piedra-parada').count()], [mio, null, 0], 'con su texto ya puede salir');
   exige(await boton('piedra.abrir').count() || await boton('piedra.copiar').count(), 'con su texto sigue sin poder enviarse');
   await p.foto('parada-suya');
-  return `la paran en otro teléfono mientras escribe a ${quien}: no se guarda ni sale hasta que lo lee, y no pierde lo escrito`;
+  return `la para ${suyo ? 'ella en otro teléfono' : 'dirección'} mientras escribe a ${quien}: no se guarda ni sale hasta que lo lee, y no pierde lo escrito`;
 });
 
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
