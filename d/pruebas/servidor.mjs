@@ -36,7 +36,8 @@ const PY = process.env.VETA_PYTHON || 'python3';
 const APP = process.env.VETA_APP_DIR || fileURLToPath(new URL('..', import.meta.url));
 // El secreto con el que se firma lo que entra por el webhook: uno de usar y tirar por pasada.
 const SECRETO = randomBytes(16).toString('hex');
-const ENTORNO = { ...process.env, WHATSAPP_APP_SECRET: SECRETO, PYTHONPATH: [SERVIDOR, process.env.PYTHONPATH].filter(Boolean).join(':'), PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP };
+const ENTORNO = { ...process.env, WHATSAPP_APP_SECRET: SECRETO, PYTHONPATH: [SERVIDOR, process.env.PYTHONPATH].filter(Boolean).join(':'), PYTHONDONTWRITEBYTECODE: '1', VETA_APP_DIR: APP,
+  VETA_MEDIA_STORE_DIR: mkdtempSync(join(tmpdir(), 'veta-fotos-')) }; // las fotos que se suben, a una carpeta de usar y tirar: nunca al repositorio del servidor
 const python = (...args) => execFileSync(PY, args, { cwd: SERVIDOR, env: ENTORNO, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 24 }).toString();
 const siembra = (...args) => JSON.parse(python(process.env.VETA_SIEMBRA || join(SERVIDOR, 'scripts/siembra_app.py'), ...args).trim().split('\n').pop());
 
@@ -103,13 +104,30 @@ const contactos = (papel, verdad = mundo) => Object.entries(verdad.contactos).fi
 const promesasVivas = (papel) => contactos(papel).filter(([, c]) => c.duena === papel).flatMap(([nombre, c]) => c.promesas.filter((p) => p.estado === 'pending').map((p) => ({ nombre, texto: p.mensaje, fecha: p.fecha })));
 const esperan = (papel) => contactos(papel).filter(([, c]) => c.mensajes.at(-1).de === 'contact').map(([nombre, c]) => ({ nombre, ...c.mensajes.at(-1) }));
 
+/** Las sesiones que comparten las comprobaciones: una por papel, y aparte las que ven la cartera. */
+const sesiones = {};
+const entraEnCartera = async (papel) => (sesiones[`cartera ${papel}`] ||= await entra(papel, { cartera: true }));
 /** Una espera que se pide antes de pulsar: si el pulsar falla, su rechazo no tumba la pasada (quien la aguarde lo recibe). */
 const luego = (espera) => { espera.catch(() => {}); return espera; };
 
 // ── El navegador ─────────────────────────────────────────────────────────────────────────────
 const navegador = await playwright.chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream'] }); // con un micrófono que pita, y que hay que permitir
-async function entra(papel) {
+// Los pisos, las visitas y las operaciones: la app aún no los enseña. Aquí se encienden, y solo en el navegador de la prueba.
+const CARTERA = ['pisos', 'agenda', 'operaciones', 'operaciones_oficina'];
+const enciende = async (r) => {
+  const res = await r.fetch();
+  const antes = await res.text();
+  await r.fulfill({ response: res, body: antes.replace(new RegExp(`(c\\('(?:${CARTERA.join('|')})', '\\w+', )'(?:construir|conectar)'`, 'g'), "$1'funciona'") });
+};
+/** Y con ellos su hoja de estilo, que la página conectada todavía no pide: `recorre.mjs` exige que la pida el día que se enciendan. */
+const conSuHoja = async (r) => {
+  const res = await r.fetch();
+  const antes = await res.text();
+  await r.fulfill({ response: res, body: antes.includes('fotos.css') ? antes : antes.replace(/(<link rel="stylesheet" href="[^"]*)pantallas\.css">/, '$&$1fotos.css">') });
+};
+async function entra(papel, { cartera = false } = {}) {
   const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
+  if (cartera) { await contexto.route('**/js/nucleo/capacidades.js', enciende); await contexto.route(URL_APP, conSuHoja); }
   const page = await contexto.newPage();
   const errores = [];
   let enVuelo = 0;
@@ -124,8 +142,8 @@ async function entra(papel) {
   /** Un «no» que la comprobación provoca a propósito: se quita de los errores, y solo ese. */
   p.esperaba = (status) => errores.splice(0, errores.length, ...errores.filter((e) => !e.startsWith(`${status} `) && !e.includes(`status of ${status}`)));
   /** Pulsa y espera a que el servidor conteste a esa petición (los gestos salen pasado un margen). */
-  p.manda = async (boton, ruta) => {
-    const contesta = luego(page.waitForResponse((r) => r.request().method() === 'POST' && ruta.test(new URL(r.url()).pathname), { timeout: 20000 }));
+  p.manda = async (boton, ruta, metodo = 'POST') => {
+    const contesta = luego(page.waitForResponse((r) => r.request().method() === metodo && ruta.test(new URL(r.url()).pathname), { timeout: 20000 }));
     await boton.click({ timeout: 10000 }).catch((e) => { throw new Error(`no se ha podido pulsar ${boton}: ${e.message.split('\n')[0]}`); });
     const r = await contesta;
     await p.quieta();
@@ -1749,23 +1767,440 @@ prueba('para', 'agente', async (p) => {
   return `la para ${suyo ? 'ella en otro teléfono' : 'dirección'} mientras escribe a ${quien}: no se guarda ni sale hasta que lo lee, y no pierde lo escrito`;
 });
 
+// ── La cartera: pisos, visitas y operaciones ─────────────────────────────────────────────────
+/** Lo que la base guarda de la cartera, con nombres en vez de números internos y las horas en el reloj de Madrid. */
+const cartera = () => JSON.parse(python('-c', `
+import json, sys, uuid
+from zoneinfo import ZoneInfo
+from sqlalchemy import select
+from apps.api.db import SessionLocal
+from apps.api.models import Message, Property, User
+from apps.api.models.cita_visita import CitaVisita
+from apps.api.models.operacion import Operacion, OperacionPaso
+from apps.api.models.piso import PisoContacto, PisoFoto
+from scripts.siembra_app import contactos
+org = uuid.UUID(sys.argv[1])
+with SessionLocal() as db:
+    quien = {i: n for n, i in contactos(db, org).items()}
+    papel = {u.id: u.email.split("-")[0] for u in db.scalars(select(User).where(User.org_id == org))}
+    def todo(x):
+        return list(db.scalars(select(x).where(x.org_id == org).order_by(x.created_at)))
+    pisos = todo(Property)
+    calle = {p.id: p.address for p in pisos}
+    fotos, pasos = todo(PisoFoto), todo(OperacionPaso)
+    dice = {m.id: m.normalized for m in db.scalars(select(Message).where(Message.id.in_([u.message_id for u in todo(PisoContacto)])))}
+    print(json.dumps({
+        "pisos": [{"direccion": p.address, "tipo": p.property_type, "hab": p.rooms, "metros": float(p.m2) if p.m2 is not None else None, "precio": float(p.price) if p.price is not None else None,
+            "zona": p.zone, "terraza": p.terraza, "ascensor": p.ascensor, "luz": p.luz, "ref": p.ref, "lleva": papel.get(p.lleva_user_id), "retirado": p.retirado_en is not None,
+            "fotos": sum(1 for f in fotos if f.property_id == p.id and f.borrada_en is None)} for p in pisos],
+        "uniones": [{"piso": calle[u.property_id], "quien": quien[u.contact_id], "papel": u.papel, "frase": dice.get(u.message_id), "por": papel.get(u.unido_por), "separada": u.separado_en is not None} for u in todo(PisoContacto)],
+        "citas": [{"piso": calle[v.property_id], "quien": quien[v.contact_id], "lleva": papel.get(v.user_id), "cuando": v.inicio and v.inicio.astimezone(ZoneInfo("Europe/Madrid")).strftime("%Y-%m-%d %H:%M"),
+            "estado": str(v.estado), "version": v.version} for v in todo(CitaVisita)],
+        "operaciones": [{"piso": calle[o.property_id], "quien": quien[o.contact_id], "tipo": o.tipo, "paso": o.paso, "sigue": o.sigue, "abierta": o.cerrada_en is None, "version": o.version,
+            "pasos": [[x.de, x.a, x.dia.isoformat()] for x in pasos if x.operacion_id == o.id]} for o in todo(Operacion)],
+    }, default=str))`, mundo.org).trim().split('\n').pop());
+const enLaBase = (que, piso, quien) => cartera()[que].filter((x) => (que === 'pisos' ? x.direccion : x.piso) === piso && (!quien || x.quien === quien));
+/** Otra mano con la misma sesión: habla con el servidor sin pasar por la app. */
+const mano = async (p, metodo, ruta, cuerpo) => {
+  const { token } = await p.page.evaluate(() => JSON.parse(sessionStorage.veta_v_sesion));
+  const deFichero = cuerpo instanceof FormData;
+  const r = await fetch(new URL(`/api/v1/${ruta}`, URL_APP), { method: metodo, headers: { Authorization: `Bearer ${token}`, ...(cuerpo && !deFichero && { 'Content-Type': 'application/json' }) }, body: deFichero ? cuerpo : cuerpo && JSON.stringify(cuerpo) });
+  return { status: r.status, ...await r.json() };
+};
+const bien = (r, que) => { exige(r.status < 300, `${que}: ${JSON.stringify(r)}`); return r; };
+let calles = 0;
+/** Una calle que no ha salido en esta pasada: cada comprobación trae su piso. */
+const calleNueva = () => `Calle Ficticia ${100 + (calles += 1)}`;
+const pisoNuevo = async (p, direccion = calleNueva()) => ({ direccion, ...bien(await mano(p, 'POST', 'pisos', { direccion, tipo: 'piso' }), 'dar de alta un piso') });
+const suLocalizador = async (p, nombre) => (await mano(p, 'GET', 'clientes?limite=50')).clientes.find((c) => c.nombre === nombre).cliente;
+/** Une a alguien con un piso por una frase suya, sin pasar por la app. */
+const poneEn = async (p, piso, nombre, papel, frase) => {
+  const cliente = await suLocalizador(p, nombre);
+  const { mensajes } = await mano(p, 'GET', `chats/${encodeURIComponent(cliente)}/mensajes?limite=100`);
+  return bien(await mano(p, 'POST', `pisos/${encodeURIComponent(piso.id)}/uniones`, { cliente, papel, mensaje: (mensajes.find((m) => sinComillas(m.texto) === frase) || exige(false, `no encuentro «${frase}» en ${JSON.stringify(mensajes)}`)).id }), `unir a ${nombre}`);
+};
+const empiezaPorFuera = async (p, piso, nombre, tipo) => bien(await mano(p, 'POST', 'operaciones', { cliente: await suLocalizador(p, nombre), piso: piso.id, tipo }), `empezar la operación de ${nombre}`);
+const relee = async (p) => { await p.page.reload(); await p.quieta(); }; // lo que se lee tras recargar viene del servidor
+const abrePiso = async (p, piso) => { await p.va('hoy'); await p.va(`piso-${encodeURIComponent(piso.id)}`); };
+const dice = async (p, frase) => { await p.page.locator('.aviso', { hasText: frase }).waitFor({ timeout: 10000 }).catch(async () => exige(false, `no dice «${frase}»; dice «${(await p.page.locator('.aviso').allInnerTexts()).join(' · ')}»`)); };
+const deshaz = (p) => p.page.locator('.aviso button').click();
+const guarda = (p) => p.page.locator('.piedra-accion .boton-principal');
+const cara = (p, nombre) => p.page.locator('.cara', { hasText: nombre });
+const FRASE = { aina: 'Hola, queremos vender el piso de la calle Inventada, ¿nos podéis hacer una valoración?', bru: 'Buenos días, ¿el ático de la plaza Imaginaria sigue disponible? Queremos visitarlo.' };
+const JPEG = join(APP, 'assets/pisos/gracia.webp');
+
+prueba('pisos', 'agente', async (p) => {
+  const { page } = p;
+  const titulo = 'Calle Inventada 7';
+  await p.va('pisos');
+  await page.getByRole('button', { name: t('pisos.anade') }).first().click();
+  await page.setInputFiles('.de-galeria', JPEG);
+  await page.fill('#alta-calle', titulo);
+  await page.getByRole('radio', { name: t('tipo.piso'), exact: true }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: t('alta.mas') }).click();
+  await page.fill('#alta-metros', '82');
+  await page.getByRole('button', { name: t('piso.terraza') }).click();
+  const sube = luego(page.waitForResponse((r) => /\/fotos$/.test(new URL(r.url()).pathname), { timeout: 20000 }));
+  igual(await p.manda(guarda(p), /\/pisos$/), 200, 'dar de alta el piso');
+  exige((await sube).ok(), `la foto no se guarda: ${(await sube).status()}`);
+  await page.waitForFunction(() => /^#piso-/.test(location.hash));
+  await p.quieta();
+  const [suyo] = enLaBase('pisos', titulo);
+  igual([suyo.tipo, suyo.hab, suyo.metros, suyo.terraza, suyo.ascensor, suyo.luz, suyo.lleva, suyo.fotos, suyo.retirado], ['piso', 3, 82, true, null, null, 'agente', 1, false], 'el piso guardado: lo que no se tocó no consta');
+  await relee(p);
+  await page.waitForFunction(() => { const x = document.querySelector('.galeria img'); return x?.src.startsWith('blob:') && x.naturalWidth > 0; }).catch(() => exige(false, 'la foto guardada no vuelve del servidor'));
+  igual(await p.texto('.piso-pagina h1'), titulo, 'el nombre del piso');
+  await p.foto('piso-alta');
+
+  // Editar: también la calle, que la dice el servidor. Solo va lo tocado, y se deshace. (Leer la base tarda: primero se deshace.)
+  const id = decodeURIComponent((await page.evaluate(() => location.hash)).slice('#piso-'.length));
+  const calle = async (nueva) => {
+    await page.getByRole('button', { name: t('alta.editar') }).click();
+    await p.quieta();
+    const antes = await page.inputValue('#alta-calle');
+    await page.fill('#alta-calle', nueva);
+    const cambia = luego(page.waitForRequest((r) => r.method() === 'PATCH' && r.url().includes('/pisos/')));
+    igual(await p.manda(guarda(p), /\/pisos\/[^/]+$/, 'PATCH'), 200, 'cambiar la calle');
+    igual((await cambia).postDataJSON(), { direccion: nueva }, 'solo se manda lo tocado');
+    return antes;
+  };
+  igual(await calle('Calle Inventada 9'), titulo, 'la calle al editar');
+  igual(await p.manda(page.locator('.aviso button'), /\/pisos\/[^/]+$/, 'PATCH'), 200, 'deshacer el cambio');
+  igual(await calle('Calle Inventada 11'), titulo, 'deshacer devuelve la calle');
+  igual(cartera().pisos.map((x) => x.direccion).filter((x) => x.startsWith('Calle Inventada')), ['Calle Inventada 11'], 'la calle cambiada');
+  await calle(titulo);
+
+  // De quién es: se propone a quien nombró la calle, con su frase; tocarla la une. Y se separa.
+  await abrePiso(p, { id });
+  igual((await page.locator('.une-propuesta .cita-texto').allTextContents()).map((x) => x.trim()), [FRASE.aina], 'a quién se propone');
+  await p.foto('piso-propuesta');
+  igual(await p.manda(page.locator('.une-propuesta').first(), /\/uniones$/), 200, 'unir a la propuesta');
+  igual(enLaBase('uniones', titulo), [{ piso: titulo, quien: 'Aina Ficticia', papel: 'vende', frase: FRASE.aina, por: 'agente', separada: false }], 'la unión');
+  igual(await p.manda(page.getByRole('button', { name: t('une.separar', { quien: 'Aina' }) }), /\/uniones\/[^/]+$/, 'DELETE'), 200, 'separar a la dueña');
+  igual(enLaBase('uniones', titulo).map((x) => x.separada), [true], 'la unión, separada');
+  // A quien le interesa, elegido a mano y con su frase; también se separa.
+  await page.getByRole('button', { name: t('une.a_quien') }).click();
+  await cara(p, 'Bru').click();
+  igual(await p.manda(page.locator('.une-frase', { hasText: FRASE.bru }), /\/uniones$/), 200, 'unir a quien le interesa');
+  igual(enLaBase('uniones', titulo, 'Bru Ficticio').map((x) => [x.papel, x.frase, x.separada]), [['pregunta', FRASE.bru, false]], 'a quién le interesa');
+  igual(await p.manda(page.getByRole('button', { name: t('une.separar', { quien: 'Bru' }) }), /\/uniones\/[^/]+$/, 'DELETE'), 200, 'separar a quien le interesaba');
+  igual(enLaBase('uniones', titulo, 'Bru Ficticio').map((x) => x.separada), [true], 'a quien le interesaba, separado');
+  return `«${titulo}» con su foto, su calle cambiada y devuelta, ${enLaBase('uniones', titulo).length} personas unidas con su frase y separadas`;
+});
+
+prueba('pisos', 'agente', async (p) => {
+  const { page } = p;
+  const [una, dos] = [calleNueva(), calleNueva()];
+  const mete = async (texto) => {
+    const lee = luego(page.waitForResponse((r) => /\/pisos\/fichero\/leer$/.test(r.url())));
+    await page.setInputFiles('.de-fichero', { name: 'pisos.csv', mimeType: 'text/csv', buffer: Buffer.from(texto) });
+    await lee;
+    await p.quieta();
+    return (await page.locator('.trae-cifras b').allInnerTexts()).map(Number);
+  };
+  const trae = async () => { igual(await p.manda(guarda(p), /\/pisos\/fichero$/), 200, 'guardar el fichero'); await page.waitForFunction(() => location.hash === '#pisos'); };
+  const conRef = `Referencia;Dirección;Tipo;Metros;Terraza\nF-1;${una};Piso;1.082,5;sí\nF-2;${dos};Ático;;no\n`;
+  await p.va('fichero');
+  // Lo que está mal se dice por su código, en su línea y en su idioma. No se guarda nada.
+  await mete(`Referencia;Dirección;Tipo;Habitaciones;Metros;Precio;Terraza\nF-1;${una};Piso;99;3;0;quizá\nF-1;;Piso;tres;80;;sí\nF-3;${dos};Piso;;;;;de más\n`);
+  const lineas = (await page.locator('.trae-lineas li').allInnerTexts()).map(plano);
+  igual(lineas.length, 3, 'las líneas mal');
+  for (const [n, ...codigos] of [[0, 'habitaciones_fuera', 'metros_fuera', 'precio_fuera', 'no_es_si_o_no'], [1, 'falta_dato', 'numero_no_claro', 'ref_repetida'], [2, 'sobran_celdas']])
+    for (const x of codigos) exige(lineas[n].includes(t(`fichero.mal.${x}`)), `la línea ${n + 2} no dice «${t(`fichero.mal.${x}`)}»: ${lineas[n]}`);
+  await p.foto('fichero-mal');
+  for (const [texto, motivo] of [['PK\u0003\u0004', 'es_excel'], ['Tipo;Zona\nPiso;Norte\n', 'falta_columna'], ['Dirección;Tipo\n"Calle;Piso\n', 'comillas'], ['Dirección;Tipo\n', 'solo_cabecera'], ['Dirección;Tipo;Tipus\nA;B;C\n', 'columna_repetida'], [' \n', 'fichero_vacio'], [`Dirección;Tipo\n${'Calle;Piso\n'.repeat(2001)}`, 'demasiadas_lineas']]) {
+    await mete(texto);
+    igual(await p.texto('.trae-mal'), t(`fichero.mal.${motivo}`), `un fichero que no se puede leer (${motivo})`);
+    p.esperaba(422);
+  }
+  igual([enLaBase('pisos', una).length, enLaBase('pisos', dos).length], [0, 0], 'con líneas mal no se guarda nada');
+
+  // Con referencias: entran dos, y el mismo fichero otra vez los cambia, no los repite.
+  igual(await mete(conRef), [2, 0], 'lo que entra');
+  igual(await page.locator('.trae-sin-ref').count(), 0, 'con referencias no avisa de nada');
+  igual(enLaBase('pisos', una).length, 0, 'mirarlo no lo guarda');
+  await trae();
+  igual(enLaBase('pisos', una).map((x) => [x.ref, x.metros, x.terraza, x.ascensor, x.lleva]), [['F-1', 1082.5, true, null, 'agente']], 'el primero del fichero');
+  await p.va('fichero');
+  igual(await mete(conRef.replace('1.082,5', '90')), [0, 2], 'el mismo fichero otra vez');
+  await trae();
+  igual([enLaBase('pisos', una).map((x) => x.metros), enLaBase('pisos', dos).length], [[90], 1], 'repetirlo cambia los que hay');
+  // Sin referencias el servidor no puede saberlo: entran otra vez. Se dice antes, no después.
+  const suelto = calleNueva();
+  for (const n of [1, 2]) {
+    await p.va('fichero');
+    const entran = await mete(`Dirección;Tipo\n${suelto};Piso\n`);
+    igual([entran, await p.texto('.trae-sin-ref')], [[1, 0], t('fichero.sin_ref')], 'sin referencias, lo avisa');
+    if (n === 1) await p.foto('fichero-sin-referencias');
+    await trae();
+    igual(enLaBase('pisos', suelto).length, n, 'lo que ha dicho que entraba');
+  }
+  // El tipo que trae el fichero es uno de los botones de siempre.
+  await page.locator('.piso', { hasText: dos }).first().click();
+  await p.quieta();
+  await page.getByRole('button', { name: t('alta.editar') }).click();
+  await p.quieta();
+  igual((await page.locator('.alta-tipos [aria-checked=true]').allInnerTexts()).map(plano), [t('tipo.atico')], 'el tipo que trae el fichero');
+  return `3 líneas mal dichas por su código, 7 ficheros que no se leen, 2 pisos que entran y al repetir cambian; sin referencias avisa de que se repiten`;
+});
+
+prueba('pisos', 'agente', async (p) => {
+  const { page } = p;
+  const retira = page.locator('.alta-retira');
+  const enLaLista = async (piso) => { await p.va('pisos'); return page.locator('.mosaico .piso', { hasText: piso.direccion }).count(); };
+  const abreAlta = async (piso) => { await p.va('hoy'); await p.va(`alta-${encodeURIComponent(piso.id)}`); };
+  // Sin operación: se retira, y dentro del margen se puede deshacer.
+  const libre = await pisoNuevo(p);
+  await relee(p);
+  await abreAlta(libre);
+  await retira.click();
+  await deshaz(p);
+  await page.waitForTimeout(7000);
+  igual([enLaBase('pisos', libre.direccion)[0].retirado, await enLaLista(libre)], [false, 1], 'deshacer no lo retira');
+  await abreAlta(libre);
+  igual(await p.manda(retira, /\/retirar$/), 200, 'retirarlo');
+  igual([enLaBase('pisos', libre.direccion)[0].retirado, await enLaLista(libre)], [true, 0], 'el piso retirado');
+  // Con una operación a la vista ni se intenta. Si alguien la abre mientras tanto, lo dice el servidor.
+  const suyo = await pisoNuevo(p);
+  await poneEn(p, suyo, 'Aina Ficticia', 'vende', FRASE.aina);
+  await relee(p);
+  await abreAlta(suyo);
+  await empiezaPorFuera(p, suyo, 'Aina Ficticia', 'venta');
+  igual(await p.manda(retira, /\/retirar$/), 409, 'retirar un piso con una operación recién abierta');
+  await dice(p, t('error.retirar.operacion_abierta'));
+  await p.foto('retirar-con-operacion');
+  p.esperaba(409);
+  igual([enLaBase('pisos', suyo.direccion)[0].retirado, await enLaLista(suyo)], [false, 1], 'el piso con operación sigue ahí');
+  await abreAlta(suyo);
+  let pide = 0;
+  page.on('request', (r) => { if (/\/retirar$/.test(r.url())) pide += 1; });
+  await retira.click();
+  await dice(p, t('error.retirar.operacion_abierta'));
+  await page.waitForTimeout(6500);
+  igual(pide, 0, 'sabiendo que tiene una operación, no se pide');
+  // La operación es de otra persona y no la ve: se dice que no se puede, y no por qué.
+  const otra = await entraEnCartera('otra');
+  const deNadie = calleNueva();
+  const direccion = await entraEnCartera('direccion');
+  const csv = new FormData();
+  csv.append('fichero', new Blob([`Dirección;Tipo\n${deNadie};Piso\n`], { type: 'text/csv' }), 'pisos.csv');
+  bien(await mano(direccion, 'POST', 'pisos/fichero', csv), 'dirección sube un piso que no lleva nadie');
+  const suelto = { direccion: deNadie, ...(await mano(otra, 'GET', 'pisos')).pisos.find((x) => x.nombre === deNadie) };
+  await poneEn(otra, suelto, 'Ciro Ficticio', 'vende', 'Me quiero mudar este año y vender mi casa.');
+  await empiezaPorFuera(otra, suelto, 'Ciro Ficticio', 'venta');
+  await relee(p);
+  await abrePiso(p, suelto); // la pasada mira aquí que no se vea ni su nombre ni su frase
+  igual([await page.locator('.camino-toca-paso').count(), await page.locator('.une-ya').count()], [0, 0], 'lo de otra persona no asoma en el piso');
+  await abreAlta(suelto);
+  igual(await p.manda(retira, /\/retirar$/), 409, 'retirar un piso con una operación que no ve');
+  await dice(p, t('error.retirar.no_se_puede'));
+  await p.foto('retirar-no-se-puede');
+  p.esperaba(409);
+  igual(enLaBase('pisos', deNadie)[0].retirado, false, 'el piso de otra operación sigue ahí');
+  // Y al revés: la otra agente no ve los pisos que lleva esta, ni con su enlace.
+  await relee(otra);
+  igual(await (async () => { await otra.va('pisos'); return (await otra.page.locator('.mosaico .piso strong').allTextContents()).filter((x) => x === suyo.direccion).length; })(), 0, 'un piso de la agente en la lista de otra');
+  await abrePiso(otra, suyo);
+  exige(!(await otra.texto()).includes(suyo.direccion), 'con el enlace, otra agente ve el piso');
+  exige((await otra.texto()).includes(t('error.no_existe')), 'con el enlace de un piso ajeno no dice que no es suyo');
+  igual((await mano(otra, 'GET', `pisos/${encodeURIComponent(suyo.id)}`)).status, 404, 'el piso ajeno, pedido a mano');
+  otra.esperaba(404);
+  igual([...otra.errores, ...direccion.errores], [], 'errores en los otros navegadores');
+  return 'sin operación se retira y se deshace; con una, dice por qué; con una ajena, solo que no se puede; otra agente no lo ve ni con su enlace';
+});
+
+prueba('agenda', 'agente', async (p) => {
+  const { page } = p;
+  const piso = await pisoNuevo(p);
+  const manana = enMadrid(new Date(Date.now() + 864e5));
+  const cita = (n = 0) => enLaBase('citas', piso.direccion)[n];
+  const deBase = (x) => [x.quien, x.lleva, x.cuando, x.estado];
+  await relee(p);
+  // Con día: lo que se toca en el reloj es lo que queda, en hora de Madrid.
+  await p.va('apunta');
+  await cara(p, 'Bru').click();
+  await page.locator('.elige-pisos .piso', { hasText: piso.direccion }).click();
+  await page.locator('.dias button').nth(1).click();
+  await page.locator('.horas button', { hasText: /^17$/ }).click();
+  await page.locator('.cuartos button', { hasText: '17:45' }).click();
+  await p.foto('apunta-cuando');
+  igual(await p.manda(guarda(p), /\/agenda$/), 200, 'apuntar la visita');
+  igual(deBase(cita()), ['Bru Ficticio', 'agente', `${manana} 17:45`, 'prevista'], 'la visita apuntada');
+  await relee(p);
+  await p.va('visitas');
+  const suya = page.locator('.visita-foto', { hasText: piso.direccion });
+  igual(await suya.locator('.visita-hora').first().innerText(), '17:45', 'la hora que se lee');
+  // Cambiarla: va el día y la hora, y nunca con quién.
+  const cambia = async (h) => {
+    await suya.first().click();
+    const abre = page.locator('.hoja').getByRole('button', { name: t('visita.cambiar') });
+    if (await abre.count()) await abre.click();
+    await page.locator('.hoja .horas button', { hasText: new RegExp(`^${h}$`) }).click();
+    const pedida = luego(page.waitForRequest((r) => r.method() === 'PATCH'));
+    const status = await p.manda(page.locator('.hoja .boton-principal'), /\/agenda\/[^/]+$/, 'PATCH');
+    return [status, (await pedida).postDataJSON()];
+  };
+  igual(await cambia(11), [200, { version: 1, dia: manana, hora: '11:45' }], 'cambiar la hora');
+  igual([deBase(cita())[2], cita().version], [`${manana} 11:45`, 2], 'la hora cambiada');
+  // Otra mano la cambia mientras se mira: no se pisa, se dice y se enseña cómo ha quedado.
+  const { visitas } = await mano(p, 'GET', 'agenda');
+  const v = visitas.find((x) => x.piso.nombre === piso.direccion);
+  bien(await mano(p, 'PATCH', `agenda/${encodeURIComponent(v.id)}`, { version: v.version, dia: manana, hora: '09:15' }), 'cambiarla desde otro sitio');
+  igual((await cambia(18))[0], 409, 'cambiar lo que ya ha cambiado');
+  await dice(p, t('error.cita_cambiada'));
+  p.esperaba(409);
+  await p.quieta();
+  igual([deBase(cita())[2], await suya.locator('.visita-hora').first().innerText()], [`${manana} 09:15`, '09:15'], 'manda lo que puso la otra mano');
+  // Anular: dentro del margen se deshace; pasado, queda anulada.
+  const anula = async () => { await suya.first().click(); return page.locator('.hoja').getByRole('button', { name: t('visita.anular') }); };
+  await (await anula()).click();
+  await deshaz(p);
+  await page.waitForTimeout(7000);
+  igual([cita().estado, await suya.count()], ['prevista', 1], 'deshacer no la anula');
+  igual(await p.manda(await anula(), /\/anular$/), 200, 'anular la visita');
+  igual([cita().estado, await suya.count()], ['anulada', 0], 'la visita anulada');
+  // Sin día: se apunta igual, y se dice que falta. Deshacer la anula. (Leer la base tarda: primero se deshace.)
+  const sinDia = async () => {
+    await p.va('hoy');
+    await p.va(`apunta-piso-${encodeURIComponent(piso.id)}`);
+    await cara(p, 'Bru').click();
+    await page.locator('.sin-saber').click();
+    igual(await p.manda(guarda(p), /\/agenda$/), 200, 'apuntar sin día');
+  };
+  await sinDia();
+  igual(await p.manda(page.locator('.aviso button'), /\/anular$/), 200, 'deshacer la visita apuntada');
+  await sinDia();
+  igual(enLaBase('citas', piso.direccion).slice(1).map(deBase), [['Bru Ficticio', 'agente', null, 'anulada'], ['Bru Ficticio', 'agente', null, 'prevista']], 'la deshecha y la que queda sin día');
+  exige((await p.texto()).includes(t('visitas.sin_dia')), 'no dice que falta el día');
+  await p.foto('visita-sin-dia');
+  return `${manana} a las 17:45, luego a las 11:45; otra mano la pone a las 09:15 y no se pisa; anulada. Otras dos sin día, una deshecha`;
+});
+
+prueba('operaciones', 'agente', async (p) => {
+  const { page } = p;
+  const piso = await pisoNuevo(p);
+  const base_ = (quien) => enLaBase('operaciones', piso.direccion, quien);
+  const hoy = enMadrid(new Date());
+  const foto = new FormData();
+  foto.append('foto', new Blob([readFileSync(JPEG)], { type: 'image/webp' }), 'una.webp');
+  bien(await mano(p, 'POST', `pisos/${encodeURIComponent(piso.id)}/fotos`, foto), 'subir una foto');
+  await poneEn(p, piso, 'Aina Ficticia', 'vende', FRASE.aina);
+  await relee(p);
+  const empieza = async (quien) => {
+    await p.va('hoy');
+    await p.va('empieza');
+    await cara(p, quien).click();
+    await page.locator('.elige-pisos .piso', { hasText: piso.direccion }).click();
+    await p.quieta();
+  };
+  // Quien ya está en el piso: se sabe que vende y no se pregunta nada más.
+  await empieza('Aina');
+  igual([await page.locator('.une-frase').count(), await page.locator('.empieza-tipo [aria-checked=true]').innerText().then(plano)], [0, t('operaciones.vende')], 'quien ya está unida');
+  igual(await p.manda(guarda(p), /\/operaciones$/), 200, 'empezar su venta');
+  igual(base_('Aina Ficticia').map((x) => [x.tipo, x.paso, x.abierta, x.version]), [['venta', 1, true, 1]], 'la venta empezada');
+  // Quien no está: elige dónde lo dice ahí mismo, y con eso se le une y se empieza.
+  await empieza('Bru');
+  igual(await p.texto('.apunta-pregunta'), t('une.cual', { quien: 'Bru' }), 'a quien no está unido se le pide su frase');
+  await p.foto('empieza-frase');
+  await page.locator('.une-frase', { hasText: FRASE.bru }).click();
+  await p.foto('empieza-frase-elegida');
+  const une = luego(page.waitForResponse((r) => /\/uniones$/.test(r.url())));
+  igual(await p.manda(guarda(p), /\/operaciones$/), 200, 'empezar su compra');
+  igual((await une).status(), 200, 'unirle con su frase');
+  igual([enLaBase('uniones', piso.direccion, 'Bru Ficticio').map((x) => [x.papel, x.frase]), base_('Bru Ficticio').map((x) => [x.tipo, x.paso])], [[['pregunta', FRASE.bru]], [['compra', 1]]], 'la unión y la compra');
+  // Otra vez lo mismo: ya la tiene.
+  await empieza('Aina');
+  igual(await p.manda(guarda(p), /\/operaciones$/), 409, 'empezarla dos veces');
+  await dice(p, t('error.ya_abierta'));
+  p.esperaba(409);
+  igual(base_('Aina Ficticia').length, 1, 'sigue habiendo una');
+
+  // En Hoy, su tarjeta lleva la foto del piso: el servidor dice de qué cliente es.
+  await relee(p);
+  await p.va('hoy');
+  const tarjetas = (await mano(p, 'GET', 'hoy')).tarjetas;
+  const deEllos = tarjetas.filter((x) => ['Aina Ficticia', 'Bru Ficticio'].includes(x.nombre));
+  exige(deEllos.length > 0 && deEllos.every((x) => x.cliente), `las tarjetas de Hoy no dicen de qué cliente son: ${JSON.stringify(tarjetas.map((x) => [x.nombre, !!x.cliente]))}`);
+  await page.waitForFunction(() => { const xs = [...document.querySelectorAll('.piedra-foto img, .asunto img')]; return xs.length > 0 && xs.every((x) => x.src.startsWith('blob:') && x.naturalWidth > 0); }, null, { timeout: 8000 }).catch(() => exige(false, 'en Hoy no sale la foto del piso'));
+  await p.foto('hoy-con-foto');
+
+  // Moverla: espera a que pase el margen. Deshacer dentro de él no manda nada.
+  const abre = async () => { await abrePiso(p, piso); };
+  const pasa = async (n) => { await page.locator('.camino-toca-paso button').nth(n - 1).click(); await page.locator('.mueve').waitFor(); return page.locator('.mueve .boton-principal'); };
+  const paso = () => page.locator('.camino-toca-paso button').evaluateAll((xs) => xs.findIndex((x) => x.getAttribute('aria-current') === 'step') + 1);
+  await abre();
+  await (await pasa(2)).click();
+  await deshaz(p);
+  await page.waitForTimeout(7000);
+  igual([base_('Aina Ficticia')[0].paso, base_('Aina Ficticia')[0].version, await paso()], [1, 1, 1], 'deshacer la deja donde estaba');
+  const mueve = await pasa(2);
+  await page.locator('.mueve-falta button').first().click();
+  igual(await p.manda(mueve, /\/paso$/), 200, 'moverla');
+  const movida = base_('Aina Ficticia')[0];
+  igual([movida.paso, movida.sigue, movida.version, movida.pasos.at(-1), await paso()], [2, t('falta_para.dia'), 2, [1, 2, hoy], 2], 'la venta movida, con su día y lo que falta');
+  await p.foto('operacion-movida');
+  // Otra mano la mueve mientras se mira: no se pisa, se dice y se ve dónde está.
+  const { operaciones } = await mano(p, 'GET', 'operaciones');
+  const o = operaciones.find((x) => x.piso.nombre === piso.direccion && x.tipo === 'venta');
+  bien(await mano(p, 'POST', `operaciones/${encodeURIComponent(o.id)}/paso`, { de: 2, a: 4, dia: hoy, version: o.version }), 'moverla desde otro sitio');
+  const boton = await pasa(3);
+  const contesta = luego(page.waitForResponse((r) => /\/paso$/.test(r.url()), { timeout: 20000 }));
+  igual(await p.manda(boton, /\/paso$/), 409, 'mover lo que ya se ha movido');
+  const { motivo } = (await (await contesta).json()).error;
+  exige(['operacion_cambiada', 'paso_cambiado'].includes(motivo), `el motivo es «${motivo}»`);
+  await dice(p, t(`error.${motivo}`));
+  p.esperaba(409);
+  await p.quieta();
+  igual([base_('Aina Ficticia')[0].paso, await paso()], [4, 4], 'manda lo que puso la otra mano');
+  return `Aina vende (unida) y Bru compra (su frase, ahí mismo) en ${piso.direccion}; la foto sale en Hoy; movida, deshecha y sin pisar a otra mano (${motivo})`;
+});
+
+prueba('operaciones_oficina', 'direccion', async (p) => {
+  const agente = await entraEnCartera('agente');
+  const piso = await pisoNuevo(agente);
+  await poneEn(agente, piso, 'Aina Ficticia', 'vende', FRASE.aina);
+  await empiezaPorFuera(agente, piso, 'Aina Ficticia', 'venta');
+  await pisoNuevo(agente); // uno sin venta apuntada
+  await relee(p);
+  await p.va('operaciones');
+  const { pisos, operaciones } = cartera();
+  const vivos = pisos.filter((x) => !x.retirado);
+  const suyo = (d) => Math.max(0, ...operaciones.filter((o) => o.piso === d && o.tipo === 'venta' && o.abierta).map((o) => o.paso));
+  const camino = [1, 2, 3, 4, 5].map((n) => vivos.filter((x) => suyo(x.direccion) === n).length);
+  igual((await p.page.locator('.camino b').allTextContents()).map(Number), camino, 'cuántas ventas van por cada paso');
+  const sin = vivos.filter((x) => !suyo(x.direccion)).length;
+  const todo = await p.texto();
+  exige(todo.includes(t(`operaciones.sin_${sin === 1 ? 1 : 'n'}`, { n: sin })), `no dice que ${sin} no tienen venta apuntada`);
+  igual((await mano(p, 'GET', 'operaciones')).parados, null, 'lo que no puede salir todavía no se sabe');
+  exige(!todo.includes(t('operaciones.parados')) && !/ningun[oa]? piso parado|ninguno/i.test(todo), 'dice algo de los pisos que no pueden salir, y no se sabe');
+  for (const x of ['Aina', 'Bru', 'Gil', 'Ciro', 'Olga', base().nombres.agente, ...pisos.map((y) => y.direccion)].filter(Boolean)) exige(!todo.includes(x), `dirección lee «${x}»`);
+  igual(await p.page.locator('.camino-toca-paso, .operacion, .piso').count(), 0, 'dirección no puede mover nada ni ve de quién es');
+  igual(agente.errores, [], 'errores en el navegador de la agente');
+  return `${camino.join(' · ')} por paso y ${sin} sin venta, sin un solo nombre`;
+});
+
 // ── La pasada ────────────────────────────────────────────────────────────────────────────────
 const solo = process.argv.slice(2);
-const sesiones = {};
+// Un servidor de antes de la cartera no tiene sus rutas (contesta 404, y no «falta la sesión»): no se prueba y se dice. Pedida por su nombre, falla.
+const tieneCartera = (await fetch(new URL('/api/v1/operaciones', URL_APP))).status !== 404;
+if (!tieneCartera && !solo.length) console.log(`– ${CARTERA.join(', ')}: este servidor no tiene esas rutas y no se prueban`);
 let mal = 0;
 for (const { capacidad, papel, hace } of PRUEBAS) {
   if (solo.length && !solo.includes(capacidad)) continue;
+  const deCartera = CARTERA.includes(capacidad);
+  if (deCartera && !tieneCartera && !solo.length) continue;
   let p;
   try {
-    p = sesiones[papel] ||= await entra(papel);
-    exige(CAPACIDADES.find((c) => c.id === capacidad)?.estado === 'funciona', 'no está marcada como «funciona»');
+    exige(!deCartera || tieneCartera, 'este servidor no tiene las rutas de la cartera');
+    p = deCartera ? await entraEnCartera(papel) : sesiones[papel] ||= await entra(papel);
+    exige(deCartera || CAPACIDADES.find((c) => c.id === capacidad)?.estado === 'funciona', 'no está marcada como «funciona»');
     const que = await hace(p);
     if (process.env.VETA_FOTOS) await p.page.screenshot({ path: join(process.env.VETA_FOTOS, `${capacidad}-${papel}.png`), fullPage: true });
     exige(!p.errores.length, `errores del navegador: ${[...new Set(p.errores)].join(' · ')}`);
     console.log(`✓ ${capacidad} · ${papel} — ${que}`);
   } catch (e) {
     mal++;
-    console.log(`✗ ${capacidad} · ${papel} — ${e.message.split('\nCall log')[0]}${p?.errores.length ? `\n      navegador: ${[...new Set(p.errores)].join(' · ')}` : ''}`);
+    console.log(`✗ ${capacidad} · ${papel} — ${e.message.split('\nCall log')[0]}${/waiting for .*/.exec(e.message)?.[0].replace(/^/, ' ') || ''}${p?.errores.length ? `\n      navegador: ${[...new Set(p.errores)].join(' · ')}` : ''}`);
   }
   if (p) p.errores.length = 0;
 }

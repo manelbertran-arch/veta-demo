@@ -662,7 +662,7 @@ await apartado(15, 'la ficha del piso: las fotos se pasan, se añaden, se quitan
   // Con una operación abierta no se retira; sin ella, sí, y se puede deshacer.
   await va('alta-sants');
   await p.locator('.alta-aparte').click();
-  cierto((await p.locator('.aviso').innerText()).includes(T('error.con_operacion')) && await p.locator('.alta').count() === 1, 'retira un piso con una operación abierta');
+  cierto((await p.locator('.aviso').innerText()).includes(T('error.retirar.operacion_abierta')) && await p.locator('.alta').count() === 1, 'retira un piso con una operación abierta');
   await va('alta');
   await p.fill('#alta-calle', 'Carrer Fictici 3');
   await p.getByRole('radio', { name: T('tipo.casa') }).click();
@@ -822,12 +822,28 @@ await apartado(18, 'mover una operación: se toca el paso, se dice el día y qu�
   await p.locator('.cabecera button.anade, .cabecera [aria-label="' + T('operaciones.anade') + '"]').first().click();
   await p.locator('.cara', { hasText: 'Ramon' }).click();
   await p.locator('.elige-pisos .piso', { hasText: 'Torrent' }).click();
+  // Ramon aún no está en ese piso: antes de empezar dice dónde lo ha dicho, sin salir de aquí.
+  await p.locator('.une-frase').first().waitFor();
+  await seToca(p, cierto, 'elegir su frase');
+  cierto((await p.locator('.apunta-pregunta').innerText()) === T('une.cual').replace('{quien}', 'Ramon') && (await p.locator('.piedra-accion').innerText()).trim() === T('empieza.falta_frase'), 'a quien no está en el piso no se le pide su frase');
+  await p.locator('.piedra-accion .boton').click();
+  cierto(!await de('ramon') && await p.locator('.une-frase').count() > 0, 'empieza una operación sin su frase');
+  await p.locator('.une-frase').first().click();
+  cierto(await p.locator('.une-frase[aria-pressed=true]').count() === 1, 'no se ve qué frase se ha elegido');
+  // Si cambia lo que hace, la frase de antes ya no dice eso: se vuelve a pedir.
+  await p.locator('.hueco').nth(2).click();
   await p.locator('.empieza-tipo [role=radio]').first().waitFor();
   await seToca(p, cierto, 'empezar una operación');
+  await p.locator('.empieza-tipo [role=radio]').nth(0).click();
+  await p.locator('.une-frase').first().waitFor();
+  cierto(await p.locator('.une-frase[aria-pressed=true]').count() === 0, 'la frase de que compra vale para decir que vende');
+  await p.locator('.hueco').nth(2).click();
   await p.locator('.empieza-tipo [role=radio]').nth(1).click();
+  await p.locator('.une-frase').first().click();
   await p.locator('.piedra-accion .boton-principal').click();
   await p.waitForFunction(() => location.hash === '#operaciones');
   cierto((await de('ramon'))?.tipo === 'compra' && (await de('ramon')).paso === 1, 'la operación nueva no queda, o no empieza por el principio');
+  cierto((await pideA(p, 'pisos/olla')).interesa.some((y) => y.cliente === 'ramon'), 'empezar la operación no le pone en el piso');
   await ctx.close();
   const d = await abre('', { papel: 'direccion', tamano: [390, 844] });
   await d.va('operaciones');
@@ -848,11 +864,11 @@ await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué est
   await mete('Dirección;Tipo;Ref;Habitaciones;Terraza\nCarrer Fals 1;Piso;R1;3;sí\n;Piso;R2;tres;quizá\nCarrer Fals 3;Piso;R1;2;\n');
   cierto(await cifras() === '1 0 2', `cuenta mal lo que entra: ${await cifras()}`);
   const lineas = await p.locator('.trae-lineas li').allInnerTexts();
-  cierto(lineas.length === 2 && lineas[0].includes('3') && lineas[0].includes(T('fichero.col.direccion')) && lineas[1].includes(T('fichero.mal.repetida')), 'no dice qué líneas están mal y por qué');
+  cierto(lineas.length === 2 && lineas[0].includes('3') && lineas[0].includes(T('fichero.col.direccion')) && lineas[1].includes(T('fichero.mal.ref_repetida')), 'no dice qué líneas están mal y por qué');
   cierto(await p.locator('.piedra-accion button').count() === 1 && (await p.locator('.piedra-accion').innerText()).trim() === T('fichero.otra_vez'), 'con líneas mal deja guardar');
   await seToca(p, cierto, 'las líneas mal');
   await mete('PK34', 'pisos.xlsx');
-  cierto((await p.locator('.trae-mal').innerText()) === T('fichero.mal.excel'), 'un Excel no se explica');
+  cierto((await p.locator('.trae-mal').innerText()) === T('fichero.mal.es_excel'), 'un Excel no se explica');
   await mete('Dirección;Tipo;Ref;Metros\nCarrer Fals 1;Piso;R1;80\nCarrer Fals 2;Casa;R2;120\n');
   cierto(await cifras() === '2 0' && await cuantos() === antes, 'guarda antes de que ella lo acepte');
   await p.locator('.piedra-accion .boton-principal').click();
@@ -860,11 +876,20 @@ await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué est
   cierto(await cuantos() === antes + 2, 'al aceptarlo no entran');
   await va('fichero');
   await mete('Dirección;Tipo;Ref;Metros\nCarrer Fals 1;Piso;R1;95\nCarrer Fals 4;Piso;R4;70\n');
+  cierto(await p.locator('.trae-sin-ref').count() === 0, 'dice que no hay referencias y sí las hay');
   cierto(await cifras() === '1 1', 'el que ya estaba no se cuenta como cambio');
   await p.locator('.piedra-accion .boton-principal').click();
   await p.waitForFunction(() => location.hash === '#pisos');
   const suyo = (await pideA(p, 'pisos')).pisos.find((x) => x.nombre === 'Carrer Fals 1');
   cierto(suyo?.rasgos.metros === 95 && await cuantos() === antes + 3, 'no cambia el que ya estaba');
+  // «Casa» en el fichero es el mismo botón que «casa» en la app: no sale otro.
+  await va(`alta-${(await pideA(p, 'pisos')).pisos.find((x) => x.nombre === 'Carrer Fals 2').id}`);
+  cierto(await p.locator('.alta-tipos [role=radio]').count() === 6 && (await p.locator('.alta-tipos [aria-checked=true]').innerText()).trim() === T('tipo.casa'), 'el tipo que trae un fichero sale como un botón de más');
+  // Sin referencias no hay cómo saber que es el mismo: se dice antes de guardar.
+  await va('fichero');
+  await mete('Dirección;Tipo\nCarrer Fals 5;Piso\n');
+  cierto((await p.locator('.trae-sin-ref').innerText()) === T('fichero.sin_ref') && await cifras() === '1 0', 'no avisa de que sin referencias saldrán repetidos');
+  await seToca(p, cierto, 'un fichero sin referencias');
   await ctx.close();
 });
 

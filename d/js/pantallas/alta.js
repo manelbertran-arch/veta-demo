@@ -16,13 +16,16 @@ const TIENE = [['terraza', 'terraza'], ['ascensor', 'ascensor'], ['luz', 'hoy']]
 const PREGUNTA = { local: ['metros', 'luz'], parking: ['metros', 'ascensor'], terreno: ['metros'] };
 const toca = (tipo, que) => (PREGUNTA[tipo] || ['hab', 'metros', 'terraza', 'ascensor', 'luz']).includes(que);
 const VACIO = { direccion: '', tipo: null, hab: null, metros: null, terraza: null, ascensor: null, luz: null };
+const llano = (x) => x.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Un fichero trae «Piso» o «Atico»: es el mismo botón, no otro. */
+const elTipo = (x) => TIPOS.find(([v]) => llano(v) === llano(x || ''))?.[0] ?? x;
 const ruta = (id) => `pisos/${encodeURIComponent(id)}`;
 const mide = (m) => m === null || (m >= 5 && m <= 20000);
 
 let borrador = null; // salir a mirar algo no tira lo que ya había puesto
 alOlvidar.add(() => { borrador = null; });
 
-export const retiraPiso = (id, nombre) => quita({ id, texto: t('alta.retirado', { piso: nombre }), manda: () => pide('POST', `${ruta(id)}/retirar`).catch((e) => { throw e.codigo === 'conflicto' && !e.motivo ? Object.assign(e, { motivo: 'con_operacion' }) : e; }) });
+export const retiraPiso = (id, nombre) => quita({ id, texto: t('alta.retirado', { piso: nombre }), manda: () => pide('POST', `${ruta(id)}/retirar`), de: 'retirar' });
 
 export function PisoNuevo({ id }) {
   const x = usaDatos(id ? ruta(id) : null);
@@ -31,7 +34,7 @@ export function PisoNuevo({ id }) {
 }
 
 function Hoja({ p }) {
-  const antes = p ? { ...VACIO, ...p.rasgos, direccion: p.direccion || '', tipo: p.tipo } : VACIO;
+  const antes = p ? { ...VACIO, ...p.rasgos, direccion: p.direccion || '', tipo: elTipo(p.tipo) } : VACIO;
   const sinCalle = p && !p.direccion; // el servidor no la ha dicho: se enseña el nombre y no se toca, que no es lo mismo
   const [f, ponF] = useState(p ? antes : borrador?.f || VACIO);
   const [fotos, ponFotos] = useState(p ? [] : borrador?.fotos || []);
@@ -87,5 +90,5 @@ function Hoja({ p }) {
       ${TIENE.some(([k]) => toca(f.tipo, k)) && html`<div class="alta-tiene" role="group" aria-label=${t('alta.tiene')}>${TIENE.filter(([k]) => toca(f.tipo, k)).map(([k, icono]) => html`<button type="button" key=${k} aria-pressed=${!!f[k]} onClick=${() => pon({ [k]: f[k] ? null : true })}><${Icono} de=${icono} tam="30" /><span>${t(`piso.${k}`)}</span></button>`)}</div>`}
     </div>`}
     <div class="piedra-accion"><${Boton} tipo=${falta ? 'linea' : 'principal'} ancho disabled=${guarda} onClick=${acaba}>${t(falta || (p ? 'alta.guardar_cambios' : 'alta.guardar'))}<//></div>
-    ${p ? html`<button type="button" class="enlace alta-aparte alta-retira" onClick=${() => { if (p.operacion) return avisa(t('error.con_operacion'), { segundos: 5 }); retiraPiso(p.id, p.nombre); return sustituye('pisos'); }}>${t('alta.retirar')}</button>` : html`<button type="button" class="enlace alta-aparte" onClick=${() => ve('fichero')}>${t('fichero.titulo')}</button>`}</div>`;
+    ${p ? html`<button type="button" class="enlace alta-aparte alta-retira" onClick=${() => { if (p.operacion) return avisa(t('error.retirar.operacion_abierta'), { segundos: 5 }); retiraPiso(p.id, p.nombre); return sustituye('pisos'); }}>${t('alta.retirar')}</button>` : html`<button type="button" class="enlace alta-aparte" onClick=${() => ve('fichero')}>${t('fichero.titulo')}</button>`}</div>`;
 }

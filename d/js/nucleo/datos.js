@@ -213,12 +213,12 @@ export async function anade({ texto, manda, deshace, alDeshacer }) {
 /** Lo que se quita con margen no se ve mientras se decide, ni vuelve a asomar si llega una lectura por medio. */
 const fuera = new Set();
 export const quedan = (xs, id = (x) => x.id) => (xs || []).filter((x) => !fuera.has(id(x)));
-export const quita = ({ id, texto, manda, alDeshacer }) => gesto({ texto, manda, alHacer: () => { fuera.add(id); suena(); }, alDeshacer: () => { fuera.delete(id); suena(); alDeshacer?.(); } });
+export const quita = ({ id, texto, manda, alDeshacer, de }) => gesto({ texto, manda, de, alHacer: () => { fuera.add(id); suena(); }, alDeshacer: () => { fuera.delete(id); suena(); alDeshacer?.(); } });
 
 /** Un gesto que cierra algo. Se ve hecho al momento y siempre se puede deshacer.
  *  En la demostración se aplica ya y deshacer vuelve a la foto de antes; con el servidor real se manda
- *  cuando pasa el margen, porque una orden enviada no se puede recoger. */
-export function gesto({ texto, manda, alHacer, alDeshacer }) {
+ *  cuando pasa el margen, porque una orden enviada no se puede recoger. `de` elige la frase si el servidor dice que no. */
+export function gesto({ texto, manda, alHacer, alDeshacer, de }) {
   toque();
   alHacer?.();
   if (demo) {
@@ -231,7 +231,7 @@ export function gesto({ texto, manda, alHacer, alDeshacer }) {
     hazConMargen({ texto, deshacer: vuelta });
     manda().then(() => refresca()).catch((e) => {
       vuelta();
-      avisa(porQue(e), { tono: 'mal' });
+      avisa(porQue(e, de), { tono: 'mal' });
     });
     refresca();
     return;
@@ -241,7 +241,7 @@ export function gesto({ texto, manda, alHacer, alDeshacer }) {
     hacer: () => manda().then(() => refresca()).catch((e) => {
       alDeshacer?.();
       refresca();
-      avisa(porQue(e), { tono: 'mal' });
+      avisa(porQue(e, de), { tono: 'mal' });
     }),
     deshacer: alDeshacer,
   });

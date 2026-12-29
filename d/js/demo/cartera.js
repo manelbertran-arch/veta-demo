@@ -117,13 +117,13 @@ export function rutasCartera({ m, suyos, falla }) {
     ['GET', 'pisos', () => ({ pisos: c().pisos.filter((p) => !p.retirado).map((p) => ficha(p)).sort((a, b) => (a.visita || '9').localeCompare(b.visita || '9')) })],
     ['GET', 'pisos/:id', ({ id }) => {
       const p = elPiso(id);
-      return { ...ficha(p, true), fotos: p.fotos, visitas: suyas(id).sort(porFecha).map(conPiso), operacion: c().operaciones.filter((o) => o.piso === id).map(conPiso).sort((a, b) => b.paso - a.paso)[0] ?? null };
+      return { ...ficha(p, true), uniones_sin_frase: 0, fotos: p.fotos, visitas: suyas(id).sort(porFecha).map(conPiso), operacion: c().operaciones.filter((o) => o.piso === id).map(conPiso).sort((a, b) => b.paso - a.paso)[0] ?? null };
     }],
     ['POST', 'pisos', (_, x) => ficha(crea(x))],
     ['PATCH', 'pisos/:id', ({ id }, x) => { const p = elPiso(id); pon(p, x); return ficha(p); }],
     ['POST', 'pisos/:id/retirar', ({ id }) => {
       const p = elPiso(id);
-      if (c().operaciones.some((o) => o.piso === id)) throw falla('conflicto', 'Este piso tiene una operación abierta: ciérrala antes de retirarlo.');
+      if (c().operaciones.some((o) => o.piso === id)) throw falla('conflicto', 'Este piso tiene una operación abierta: ciérrala antes de retirarlo.', 'operacion_abierta');
       p.retirado = true;
       return ficha(p);
     }],
@@ -192,7 +192,9 @@ export function rutasCartera({ m, suyos, falla }) {
 
     ['GET', 'operaciones', (_, __, s) => (s.sesion?.yo.papel === 'direccion' ? c().oficina : { operaciones: c().operaciones.map(conPiso) })],
     ['POST', 'operaciones', (_, x) => {
-      elPiso(x.piso);
+      const p = elPiso(x.piso);
+      if (!p.uniones.some((u) => u.cliente === x.cliente && u.papel === (x.tipo === 'venta' ? 'vende' : 'pregunta'))) throw falla('conflicto', '', 'sin_union');
+      if (c().operaciones.some((o) => o.piso === x.piso && o.cliente === x.cliente && o.tipo === x.tipo)) throw falla('conflicto', '', 'ya_abierta');
       const o = { id: nuevo('o'), cliente: x.cliente, piso: x.piso, tipo: x.tipo, paso: 1, sigue: null, version: 1, pasos: [] };
       c().operaciones.unshift(o);
       return conPiso(o);
@@ -200,7 +202,7 @@ export function rutasCartera({ m, suyos, falla }) {
     // El paso solo se mueve aquí, y cada movimiento queda escrito con el día que dice ella.
     ['POST', 'operaciones/:id/paso', ({ id }, { de, a, dia, sigue = null, version }) => {
       const o = una(c().operaciones, id);
-      if (o.paso !== de) throw falla('conflicto', '', 'operacion_cambiada');
+      if (o.paso !== de) throw falla('conflicto', '', 'paso_cambiado');
       alDia(o, version, 'operacion_cambiada');
       Object.assign(o, { paso: a, sigue, version: version + 1 });
       o.pasos.push({ de, a, dia });

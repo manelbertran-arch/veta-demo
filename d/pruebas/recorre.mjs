@@ -46,6 +46,9 @@ for (const [k, v] of Object.entries(mientras)) cierto(textos[k] && v.length === 
 for (const x of CAPACIDADES) cierto(x.que.length === 3 && x.que.every(Boolean) && (x.estado !== 'construir' || x.falta?.filter(Boolean).length === 3), `la capacidad ${x.id} está coja`);
 // Del ensayo solo hay lo que la orden ha visto ya en marcha: ni callada ni «lo que habría hecho».
 for (const [k, v] of Object.entries(textos)) if (k.startsWith('ensayo.')) cierto(!/silencio|silenci\b|quietly|habría|hauria|would have/i.test(v.join(' ')), `la frase ${k} promete un ensayo que no hay`);
+// Los pisos tienen su propia hoja de estilo. El día que se enciendan, la página conectada la tiene que pedir: sin ella salen sin forma.
+if (CAPACIDADES.some((x) => ['pisos', 'agenda', 'operaciones', 'operaciones_oficina'].includes(x.id) && x.estado === 'funciona'))
+  cierto(readFileSync(new URL('../funcional/index.html', import.meta.url), 'utf8').includes('css/fotos.css'), 'la cartera está encendida y la página conectada no pide css/fotos.css');
 bien(`${usadas.size} frases usadas, ${Object.keys(textos).length} escritas, en tres idiomas`);
 
 // ── 2. Lo que se mira en cada pantalla ──────────────────────────────────────────────────────
@@ -413,6 +416,11 @@ if (toca('red')) await sinCaer('la orden parada', async () => {
   }
   bien('un mensaje de una orden parada no sale: se cambia, se descarta o consta que ya se envió');
 });
+/** Enciende los pisos, las visitas y las operaciones antes de tiempo, con su hoja de estilo: la página conectada aún no la pide. */
+async function enciendeCartera(ctx) {
+  await ctx.route('**/js/nucleo/capacidades.js', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/(c\('(?:pisos|agenda|operaciones)', 'clientes', )'construir'/g, "$1'funciona'") }); });
+  await ctx.route((x) => x.pathname.endsWith('/funcional/'), async (r) => { const res = await r.fetch(), hoy = await res.text(); await r.fulfill({ response: res, body: hoy.includes('fotos.css') ? hoy : hoy.replace(/(<link rel="stylesheet" href="[^"]*)pantallas\.css">/, '$&$1fotos.css">') }); });
+}
 // La cartera con la forma del servidor (pisos, fotos con sesión, agenda, operaciones): lo que no sabe llega vacío.
 if (toca('red')) await sinCaer('la cartera', async () => {
   const donde = 'la cartera', FOTO = await readFile(new URL('../assets/pisos/gracia.webp', import.meta.url));
@@ -430,7 +438,7 @@ if (toca('red')) await sinCaer('la cartera', async () => {
   const venta = () => ({ id: 'o1', cliente: cliente().cliente, nombre: cliente().nombre, tipo: 'venta', paso: 4, piso: corto(1, 'f+1'), sigue: null, version: 2 });
   const DA = {
     pisos: () => ({ pisos: vacia ? [] : lista() }),
-    'pisos/p%2F1': () => ({ ...lista()[0], interesa: [{ cliente: 'x', nombre: null, cita: null }], visitas: [cita('v1', dentro(1), 1)], operacion: venta(), fotos: ['f+1'], uniones_sin_frase: 1 }),
+    'pisos/p%2F1': () => ({ ...lista()[0], interesa: [{ cliente: 'x', nombre: null, union: 'ux', cita: { texto: null, oculta: true, fecha: dentro(-3), mensaje: 'm', chat: 'c' } }], visitas: [cita('v1', dentro(1), 1)], operacion: venta(), fotos: ['f+1'], uniones_sin_frase: 1 }),
     'pisos/p%2F1/propuestas': () => [],
     agenda: () => ({ visitas: vacia ? [] : [cita('v1', dentro(1), 1), cita('v2', null, 5)], sin_contar: vacia ? [] : [cita('v3', dentro(-1), 6)] }),
     operaciones: () => ({ operaciones: vacia ? [] : [venta()] }),
@@ -444,19 +452,23 @@ if (toca('red')) await sinCaer('la cartera', async () => {
   };
   const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
   // Las tres se encienden a la vez: aquí se encienden antes de tiempo para verlas con datos de verdad.
-  await ctx.route('**/js/nucleo/capacidades.js', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/(c\('(?:pisos|agenda|operaciones)', 'clientes', )'construir'/g, "$1'funciona'") }); });
+  await enciendeCartera(ctx);
   await p.reload();
   await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien');
   const lee = async (hash) => { await p.evaluate((h) => { location.hash = h; }, `#${hash}`); await quieta(p); await p.waitForTimeout(150); return p.locator('#contenido').innerText(); };
   // Con la máquina ocupada una foto tarda más en llegar: se espera a que estén, no un rato fijo.
   const conBlob = () => p.waitForFunction(() => { const xs = [...document.querySelectorAll('#contenido .foto img')]; return xs.length > 0 && xs.every((x) => x.src.startsWith('blob:') && x.naturalWidth > 0); }).then(() => true, () => false);
+  const sinLlegar = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('#contenido .foto img')].map((x, i) => [i, x.naturalWidth, Math.round(x.getBoundingClientRect().top)]).filter((x) => !x[1])));
   for (const x of ['hoy', 'pisos', 'visitas', 'operaciones', 'piso-p%2F1', `cliente-${encodeURIComponent(cliente().cliente)}`, 'clientes']) {
     const texto = await lee(x);
     cierto(!/sin_fotos|null|undefined|\[object/.test(texto), `${donde}: en #${x} se lee un código`);
     cierto(!/·\s*(\n|$)/.test(texto), `${donde}: en #${x} queda un punto suelto`);
-    cierto(await p.locator('#contenido .foto').count() > 0 && await conBlob(), `${donde}: en #${x} no salen las fotos de verdad`);
+    cierto(await p.locator('#contenido .foto').count() > 0 && await conBlob(), `${donde}: en #${x} no salen las fotos de verdad: ${await sinLlegar()}`);
   }
-  let texto = await lee('pisos');
+  let texto = await lee('piso-p%2F1');
+  cierto(texto.includes(textos['une.sin_mensaje_1'][0]), `${donde}: no dice que falta una persona porque su mensaje ya no está`);
+  cierto(texto.includes(textos['cita.oculta'][0]) && await p.locator('.une-separa').count() === 1, `${donde}: una frase que no se puede leer no se dice, o no deja separar`);
+  texto = await lee('pisos');
   for (const x of ['piso.sin_fotos', 'visitas.falta_dia']) cierto(texto.includes(textos[x][0]), `${donde}: en #pisos falta «${textos[x][0]}»`);
   cierto(texto.includes('Falta la nota simple'), `${donde}: no dice lo que ella escribió que falta`);
   const pintados = await p.locator('.mosaico .piso').count();
@@ -478,7 +490,7 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   const donde = 'meter en la cartera', FOTO = await readFile(new URL('../assets/pisos/gracia.webp', import.meta.url));
   reinicia();
   let sesion = null, fallo = null;
-  const llegan = [], ids = () => atiende('GET', 'clientes', null, { idioma: 'es', sesion }).clientes;
+  const unidas = new Set(), llegan = [], ids = () => atiende('GET', 'clientes', null, { idioma: 'es', sesion }).clientes;
   const corto = (x) => ({ id: x.id, nombre: x.nombre, tipo: x.tipo, zona: null, foto: x.fotos[0] ?? null });
   const pisos = [{ id: 'p1', nombre: 'Calle Ficticia 1', tipo: 'piso', fotos: ['f1'], de: null, interesa: [], rasgos: { hab: 3, metros: 80, terraza: null, ascensor: null, luz: null } }];
   const enTero = (x) => ({ ...corto(x), rasgos: x.rasgos, estado: x.fotos.length ? null : 'sin_fotos', visita: null, de: x.de, interesa: x.interesa });
@@ -491,12 +503,14 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   const HACE = [
     ['POST', /^pisos$/, ['direccion', 'tipo'], DATOS, (x) => { const n = { id: `p${pisos.length + 1}`, nombre: x.direccion, tipo: x.tipo, fotos: [], de: null, interesa: [], rasgos: rasgos(x) }; pisos.push(n); return enTero(n); }],
     ['PATCH', /^pisos\/(\w+)$/, [], [...DATOS, 'direccion', 'tipo', 'lleva'], (x, [id]) => { const n = pisos.find((y) => y.id === id); for (const k of ['hab', 'metros', 'terraza', 'ascensor', 'luz']) if (k in x) n.rasgos[k] = x[k]; return enTero(n); }],
-    ['POST', /^pisos\/(\w+)\/uniones$/, ['cliente', 'mensaje', 'papel'], [], (x, [id]) => { const u = { union: 'u1', papel: x.papel, cliente: x.cliente, nombre: 'Berta Ficticia', cita: { chat: 'c', mensaje: x.mensaje, texto: 'Es mi piso.', fecha: '2026-12-01T10:00:00Z' } }; pisos.find((y) => y.id === id).de = u; return u; }],
+    ['POST', /^pisos\/(\w+)\/uniones$/, ['cliente', 'mensaje', 'papel'], [], (x, [id]) => { unidas.add(`${x.cliente} ${x.papel}`); const u = { union: 'u1', papel: x.papel, cliente: x.cliente, nombre: 'Berta Ficticia', cita: { chat: 'c', mensaje: x.mensaje, texto: 'Es mi piso.', fecha: '2026-12-01T10:00:00Z' } }; const suyo = pisos.find((y) => y.id === id); if (x.papel === 'vende') suyo.de = u; else suyo.interesa = [...suyo.interesa, u]; return u; }],
     ['DELETE', /^pisos\/(\w+)\/uniones\/(\w+)$/, null, null, (_, [id]) => { pisos.find((y) => y.id === id).de = null; return { estado: 'separada' }; }],
     ['POST', /^agenda$/, ['cliente', 'piso', 'dia', 'hora'], ['con', 'mensaje'], (x) => { const v = { id: 'v1', cliente: x.cliente, nombre: ids()[0].nombre, piso: corto(pisos[0]), fecha: x.dia && `${x.dia}T${x.hora}:00+01:00`, con: null, version: 1 }; visitas.push(v); return v; }],
-    ['PATCH', /^agenda\/(\w+)$/, ['version', 'dia', 'hora'], ['con'], (x) => { const v = visitas[0]; if (x.version !== v.version) return no('conflicto', 'cita_cambiada'); Object.assign(v, { fecha: x.dia && `${x.dia}T${x.hora}:00+01:00`, version: v.version + 1 }); return v; }],
+    ['PATCH', /^agenda\/(\w+)$/, ['version', 'dia', 'hora'], [], (x) => { const v = visitas[0]; if (x.version !== v.version) return no('conflicto', 'cita_cambiada'); Object.assign(v, { fecha: x.dia && `${x.dia}T${x.hora}:00+01:00`, version: v.version + 1 }); return v; }],
     ['POST', /^agenda\/(\w+)\/anular$/, ['version'], [], (x) => (x.version === visitas[0].version ? visitas.pop() : no('conflicto', 'cita_cambiada'))],
-    ['POST', /^operaciones\/(\w+)\/paso$/, ['de', 'a', 'dia', 'version'], ['mensaje', 'sigue'], (x) => { if (x.version !== op.version) return no('conflicto', null); Object.assign(op, { paso: x.a, sigue: x.sigue, version: op.version + 1 }); return operacion(); }],
+    ['POST', /^pisos\/(\w+)\/retirar$/, null, null, () => ({})],
+    ['POST', /^operaciones$/, ['cliente', 'piso', 'tipo'], ['paso', 'sigue'], (x) => (unidas.has(`${x.cliente} ${x.tipo === 'venta' ? 'vende' : 'pregunta'}`) ? operacion() : no('conflicto', 'sin_union'))],
+    ['POST', /^operaciones\/(\w+)\/paso$/, ['de', 'a', 'dia', 'version'], ['mensaje', 'sigue'], (x) => { if (x.version !== op.version) return no('conflicto', 'operacion_cambiada'); Object.assign(op, { paso: x.a, sigue: x.sigue, version: op.version + 1 }); return operacion(); }],
   ];
   const LEE = {
     pisos: () => ({ pisos: pisos.map(enTero) }), agenda: () => ({ visitas, sin_contar: [] }), operaciones: () => ({ operaciones: [operacion()] }),
@@ -513,7 +527,7 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
       llegan.push({ que: `${metodo} ${camino}`, cuerpo, campo: trozos && /name="(\w+)"/.exec(q.postDataBuffer().toString('latin1'))?.[1], clase: trozos && /Content-Type: (\S+)/i.exec(q.postDataBuffer().toString('latin1'))?.[1], llave: q.headers().authorization });
       if (fallo) { const f = fallo; fallo = null; return ruta.fulfill(f); }
       if (/\/fotos$/.test(camino)) { const x = pisos.find((y) => camino.startsWith(`pisos/${y.id}/`)); x.fotos.push(`f${x.id}${x.fotos.length}`); return ok({ id: x.fotos.at(-1) }); }
-      if (camino.startsWith('pisos/fichero')) return ok({ nuevos: 2, actualizados: 1, errores: [] });
+      if (camino.startsWith('pisos/fichero')) return ok({ nuevos: 2, actualizados: 1, errores: [], avisos: [{ linea: 2, codigo: 'de_mas' }] });
       const [, molde, debe, puede, hace] = HACE.find(([m, r]) => m === metodo && r.test(camino)) || [];
       if (!hace) { mal(`${donde}: pide ${metodo} ${camino}, que no existe`); return ok(no('no_existe', null, 404)); }
       const claves = Object.keys(cuerpo || {});
@@ -524,7 +538,7 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   };
   const { p, ctx } = await abre({ base: 'funcional/?api', papel: 'agente', tema: 'light', tamano: TAMANOS[0], donde, api });
   p.removeAllListeners('console'); // el navegador apunta como error cada 409 que aquí se provoca
-  await ctx.route('**/js/nucleo/capacidades.js', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/(c\('(?:pisos|agenda|operaciones)', 'clientes', )'construir'/g, "$1'funciona'") }); });
+  await enciendeCartera(ctx);
   await p.reload();
   await p.fill('#correo', 'laura@ejemplo.test'); await p.fill('#contrasena', 'x'); await p.click('.acceso .boton-principal'); await p.waitForSelector('.piedra-quien');
   const ve = async (x) => { await p.evaluate((h) => { location.hash = h; }, `#${x}`); await quieta(p); await p.waitForTimeout(100); };
@@ -584,10 +598,43 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   await dice('error.operacion_cambiada');
   cierto(await p.locator('.operacion').count() === 1 && op.paso === 2, `${donde}: enseña movida una operación que no se ha movido`);
 
-  // Un fichero va entero las dos veces: para mirarlo y para guardarlo.
+  // Empezar una operación: a quien no está en el piso se le pide su frase, se le pone con ella y se sigue.
+  await p.waitForSelector('.aviso', { state: 'detached' });
+  await ve('empieza'); await p.locator('.cara').first().click(); await p.locator('.elige-pisos .piso').first().click();
+  await p.locator('.empieza-tipo [role=radio]').nth(1).click(); await p.locator('.une-frase').first().click(); await p.locator('.piedra-accion .boton-principal').click();
+  const suya = (await espera('POST pisos/p1/uniones', 2)).cuerpo;
+  cierto(suya.papel === 'pregunta' && suya.cliente === ids()[0].cliente && !!suya.mensaje, `${donde}: la une con ${JSON.stringify(suya)}`);
+  igual((await espera('POST operaciones')).cuerpo, { cliente: ids()[0].cliente, piso: 'p1', tipo: 'compra' }, 'empezar una operación'); await dice('operaciones.empezada');
+  // Si la lista decía que sí estaba y el servidor dice que no, no se queda atascada: le pide la frase.
+  unidas.clear(); await p.waitForFunction(() => location.hash === '#operaciones'); await quieta(p);
+  await ve('empieza'); await p.locator('.cara').first().click(); await p.locator('.elige-pisos .piso').first().click(); await p.locator('.empieza-tipo [role=radio]').nth(1).click(); await p.locator('.piedra-accion .boton-principal').click();
+  await espera('POST operaciones', 2); await p.waitForSelector('.une-frase'); await dice('error.sin_union');
+  await p.locator('.une-frase').first().click(); await p.locator('.piedra-accion .boton-principal').click(); await espera('POST operaciones', 3); await p.waitForFunction(() => location.hash === '#operaciones');
+
+  // Retirar: por qué no se puede lo dice el servidor, y no se confunde con lo de deshacer.
+  for (const [i, motivo] of ['operacion_abierta', 'no_se_puede'].entries()) {
+    await ve('alta-p1'); await p.locator('.alta-retira').click();
+    fallo = no('conflicto', motivo); await espera('POST pisos/p1/retirar', i + 1);
+    await p.waitForFunction((x) => document.querySelector('.aviso')?.innerText.includes(x), textos[`error.retirar.${motivo}`][0]).catch(() => mal(`${donde}: al no poder retirar (${motivo}) no dice por qué`));
+    await p.waitForSelector('.aviso', { state: 'detached' });
+  }
+
+  // Un fichero va entero las dos veces: para mirarlo y para guardarlo. Lo que está mal se dice por su código; si no lo conozco, con la frase que venga.
+  const CSV = { name: 'pisos.csv', mimeType: 'text/csv', buffer: Buffer.from('Dirección;Tipo\nCalle Ficticia 9;Piso\n') };
+  await ve('fichero');
+  fallo = { json: { nuevos: 0, actualizados: 0, errores: [{ linea: 2, columna: 'precio', motivo: 'Frase del servidor uno.', codigo: 'precio_fuera' }, { linea: 3, columna: 'ref', motivo: 'Frase del servidor dos.', codigo: 'uno_nuevo' }] } };
+  await p.setInputFiles('.de-fichero', CSV); await p.waitForSelector('.trae-lineas');
+  const lineas = await p.locator('.trae-lineas li').allInnerTexts();
+  cierto(lineas[0].includes(textos['fichero.mal.precio_fuera'][0]) && !lineas[0].includes('servidor') && lineas[1].includes('Frase del servidor dos.'), `${donde}: lo que está mal en el fichero no se dice por su código: ${JSON.stringify(lineas)}`);
+  for (const [motivo, frase] of [['falta_columna', textos['fichero.mal.falta_columna'][0]], ['otro_nuevo', 'No.']]) {
+    fallo = no('datos_mal', motivo, 422); await p.setInputFiles('.de-fichero', CSV);
+    await p.waitForFunction((x) => document.querySelector('.trae-mal')?.innerText === x, frase, { timeout: 5000 }).catch(() => mal(`${donde}: un fichero que no se lee (${motivo}) no dice «${frase}»`));
+  }
+  const antes = llegan.filter((x) => x.que === 'POST pisos/fichero/leer').length;
   await ve('fichero'); cierto(!await p.locator('.alta-aparte').count(), `${donde}: enseña el ejemplo con el servidor de verdad`);
-  await p.setInputFiles('.de-fichero', { name: 'pisos.csv', mimeType: 'text/csv', buffer: Buffer.from('Dirección;Tipo\nCalle Ficticia 9;Piso\n') });
-  igual((await espera('POST pisos/fichero/leer')).campo, 'fichero', 'el fichero'); await p.waitForSelector('.trae-cifras');
+  await p.setInputFiles('.de-fichero', CSV);
+  igual((await espera('POST pisos/fichero/leer', antes + 1)).campo, 'fichero', 'el fichero'); await p.waitForSelector('.trae-cifras');
+  cierto(await p.locator('.trae-sin-ref').count() === 1, `${donde}: no dice que sin referencias saldrán repetidos`);
   cierto(!ultima('POST pisos/fichero'), `${donde}: guarda el fichero sin preguntar`);
   await p.locator('.piedra-accion .boton-principal').click(); igual((await espera('POST pisos/fichero')).campo, 'fichero', 'guardar el fichero');
   await ctx.close();

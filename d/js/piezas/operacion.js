@@ -14,10 +14,7 @@ export const alDia = (o) => (o && movidas.get(o.id)?.version === o.version ? { .
 
 const mueve = (o, a, dia, sigue) => gesto({
   texto: t('mueve.hecho', { paso: t(`camino.${a}`) }),
-  manda: () => pide('POST', `operaciones/${encodeURIComponent(o.id)}/paso`, { de: o.paso, a, dia, sigue, version: o.version }).catch((e) => {
-    if (e.codigo === 'conflicto' && !e.motivo) e.motivo = 'operacion_cambiada';
-    throw e;
-  }),
+  manda: () => pide('POST', `operaciones/${encodeURIComponent(o.id)}/paso`, { de: o.paso, a, dia, sigue, version: o.version }),
   alHacer: () => { movidas.set(o.id, { version: o.version, paso: a, sigue }); repinta(); },
   alDeshacer: () => { movidas.delete(o.id); repinta(); },
 });

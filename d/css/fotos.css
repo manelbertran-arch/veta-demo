@@ -45,7 +45,7 @@ button:active>.foto img{transform:scale(1.03)}
 /* El alto sale de la foto, pero con la letra grande manda lo escrito. */
 .visita-foto .foto::before{content:"";grid-area:1/1;aspect-ratio:16/9}
 .visita-foto .foto img{position:absolute;inset:0}
-.visita-foto .foto-pie{position:relative;grid-area:1/1;align-self:end}
+.visita-foto .foto-pie{position:relative;grid-area:1/1;place-self:end stretch}
 .visita-foto .foto-sin>.icono{position:absolute;top:18px;right:18px}
 .visita-grande .foto::before{aspect-ratio:5/4}
 .visita-hora{display:block;font:600 2.3529rem/1 var(--titular);letter-spacing:-.03em;margin-bottom:7px}
@@ -292,6 +292,8 @@ button:active>.foto img{transform:scale(1.03)}
 .une-nadie{color:var(--tinta-2)}
 .une-frases{display:grid;gap:12px}
 .une-frase{display:block;width:100%;text-align:left}
+.une-frase[aria-pressed=true] .cita{background:var(--accion);color:var(--accion-tinta)}
+.une-frase[aria-pressed=true] .cita small{color:inherit}
 .hoja-visita .busca{margin:8px 0 16px}
 @media (max-width:979px){.une-ya,.une-propuesta{align-items:start}.une-ya .une-separa,.une-propuesta i{margin-top:8px}.une-sola{align-items:center}.une-sola .une-separa{margin:0}}
 
