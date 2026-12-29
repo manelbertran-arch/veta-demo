@@ -32,8 +32,8 @@ export function tn(clave, n, datos) {
   return t(`${clave}_${sufijo}`, { n, N: enLetra(n), m: enLetra(n).toLowerCase(), M: mayus(enMasculino(n)), ...datos });
 }
 /** Por qué ha fallado, en el idioma de la persona. El mensaje del servidor es castellano: solo vale como último recurso. */
-export function porQue(e) {
-  for (const k of [e?.motivo, e?.codigo]) if (k && hay(`error.${k}`)) return t(k === 'sin_red' ? 'error.sin_red.nota' : `error.${k}`);
+export function porQue(e, de) {
+  for (const k of [de && e?.motivo && `${de}.${e.motivo}`, e?.motivo, e?.codigo]) if (k && hay(`error.${k}`)) return t(k === 'sin_red' ? 'error.sin_red.nota' : `error.${k}`);
   return (estado.idioma === 'es' && e?.message) || t('error.nota');
 }
 /** Lo que alguien escribió llega entre « » para que no se confunda; la burbuja ya lo dice. */
@@ -83,6 +83,9 @@ export function dia(iso) {
   if (n < 0 && n > -7) return t('fecha.pasado', { dia: fmt({ weekday: 'long' }).format(d) });
   return fechaCorta(iso);
 }
+/** El día que se lee en el calendario de Madrid, «2026-12-31»: el de una fecha o el que cae a n días de hoy. */
+export const claveDe = (iso) => diaClave(new Date(iso));
+export const claveEn = (n) => new Date(aUTC(diaClave(new Date())) + n * 86400000).toISOString().slice(0, 10);
 /** El día n desde hoy para la tira de la agenda: [«sáb», «26», «sábado, 26 de diciembre»]. */
 export function diaDeTira(n) {
   const d = new Date(aUTC(diaClave(new Date())) + n * 86400000 + 43200000);

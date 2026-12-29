@@ -2,6 +2,7 @@
 // Cada apartado se puede lanzar solo: `… diseno.mjs 1 4`.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { abreCasa } from './casa.mjs';
 import textos from '../js/idiomas/textos.js';
 
@@ -222,7 +223,7 @@ await apartado(6, 'con la letra al doble no se corta nada', async (cierto) => {
     const regla = await p.locator('.regla-fila button').first().count();
     if (regla) await p.locator('.regla-fila button').first().click();
     const conRegla = regla ? await p.evaluate(() => location.hash.slice(1)) : null;
-    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol'])].filter(Boolean)) {
+    for (const x of ['hoy', 'clientes', 'cliente-marta', 'veta', conRegla, 'cuenta', 'habla', ...(version === 'funcional' ? ['falta'] : ['pisos', 'visitas', 'operaciones', 'piso-sants', 'cliente-oriol', 'alta', 'alta-sants'])].filter(Boolean)) {
       await va(x);
       const malas = await p.evaluate(() => {
         const r = [];
@@ -510,6 +511,99 @@ await apartado(13, 'antes de guardar una orden pregunta entero lo que hará, con
   await va('cliente-marta');
   cierto(!!(await p.getByRole('button', { name: T('piedra.abrir') }).count()), 'frena un mensaje que no es de esa orden');
   await ctx.close();
+});
+
+// ── Meter pisos, visitas y operaciones ──────────────────────────────────────────────────────
+const FOTO = (x) => fileURLToPath(new URL(`../assets/pisos/${x}.webp`, import.meta.url));
+const hash = (p) => p.evaluate(() => location.hash);
+const pideA = (p, ruta) => p.evaluate(async (r) => (await import(`${location.origin}/js/nucleo/datos.js`)).pide('GET', r), ruta);
+/** Lo que se toca mide 44 px, lo que se lee 13, y nada se sale ni con la letra al doble. */
+const seToca = async (p, cierto, donde) => {
+  for (const letra of ['', '200%']) {
+    await p.evaluate((x) => { document.documentElement.style.fontSize = x; }, letra);
+    await p.waitForTimeout(120);
+    const malas = await p.evaluate(() => {
+      const r = [];
+      if (document.documentElement.scrollWidth > innerWidth) r.push(`desborda ${document.documentElement.scrollWidth - innerWidth} px`);
+      for (const e of document.querySelectorAll('main *, .hoja *')) {
+        if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.closest('.solo-lector, svg, [hidden]')) continue;
+        const c = e.getBoundingClientRect();
+        const quien = `«${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}»`;
+        if (e.matches('button, input') && (c.width < 43.9 || c.height < 43.9)) r.push(`${quien} mide ${Math.round(c.width)}×${Math.round(c.height)}`);
+        if ([...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12.95) r.push(`${quien} va a ${getComputedStyle(e).fontSize}`);
+        if (e.matches('h1, h2, button, strong, em, b, p') && !e.closest('.tira, .tramos, .galeria') && (c.right > innerWidth + 1 || c.left < -1)) r.push(`${quien} se sale`);
+        if (e.matches('h1, h2, button, strong, p') && !e.matches('.redondo') && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2) r.push(`${quien} no cabe`);
+      }
+      return r;
+    });
+    for (const m of malas) cierto(false, `${donde}${letra && ' al doble'}: ${m}`);
+  }
+  await p.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await p.waitForTimeout(80);
+};
+
+await apartado(14, 'un piso se mete con su foto, la dirección y dos toques; lo que no se toca no consta', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  await va('pisos');
+  const antes = await p.locator('.mosaico .piso').count();
+  await p.locator('.cabecera').getByRole('button', { name: T('pisos.anade') }).click();
+  await p.waitForSelector('.alta');
+  cierto(await p.locator('.alta-camara').isVisible(), 'no empieza por la foto');
+  cierto(await p.locator('.alta input[type=text]').count() === 1, 'pide escribir más de una cosa antes de saber qué es');
+  await p.setInputFiles('.de-galeria', [FOTO('gracia'), FOTO('sants')]);
+  await p.waitForSelector('.alta-tira .foto');
+  await p.locator('.piedra-accion .boton').click();
+  cierto(await p.evaluate(() => document.activeElement.id) === 'alta-calle', 'sin dirección, el botón no lleva a ponerla');
+  await p.fill('#alta-calle', 'Carrer Fictici 7');
+  await p.getByRole('radio', { name: T('tipo.atico') }).click();
+  await p.getByRole('button', { name: T('alta.mas') }).click();
+  await p.getByRole('button', { name: T('piso.terraza') }).click();
+  await p.getByRole('button', { name: T('piso.ascensor') }).click();
+  await p.getByRole('button', { name: T('piso.ascensor') }).click();
+  await seToca(p, cierto, 'piso nuevo');
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForSelector('.piso-pagina');
+  const id = (await hash(p)).slice(6);
+  await p.waitForFunction(async (x) => (await (await import(`${location.origin}/js/nucleo/datos.js`)).pide('GET', `pisos/${x}`)).fotos.length === 2, id);
+  const hecho = await pideA(p, `pisos/${id}`);
+  cierto(hecho.nombre === 'Carrer Fictici 7' && hecho.tipo === 'ático' && hecho.rasgos.hab === 1 && hecho.rasgos.terraza === true, `no guarda lo que se ha tocado: ${JSON.stringify(hecho.rasgos)}`);
+  cierto(hecho.rasgos.ascensor == null && hecho.rasgos.luz == null && hecho.rasgos.metros == null, 'lo que nadie ha dicho se guarda como un no');
+  await va('pisos');
+  cierto(await p.locator('.mosaico .piso').count() === antes + 1, 'el piso nuevo no sale en Pisos');
+  // Deshacer lo devuelve a la pantalla con todo puesto.
+  await va('alta');
+  await p.fill('#alta-calle', 'Carrer Fictici 9');
+  await p.getByRole('radio', { name: T('tipo.local'), exact: true }).click();
+  cierto(!(await p.getByRole('button', { name: T('piso.terraza') }).count()), 'a un local le pregunta por la terraza');
+  await p.locator('.piedra-accion .boton-principal').click();
+  await p.waitForSelector('.piso-pagina');
+  await p.locator('.aviso button').click();
+  await p.waitForSelector('.alta');
+  cierto(await p.inputValue('#alta-calle') === 'Carrer Fictici 9', 'al deshacer se pierde lo que había puesto');
+  await va('pisos');
+  cierto(await p.locator('.mosaico .piso').count() === antes + 1, 'deshacer no quita el piso');
+  // Una foto de móvil llega tumbada y enorme: sale derecha, pequeña y sin decir dónde se hizo.
+  const foto = await p.evaluate(async () => {
+    const lienzo = Object.assign(document.createElement('canvas'), { width: 3000, height: 1500 });
+    const c = lienzo.getContext('2d');
+    c.fillStyle = '#c00'; c.fillRect(0, 0, 1500, 1500); c.fillStyle = '#00c'; c.fillRect(1500, 0, 1500, 1500);
+    const jpg = new Uint8Array(await (await new Promise((r) => lienzo.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer());
+    const exif = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const { prepara } = await import(`${location.origin}/js/nucleo/fotos.js`);
+    const lista = await prepara(new File([jpg.slice(0, 2), new Uint8Array(exif), jpg.slice(2)], 'movil.jpg', { type: 'image/jpeg' }));
+    const img = await createImageBitmap(lista);
+    const mira = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+    mira.drawImage(img, 0, 0);
+    return { ancho: img.width, alto: img.height, arriba: [...mira.getImageData(img.width / 2, 40, 1, 1).data], tipo: lista.type, peso: lista.size, exif: new TextDecoder('latin1').decode(await lista.arrayBuffer()).includes('Exif') };
+  });
+  cierto(foto.alto > foto.ancho && foto.arriba[0] > 150 && foto.arriba[2] < 80, `la foto sale tumbada (${foto.ancho}×${foto.alto}, ${foto.arriba})`);
+  cierto(Math.max(foto.ancho, foto.alto) <= 2048 && foto.peso <= 3 * 1024 * 1024 && /webp|jpeg/.test(foto.tipo) && !foto.exif, `la foto no va lista para subir: ${JSON.stringify(foto)}`);
+  await ctx.close();
+  const d = await abre('', { papel: 'direccion', tamano: [390, 844] });
+  for (const x of ['alta', 'alta-sants']) { await d.va(x); cierto(!(await d.p.locator('.alta').count()), `dirección abre #${x}`); }
+  await d.va('operaciones');
+  cierto(!(await d.p.locator('.cabecera-mas').count()), 'dirección tiene el «+»');
+  await d.ctx.close();
 });
 
 await nav.close();

@@ -1,24 +1,27 @@
 // Pisos, visitas y operaciones: el mismo sitio mirado de tres maneras. Aquí manda la foto.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
 import { t, tn, dia, diaDeTira, diasHasta } from '../nucleo/texto.js';
-import { usaDatos } from '../nucleo/datos.js';
+import { usaDatos, quedan } from '../nucleo/datos.js';
 import { ve, usaEstado } from '../nucleo/estado.js';
 import { Icono } from '../nucleo/iconos.js';
-import { Cabecera, Cargando, Tropiezo, Vacio, Cita, Grupo, Avatar, Barra } from '../piezas/comunes.js';
+import { Cabecera, Cargando, Tropiezo, Vacio, Cita, Grupo, Avatar, Barra, Boton } from '../piezas/comunes.js';
 import { Foto, PisoFoto, PorTandas, VisitaFoto, OperacionFoto, CercaDeFirma, Camino, Pasos, TRAMOS, chapaDe } from '../piezas/pisos.js';
 
 const VISTAS = [['pisos', 'casa'], ['visitas', 'calendario'], ['operaciones', 'llave']];
-const Marco = ({ de, clase = '', children }) => html`<div class=${`pagina cartera ${clase}`}><${Cabecera} titulo=${t(`cartera.${de}`)} />
+/** Lo que se puede añadir en cada una: siempre con el mismo «+» y en el mismo sitio. */
+const ANADE = { pisos: () => ve('alta') };
+const Marco = ({ de, clase = '', children }) => html`<div class=${`pagina cartera ${clase}`}><${Cabecera} titulo=${t(`cartera.${de}`)} mas=${ANADE[de] && [t(`${de}.anade`), ANADE[de]]} />
   <nav class="tramos" aria-label=${t('cartera.titulo')}>${VISTAS.map(([v, icono]) => html`<button type="button" key=${v} aria-current=${v === de ? 'page' : null} onClick=${() => ve(v)}><${Icono} de=${icono} tam="19" /><span>${t(`cartera.${v}`)}</span></button>`)}</nav>
   ${children}</div>`;
 const mal = (x) => (x.cargando ? html`<${Cargando} filas="2" />` : !x.datos ? html`<${Tropiezo} ...${x} />` : null);
 
 /** Sin nada todavía: se dice qué va a salir aquí, con su dibujo y sin un cero. */
-const Nada = ({ de, icono }) => html`<div class="cartera-nada"><${Icono} de=${icono} tam="44" /><${Vacio} titulo=${t(`${de}.nada`)}><p>${t(`${de}.nada_que`)}</p><//></div>`;
+const Nada = ({ de, icono }) => html`<div class="cartera-nada"><${Icono} de=${icono} tam="44" /><${Vacio} titulo=${t(`${de}.nada`)}><p>${t(`${de}.nada_que`)}</p>${ANADE[de] && html`<${Boton} tipo="principal" icono="anade" onClick=${ANADE[de]}>${t(`${de}.anade`)}<//>`}<//></div>`;
 
 export function Pisos() {
   const x = usaDatos('pisos');
-  return html`<${Marco} de="pisos">${mal(x) || (x.datos.pisos.length ? html`<div class="mosaico"><${PorTandas} de=${x.datos.pisos}>${(p, i) => html`<${PisoFoto} key=${p.id} p=${p} pronto=${i < 3} clase=${i ? '' : 'piso-grande'} />`}<//></div>` : html`<${Nada} de="pisos" icono="casa" />`)}<//>`;
+  const pisos = quedan(x.datos?.pisos);
+  return html`<${Marco} de="pisos">${mal(x) || (pisos.length ? html`<div class="mosaico"><${PorTandas} de=${pisos}>${(p, i) => html`<${PisoFoto} key=${p.id} p=${p} pronto=${i < 3} clase=${i ? '' : 'piso-grande'} />`}<//></div>` : html`<${Nada} de="pisos" icono="casa" />`)}<//>`;
 }
 
 /** Catorce días que se tocan: el punto dice cuáles tienen visita. */
@@ -77,7 +80,7 @@ export function Operaciones() {
     })}`}<//>`;
 }
 
-const RASGOS = [['hab', 'cama', (n) => tn('piso.hab', n)], ['metros', 'plano', (n) => `${n} m²`], ['terraza', 'hoy', () => t('piso.terraza')], ['ascensor', 'ascensor', () => t('piso.ascensor')], ['luz', 'ojo', () => t('piso.luz')]];
+const RASGOS = [['hab', 'cama', (n) => tn('piso.hab', n)], ['metros', 'plano', (n) => `${n} m²`], ['terraza', 'terraza', () => t('piso.terraza')], ['ascensor', 'ascensor', () => t('piso.ascensor')], ['luz', 'hoy', () => t('piso.luz')]];
 export function Piso({ id }) {
   const x = usaDatos(`pisos/${encodeURIComponent(id)}`);
   if (!x.datos) return html`<div class="pagina"><${Barra} padre="pisos" />${mal(x)}</div>`;

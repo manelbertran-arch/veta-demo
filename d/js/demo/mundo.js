@@ -60,6 +60,8 @@ export function creaMundo() {
       [-19, '12:30', 'c', 'Nos encajaría algo así, pero con una habitación más.'],
       [-12, '17:30', 'c', 'Lo estoy pensando, ya te digo algo.'],
       [-12, '17:41', 'a', 'Claro, Núria. Aquí estoy.'],
+      [-11, '10:20', 'c', 'Oye, ¿el de la calle Verdi se podrá ver? Esa zona nos encanta.'],
+      [-11, '10:31', 'a', 'Aún no ha salido. En cuanto se pueda, os aviso los primeros.'],
     ],
     sergi: [
       [-6, '10:10', 'c', 'Hola, llamo por el piso de Sants. ¿Sigue disponible?'],
@@ -127,7 +129,6 @@ export function creaMundo() {
     }),
     pere: persona('pere', 'Pere Soler', 'pere', L('Vende con vosotros en Torrent de l’Olla', 'Ven amb vosaltres a Torrent de l’Olla', 'Selling with you on Torrent de l’Olla'), {
       necesita: L('Pregunta cómo va la venta', 'Pregunta com va la venda', 'Asking how the sale is going'),
-      piso: { nombre: 'Torrent de l’Olla', foto: 'gracia' },
       se: [{ texto: L('Quiere saber cada semana quién ha ido', 'Vol saber cada setmana qui hi ha anat', 'Wants a weekly update on visits'), cita: cita('pere', 3) }],
     }),
     jordi: persona('jordi', 'Jordi Ferrer', 'jordi', L('Ha visto el piso de Torrent de l’Olla', 'Ha vist el pis de Torrent de l’Olla', 'Has seen the flat on Torrent de l’Olla'), {

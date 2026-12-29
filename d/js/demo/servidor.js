@@ -2,16 +2,16 @@
 import { creaMundo, L } from './mundo.js';
 import { el } from './tiempo.js';
 import { leeDia, rutasRecados } from './recados.js';
+import { rutasCartera, pisoDe as pisoEn } from './cartera.js';
 import { sinRecuerdame } from '../nucleo/recado.js';
 import { intencion, interpreta, responde, acta, FAMILIAS, SI, NO, llano } from './entiende.js';
 
-// La cartera lleva funciones: va aparte, que el mundo se copia entero antes de cada gesto.
-const { cartera, ...nuevo } = creaMundo();
-let m = nuevo;
+let m = creaMundo();
 export const reinicia = () => {
-  const { cartera: _, ...otro } = creaMundo();
-  m = otro;
+  m = creaMundo();
 };
+/** Lo que se sube, abierto como lo leería un servidor: una foto queda en este aparato; un fichero, en su texto. */
+export const abre = async (cuerpo) => Object.fromEntries(await Promise.all([...cuerpo].map(async ([k, v]) => [k, typeof v === 'string' ? v : k === 'foto' ? URL.createObjectURL(v) : await v.text()])));
 /** La foto del mundo entero antes de un gesto, para poder deshacerlo. */
 export const foto = () => copia(m);
 export const restaura = (f) => {
@@ -22,7 +22,7 @@ export const fotoDe = (nombre) => {
   const c = [...Object.values(m.clientes), ...m.equipo].find((x) => x.nombre === nombre);
   return c?.foto ? `assets/perfiles/${c.foto}.webp` : null;
 };
-export const pisoDe = (cliente) => m.clientes[cliente]?.piso ?? null;
+export const pisoDe = (cliente) => pisoEn(m.cartera, cliente);
 
 const falla = (codigo, mensaje, motivo) => Object.assign(new Error(mensaje || codigo), { codigo, motivo });
 const noExiste = () => falla('no_existe', 'No existe o no es tuyo.');
@@ -276,7 +276,7 @@ const RUTAS = [
   ['GET', 'visitas', (_, __, ___, q) => ({ visitas: m.visitas.filter((v) => !q.get('cliente') || v.cliente === q.get('cliente')) })],
   ...rutasRecados({ lista: () => (m.recados ||= []), pon: (xs) => { m.recados = xs; }, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }),
 
-  ...cartera.RUTAS,
+  ...rutasCartera({ m: () => m, suyos: (s) => suyos(s), falla: (...x) => falla(...x) }).RUTAS,
 
   // Dirección
   ['GET', 'decisiones', () => ({ abiertas: m.decisiones.length, decididas_hoy: null, decisiones: m.decisiones, siguiente: null })],

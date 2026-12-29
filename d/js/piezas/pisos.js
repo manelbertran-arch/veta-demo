@@ -21,7 +21,8 @@ export const usaCartera = () => ({ agenda: usaDatos(puede('agenda') ? 'agenda' :
 
 /** La dirección de una foto. Las de la demostración son ficheros; las de verdad, con barra, se piden al asomar. */
 function usaFoto(de, caja, pronto) {
-  const deVerdad = !!de?.includes('/');
+  const local = !!de?.startsWith('blob:'); // recién hecha: todavía está en este aparato
+  const deVerdad = !local && !!de?.includes('/');
   const [, llega] = useState(null);
   useEffect(() => {
     if (!deVerdad || fotoGuardada(de)) return undefined;
@@ -32,7 +33,7 @@ function usaFoto(de, caja, pronto) {
     mira.observe(caja.current);
     return () => { vivo = false; mira.disconnect(); };
   }, [de]);
-  return deVerdad ? fotoGuardada(de) : de && `${RAIZ}assets/pisos/${de}.webp`;
+  return local ? de : deVerdad ? fotoGuardada(de) : de && `${RAIZ}assets/pisos/${de}.webp`;
 }
 
 /** Una foto con lo que se escriba encima. Sin foto, el hueco lo dice con una casa. */

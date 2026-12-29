@@ -48,9 +48,11 @@ export function Barra({ padre, de, titulo, children }) {
     <button type="button" class="redondo" onClick=${() => vuelve(padre, de)} aria-label=${t('atras')}><${Icono} de="atras" /></button>
     <span class="barra-titulo">${titulo}</span><span class="barra-derecha">${children}</span></div>`;
 }
-export function Cabecera({ titulo, nota }) {
+/** `mas` es lo que se puede añadir aquí: [rótulo, qué hace]. Siempre en el mismo sitio, junto a la cara. */
+export function Cabecera({ titulo, nota, mas }) {
   const { sesion } = usaEstado();
-  return html`<header class="cabecera"><h1>${titulo}</h1>
+  return html`<header class=${`cabecera${mas ? ' cabecera-con' : ''}`}><h1>${titulo}</h1>
+    ${mas && html`<button type="button" class="redondo cabecera-mas" onClick=${mas[1]} aria-label=${mas[0]}><${Icono} de="anade" grueso="2.2" /></button>`}
     <button type="button" class="cabecera-yo" onClick=${() => ve('cuenta')} aria-label=${t('cuenta.titulo')}><${Avatar} nombre=${sesion?.yo.nombre} tam="42" /></button>${nota && html`<p>${nota}</p>`}</header>`;
 }
 

@@ -41,8 +41,8 @@ export async function pide(metodo, ruta, cuerpo) {
 
 async function alServidor(metodo, ruta, cuerpo) {
   apunta(metodo, ruta);
-  const audio = cuerpo instanceof FormData; // una grabación va tal cual: el navegador le pone su cabecera
-  if (demo) return demo.atiende(metodo, ruta, cuerpo, estado);
+  const audio = cuerpo instanceof FormData; // una grabación, una foto o un fichero van tal cual: el navegador le pone su cabecera
+  if (demo) return demo.atiende(metodo, ruta, audio && demo.abre ? await demo.abre(cuerpo) : cuerpo, estado);
   let r;
   try {
     r = await fetch(BASE + ruta, {
@@ -147,7 +147,10 @@ export function refresca(...prefijos) {
     }
   suena();
 }
+/** Lo que guardan otras piezas de esta sesión (un borrador, una foto a medio subir) se va con ella. */
+export const alOlvidar = new Set();
 export function olvidaTodo() {
+  alOlvidar.forEach((f) => f());
   memoria.clear();
   for (const ruta of [...fotos.keys()]) sueltaFoto(ruta);
 }
@@ -163,6 +166,8 @@ function sueltaFoto(ruta) {
   fotos.delete(ruta);
 }
 export const fotoGuardada = (ruta) => fotos.get(ruta)?.url;
+/** La que se acaba de subir ya está en este aparato: no se vuelve a bajar. */
+export const guardaFoto = (ruta, url) => fotos.set(ruta, { url });
 /** La dirección de esa foto en este aparato, o `null` si no se puede ver. La que falla se vuelve a pedir la próxima vez. */
 export function traeFoto(ruta) {
   const hay = fotos.get(ruta);
@@ -187,6 +192,26 @@ export function traeFoto(ruta) {
 export function olvida(...prefijos) {
   for (const ruta of [...memoria.keys()]) if (prefijos.some((p) => ruta.startsWith(p))) memoria.delete(ruta);
 }
+
+/** Algo que se añade. Se manda en el acto, para que si no se puede se vea con lo elegido aún delante: quien llama
+ *  recoge el fallo. «Deshacer» pide lo contrario con lo que contestó el servidor. */
+export async function anade({ texto, manda, deshace, alDeshacer }) {
+  const r = await manda();
+  toque();
+  refresca();
+  hazConMargen({
+    texto: typeof texto === 'function' ? texto(r) : texto,
+    deshacer: () => {
+      alDeshacer?.(r);
+      deshace(r).catch((e) => avisa(porQue(e), { tono: 'mal' })).finally(() => refresca());
+    },
+  });
+  return r;
+}
+/** Lo que se quita con margen no se ve mientras se decide, ni vuelve a asomar si llega una lectura por medio. */
+const fuera = new Set();
+export const quedan = (xs, id = (x) => x.id) => (xs || []).filter((x) => !fuera.has(id(x)));
+export const quita = ({ id, texto, manda, alDeshacer }) => gesto({ texto, manda, alHacer: () => { fuera.add(id); suena(); }, alDeshacer: () => { fuera.delete(id); suena(); alDeshacer?.(); } });
 
 /** Un gesto que cierra algo. Se ve hecho al momento y siempre se puede deshacer.
  *  En la demostración se aplica ya y deshacer vuelve a la foto de antes; con el servidor real se manda

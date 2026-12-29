@@ -35,7 +35,8 @@ const LINEAS = {
 const cosa = (x) => ({ ...x, de: x.clase === 'promesa' ? 'yo' : 'cliente', linea: LINEAS[x.clase]?.(x) || t('vigilo.titulo'), cita: cita(x.cita, x.clase === 'promesa' ? 'agente' : 'contacto') });
 
 // Un piso trae el nombre de su foto, no la foto: se pide aparte y con la sesión (`traeFoto`).
-const conFoto = (p) => p && { ...p, foto: p.foto && `pisos/${encodeURIComponent(p.id)}/fotos/${encodeURIComponent(p.foto)}` };
+export const rutaFoto = (piso, foto) => `pisos/${encodeURIComponent(piso)}/fotos/${encodeURIComponent(foto)}`;
+const conFoto = (p) => p && { ...p, foto: p.foto && rutaFoto(p.id, p.foto) };
 // La próxima visita llega con quién la hace; el mosaico solo dice cuándo. Apuntada sin día, eso es lo que falta.
 const piso = ({ visita: v, ...p }) => ({ ...conFoto(p), visita: v?.fecha ?? null, sin_dia: !!v && !v.fecha });
 const conPiso = (x) => x && { ...x, piso: conFoto(x.piso) };
@@ -191,7 +192,12 @@ const PUERTAS = [
   ['GET', 'semana', 'avisos_semana', (d) => ({ semanas: [], avisos: d.motivo ? null : d.avisos })],
   // La cartera. En la ficha, cada interesado viene con la frase por la que se le unió, si la hay.
   ['GET', 'pisos', 'pisos', (d) => ({ pisos: d.pisos.map(piso) })],
-  ['GET', 'pisos/:id', 'pisos', (d) => ({ ...piso(d), interesa: d.interesa.map((x) => ({ ...x, cita: cita(x.cita) })), visitas: d.visitas.map(conPiso), operacion: conPiso(d.operacion) })],
+  ['GET', 'pisos/:id', 'pisos', (d) => ({ ...piso(d), interesa: d.interesa.map((x) => ({ ...x, cita: cita(x.cita) })), visitas: d.visitas.map(conPiso), operacion: conPiso(d.operacion), fotos: (d.fotos || []).map((f) => rutaFoto(d.id, f)) })],
+  ['POST', 'pisos', 'pisos', piso],
+  ['PATCH', 'pisos/:id', 'pisos', piso],
+  ['POST', 'pisos/:id/retirar', 'pisos'],
+  ['POST', 'pisos/:id/fotos', 'pisos'],
+  ['DELETE', 'pisos/:id/fotos/:foto', 'pisos'],
   ['GET', 'agenda', 'agenda', (d) => ({ visitas: d.visitas.map(conPiso), sin_contar: d.sin_contar.map(conPiso) })],
   ['GET', 'operaciones', 'operaciones', (d) => (d.operaciones ? { operaciones: d.operaciones.map(conPiso) } : d)],
   ['GET', 'cartera/:id', 'operaciones', (d) => ({ operacion: conPiso(d.operacion), visita: conPiso(d.visita) })],
