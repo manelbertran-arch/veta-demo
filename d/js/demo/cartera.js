@@ -106,9 +106,14 @@ export function rutasCartera({ m, suyos, falla }) {
   const mensajesDe = (id) => m().mensajes[id].filter((x) => x.de === 'contacto');
   const citaDe = (chat, x) => ({ texto: x.texto, fecha: x.fecha, mensaje: x.id, chat, de: x.de });
   const plan = ({ fichero }) => {
-    const { filas, errores } = leeFichero(fichero, falla);
-    const ya = (f) => f.ref && c().pisos.find((p) => p.ref === f.ref && !p.retirado);
-    return { nuevos: filas.filter((f) => !ya(f)), cambios: filas.filter(ya).map((f) => [ya(f), f]), errores };
+    const { filas, errores, ignoradas } = leeFichero(fichero, falla);
+    const ya = (f) => f.ref && c().pisos.find((p) => p.ref === f.ref);
+    for (const f of filas) if (ya(f)?.retirado) errores.push({ linea: f.linea, columna: 'ref', motivo: 'Ese piso está retirado.', codigo: 'piso_retirado' });
+    const nuevos = filas.filter((f) => !ya(f));
+    const calles = new Set(c().pisos.filter((p) => !p.retirado).map((p) => llano(p.direccion || p.nombre)));
+    const nada = errores.length > 0;
+    return { nuevos, cambios: filas.filter(ya).map((f) => [ya(f), f]), errores, avisos: {
+      sin_referencia: nada ? 0 : nuevos.filter((f) => !f.ref).length, direccion_repetida: nada ? 0 : nuevos.filter((f) => calles.has(llano(f.direccion))).length, columnas_ignoradas: ignoradas } };
   };
   const datos = ({ habitaciones: hab, linea: _, ...f }) => ({ ...f, ...(hab !== undefined && { hab }) });
 
@@ -134,13 +139,13 @@ export function rutasCartera({ m, suyos, falla }) {
       return { id: foto };
     }],
     ['DELETE', 'pisos/:id/fotos/:foto', ({ id, foto }) => { const p = elPiso(id); p.fotos = p.fotos.filter((f) => f !== foto); return { estado: 'borrada' }; }],
-    ['POST', 'pisos/fichero/leer', (_, x) => { const { nuevos, cambios, errores } = plan(x); return { nuevos: nuevos.length, actualizados: cambios.length, errores }; }],
+    ['POST', 'pisos/fichero/leer', (_, x) => { const { nuevos, cambios, errores, avisos } = plan(x); return { nuevos: nuevos.length, actualizados: cambios.length, errores, ...avisos }; }],
     ['POST', 'pisos/fichero', (_, x) => {
-      const { nuevos, cambios, errores } = plan(x);
-      if (errores.length) return { nuevos: 0, actualizados: 0, errores };
+      const { nuevos, cambios, errores, avisos } = plan(x);
+      if (errores.length) return { nuevos: 0, actualizados: 0, errores, ...avisos };
       [...nuevos].reverse().forEach((f) => crea(datos(f)));
       cambios.forEach(([p, f]) => pon(p, datos(f)));
-      return { nuevos: nuevos.length, actualizados: cambios.length, errores };
+      return { nuevos: nuevos.length, actualizados: cambios.length, errores, ...avisos };
     }],
 
     // Quién ha nombrado su calle. Se propone; unir lo hace siempre una persona, y con la frase.

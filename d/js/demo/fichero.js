@@ -3,7 +3,7 @@
 const llano = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const COLUMNAS = {
   direccion: ['direccion', 'adreca', 'address'], tipo: ['tipo', 'tipus', 'type'], ref: ['ref', 'referencia', 'reference'], nombre: ['nombre', 'nom', 'name'], zona: ['zona', 'barrio', 'barri', 'zone'],
-  habitaciones: ['habitaciones', 'habitacions', 'hab', 'rooms'], metros: ['metros', 'metres', 'm2', 'superficie'], terraza: ['terraza', 'terrassa', 'terrace'], ascensor: ['ascensor', 'lift', 'elevator'], luz: ['luz', 'llum', 'light'],
+  habitaciones: ['habitaciones', 'habitacions', 'hab', 'rooms'], metros: ['metros', 'metres', 'm2', 'superficie'], precio: ['precio', 'preu', 'price'], terraza: ['terraza', 'terrassa', 'terrace'], ascensor: ['ascensor', 'lift', 'elevator'], luz: ['luz', 'llum', 'light'],
 };
 const ALIAS = Object.fromEntries(Object.entries(COLUMNAS).flatMap(([c, xs]) => xs.map((x) => [x, c])));
 const SI = ['si', 'yes', 'true', '1', 'x'];
@@ -27,7 +27,8 @@ export function leeFichero(texto, falla) {
   if (!lineas.length) throw no('fichero_vacio', 'El fichero está vacío.');
   const [[, primera], ...resto] = lineas;
   const sep = primera.includes(';') ? ';' : ',';
-  const columnas = celdas(primera, sep).map((x) => ALIAS[llano(x)]);
+  const cabeceras = celdas(primera, sep);
+  const columnas = cabeceras.map((x) => ALIAS[llano(x)]);
   const faltan = ['direccion', 'tipo'].filter((x) => !columnas.includes(x)).map((x) => ({ direccion: '«dirección»', tipo: '«tipo»' })[x]);
   if (faltan.length) throw no('falta_columna', `Falta en la primera línea la columna ${faltan.join(' y ')}.`);
   if (!resto.length) throw no('solo_cabecera', 'El fichero solo tiene la primera línea.');
@@ -38,7 +39,7 @@ export function leeFichero(texto, falla) {
     const f = { linea };
     const antes = errores.length;
     celdas(crudo, sep).forEach((v, i) => {
-      if (!columnas[i] || !v) return;
+      if (!columnas[i] || columnas[i] === 'precio' || !v) return; // aquí no hay precios
       const [valor, motivo, codigo] = lee(columnas[i], v);
       if (motivo) errores.push({ linea, columna: columnas[i], motivo, codigo });
       else f[columnas[i]] = valor;
@@ -48,5 +49,5 @@ export function leeFichero(texto, falla) {
     if (f.ref) refs.add(llano(f.ref));
     if (errores.length === antes) filas.push(f);
   }
-  return { filas, errores };
+  return { filas, errores, ignoradas: [...new Set(cabeceras.filter((x, i) => x && !columnas[i]))].slice(0, 10) };
 }

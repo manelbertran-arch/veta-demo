@@ -527,7 +527,7 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
       llegan.push({ que: `${metodo} ${camino}`, cuerpo, campo: trozos && /name="(\w+)"/.exec(q.postDataBuffer().toString('latin1'))?.[1], clase: trozos && /Content-Type: (\S+)/i.exec(q.postDataBuffer().toString('latin1'))?.[1], llave: q.headers().authorization });
       if (fallo) { const f = fallo; fallo = null; return ruta.fulfill(f); }
       if (/\/fotos$/.test(camino)) { const x = pisos.find((y) => camino.startsWith(`pisos/${y.id}/`)); x.fotos.push(`f${x.id}${x.fotos.length}`); return ok({ id: x.fotos.at(-1) }); }
-      if (camino.startsWith('pisos/fichero')) return ok({ nuevos: 2, actualizados: 1, errores: [], avisos: [{ linea: 2, codigo: 'de_mas' }] });
+      if (camino.startsWith('pisos/fichero')) return ok({ nuevos: 2, actualizados: 1, errores: [], sin_referencia: 2, direccion_repetida: 0, columnas_ignoradas: ['Llaves'], de_mas: 1 });
       const [, molde, debe, puede, hace] = HACE.find(([m, r]) => m === metodo && r.test(camino)) || [];
       if (!hace) { mal(`${donde}: pide ${metodo} ${camino}, que no existe`); return ok(no('no_existe', null, 404)); }
       const claves = Object.keys(cuerpo || {});
@@ -634,7 +634,7 @@ if (toca('red')) await sinCaer('meter en la cartera', async () => {
   await ve('fichero'); cierto(!await p.locator('.alta-aparte').count(), `${donde}: enseña el ejemplo con el servidor de verdad`);
   await p.setInputFiles('.de-fichero', CSV);
   igual((await espera('POST pisos/fichero/leer', antes + 1)).campo, 'fichero', 'el fichero'); await p.waitForSelector('.trae-cifras');
-  cierto(await p.locator('.trae-sin-ref').count() === 1, `${donde}: no dice que sin referencias saldrán repetidos`);
+  igual(await p.locator('.trae-aviso').allInnerTexts(), [textos['fichero.sin_ref_n'][0].replace('{n}', 2), textos['fichero.no_uso'][0].replace('{cuales}', 'Llaves')], 'lo que avisa el servidor antes de guardar');
   cierto(!ultima('POST pisos/fichero'), `${donde}: guarda el fichero sin preguntar`);
   await p.locator('.piedra-accion .boton-principal').click(); igual((await espera('POST pisos/fichero')).campo, 'fichero', 'guardar el fichero');
   await ctx.close();

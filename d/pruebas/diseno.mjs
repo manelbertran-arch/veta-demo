@@ -876,7 +876,7 @@ await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué est
   cierto(await cuantos() === antes + 2, 'al aceptarlo no entran');
   await va('fichero');
   await mete('Dirección;Tipo;Ref;Metros\nCarrer Fals 1;Piso;R1;95\nCarrer Fals 4;Piso;R4;70\n');
-  cierto(await p.locator('.trae-sin-ref').count() === 0, 'dice que no hay referencias y sí las hay');
+  cierto(await p.locator('.trae-aviso').count() === 0, 'avisa de algo sin que haya de qué');
   cierto(await cifras() === '1 1', 'el que ya estaba no se cuenta como cambio');
   await p.locator('.piedra-accion .boton-principal').click();
   await p.waitForFunction(() => location.hash === '#pisos');
@@ -888,8 +888,15 @@ await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué est
   // Sin referencias no hay cómo saber que es el mismo: se dice antes de guardar.
   await va('fichero');
   await mete('Dirección;Tipo\nCarrer Fals 5;Piso\n');
-  cierto((await p.locator('.trae-sin-ref').innerText()) === T('fichero.sin_ref') && await cifras() === '1 0', 'no avisa de que sin referencias saldrán repetidos');
-  await seToca(p, cierto, 'un fichero sin referencias');
+  const avisos = () => p.locator('.trae-aviso').allInnerTexts();
+  const dice = (clave, n, cuales) => T(clave).replace('{n}', n).replace('{cuales}', cuales);
+  cierto(JSON.stringify(await avisos()) === JSON.stringify([dice('fichero.sin_ref_1')]) && await cifras() === '1 0', `no avisa de que sin referencia saldrá repetido: ${await avisos()}`);
+  await mete('Dirección;Tipo;Ref;Llaves;Precio;Notas\nCarrer Fals 7;Piso;;sí;1;a\nCarrer Fals 8;Piso;R8;sí;2;b\nCarrer Fals 9;Piso;;;;\n');
+  cierto(JSON.stringify(await avisos()) === JSON.stringify([dice('fichero.sin_ref_n', 2), dice('fichero.no_uso', 0, 'Llaves, Notas')]) && await cifras() === '3 0', `no dice cuántos van sin referencia y qué columnas sobran: ${await avisos()}`);
+  // Una dirección que ya está, escrita de otra manera: eso es lo que importa, y se dice solo eso.
+  await mete('Dirección;Tipo\nCARRER FALS 1;Piso\nCarrer Fals 10;Piso\n');
+  cierto(JSON.stringify(await avisos()) === JSON.stringify([dice('fichero.repetida_1')]), `no dice que esa dirección ya está: ${await avisos()}`);
+  await seToca(p, cierto, 'un fichero con avisos');
   await ctx.close();
 });
 

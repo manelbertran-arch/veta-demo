@@ -1908,7 +1908,7 @@ prueba('pisos', 'agente', async (p) => {
   for (const [n, ...codigos] of [[0, 'habitaciones_fuera', 'metros_fuera', 'precio_fuera', 'no_es_si_o_no'], [1, 'falta_dato', 'numero_no_claro', 'ref_repetida'], [2, 'sobran_celdas']])
     for (const x of codigos) exige(lineas[n].includes(t(`fichero.mal.${x}`)), `la línea ${n + 2} no dice «${t(`fichero.mal.${x}`)}»: ${lineas[n]}`);
   await p.foto('fichero-mal');
-  for (const [texto, motivo] of [['PK\u0003\u0004', 'es_excel'], ['Tipo;Zona\nPiso;Norte\n', 'falta_columna'], ['Dirección;Tipo\n"Calle;Piso\n', 'comillas'], ['Dirección;Tipo\n', 'solo_cabecera'], ['Dirección;Tipo;Tipus\nA;B;C\n', 'columna_repetida'], [' \n', 'fichero_vacio'], [`Dirección;Tipo\n${'Calle;Piso\n'.repeat(2001)}`, 'demasiadas_lineas']]) {
+  for (const [texto, motivo] of [['PK\u0003\u0004', 'es_excel'], ['Tipo;Zona\nPiso;Norte\n', 'falta_columna'], ['Dirección;Tipo\n"Calle;Piso\n', 'comillas'], ['Dirección;Tipo\n', 'solo_cabecera'], ['Dirección;Tipo;Tipus\nA;B;C\n', 'columna_repetida'], [' \n', 'fichero_vacio'], ['Dirección;Tipo\nCalle de la Uni\uFFFDn 3;Piso\n', 'codificacion'], [`Dirección;Tipo\n${'Calle;Piso\n'.repeat(2001)}`, 'demasiadas_lineas']]) {
     await mete(texto);
     igual(await p.texto('.trae-mal'), t(`fichero.mal.${motivo}`), `un fichero que no se puede leer (${motivo})`);
     p.esperaba(422);
@@ -1917,7 +1917,7 @@ prueba('pisos', 'agente', async (p) => {
 
   // Con referencias: entran dos, y el mismo fichero otra vez los cambia, no los repite.
   igual(await mete(conRef), [2, 0], 'lo que entra');
-  igual(await page.locator('.trae-sin-ref').count(), 0, 'con referencias no avisa de nada');
+  igual(await page.locator('.trae-aviso').count(), 0, 'con referencias no avisa de nada');
   igual(enLaBase('pisos', una).length, 0, 'mirarlo no lo guarda');
   await trae();
   igual(enLaBase('pisos', una).map((x) => [x.ref, x.metros, x.terraza, x.ascensor, x.lleva]), [['F-1', 1082.5, true, null, 'agente']], 'el primero del fichero');
@@ -1929,8 +1929,9 @@ prueba('pisos', 'agente', async (p) => {
   const suelto = calleNueva();
   for (const n of [1, 2]) {
     await p.va('fichero');
-    const entran = await mete(`Dirección;Tipo\n${suelto};Piso\n`);
-    igual([entran, await p.texto('.trae-sin-ref')], [[1, 0], t('fichero.sin_ref')], 'sin referencias, lo avisa');
+    // La segunda vez ya hay uno en esa dirección: se dice eso, que es lo que importa. Y siempre, la columna que no se usa.
+    const entran = await mete(`Dirección;Tipo;Llaves\n${suelto};Piso;sí\n`);
+    igual([entran, (await page.locator('.trae-aviso').allInnerTexts()).map(plano)], [[1, 0], [t(n === 1 ? 'fichero.sin_ref_1' : 'fichero.repetida_1'), t('fichero.no_uso').replace('{cuales}', 'Llaves')]], 'sin referencias, lo avisa');
     if (n === 1) await p.foto('fichero-sin-referencias');
     await trae();
     igual(enLaBase('pisos', suelto).length, n, 'lo que ha dicho que entraba');
@@ -1941,7 +1942,7 @@ prueba('pisos', 'agente', async (p) => {
   await page.getByRole('button', { name: t('alta.editar') }).click();
   await p.quieta();
   igual((await page.locator('.alta-tipos [aria-checked=true]').allInnerTexts()).map(plano), [t('tipo.atico')], 'el tipo que trae el fichero');
-  return `3 líneas mal dichas por su código, 7 ficheros que no se leen, 2 pisos que entran y al repetir cambian; sin referencias avisa de que se repiten`;
+  return `3 líneas mal dichas por su código, 8 ficheros que no se leen, 2 pisos que entran y al repetir cambian; sin referencias avisa de que se repiten, y de la columna que sobra`;
 });
 
 prueba('pisos', 'agente', async (p) => {
