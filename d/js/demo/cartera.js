@@ -214,6 +214,19 @@ export function rutasCartera({ m, suyos, falla }) {
       if (o.tipo === 'venta') c().pisos.find((p) => p.id === o.piso).estado = sigue;
       return conPiso(o);
     }],
+    // Cerrada, deja de salir; la persona y el piso se quedan.
+    ['POST', 'operaciones/:id/cerrar', ({ id }, { cierre, version }) => {
+      const o = una(c().operaciones, id);
+      alDia(o, version, 'operacion_cambiada');
+      if (cierre === 'firmada' && o.paso < 5) throw falla('conflicto', '', 'aun_no_en_firma');
+      c().operaciones = c().operaciones.filter((x) => x !== o);
+      if (o.tipo === 'venta') c().pisos.find((p) => p.id === o.piso).estado = null;
+      return conPiso({ ...o, version: version + 1 });
+    }],
+    ['GET', 'operaciones/:id/propuesta', ({ id }) => {
+      const o = una(c().operaciones, id), v = o.paso === 1 && m().visitas.find((x) => x.cliente === o.cliente);
+      return v ? { a: 2, porque: 'visita_hecha', fecha: v.fecha ?? v.cuando } : null;
+    }],
     ['GET', 'cartera/:id', ({ id }) => ({ operacion: c().operaciones.filter((o) => o.cliente === id).map(conPiso)[0] ?? null, visita: c().agenda.filter((v) => v.cliente === id).sort(porFecha).map(conPiso)[0] ?? null })],
   ];
   return { RUTAS };

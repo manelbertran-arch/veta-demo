@@ -851,6 +851,48 @@ await apartado(18, 'mover una operación: se toca el paso, se dice el día y qu�
   await d.ctx.close();
 });
 
+await apartado(20, 'cerrar una operación: firmada solo desde la firma; si no sigue, sale de la lista; se deshace. La visita hecha se propone', async (cierto) => {
+  const { p, ctx, va } = await abre('', { tamano: [390, 844] });
+  const lista = async () => (await pideA(p, 'operaciones')).operaciones;
+  const abreLa = async (quien) => { await va('operaciones'); await p.locator('.operacion', { hasText: quien }).first().click(); await p.waitForSelector('.hoja .camino-toca-paso'); };
+  const boton = (k) => p.locator('.hoja').getByRole('button', { name: T(k), exact: true });
+  const antes = await lista(), elena = antes.find((o) => o.cliente === 'elena'), oriol = antes.find((o) => o.cliente === 'oriol');
+  cierto(oriol.paso === 5 && elena.paso === 2, 'los ejemplos ya no son los de esta prueba');
+  await abreLa('Elena');
+  cierto(await boton('cierra.firmada').count() === 0 && await p.locator('.operacion-propone').count() === 0, 'ofrece firmar antes de la firma, o propone visitas a quien ya va por ahí');
+  await boton('cierra.caida').click();
+  await p.waitForSelector('.mueve');
+  await seToca(p, cierto, 'cerrar una operación');
+  cierto((await lista()).length === antes.length, 'se cierra sin confirmar el día');
+  await boton('cierra.si.caida').click();
+  await p.waitForTimeout(200);
+  cierto(!(await lista()).some((o) => o.cliente === 'elena') && !await p.locator('.operacion', { hasText: 'Elena' }).count(), 'cerrada, sigue saliendo');
+  await p.locator('.aviso button').click();
+  await p.waitForTimeout(200);
+  cierto(JSON.stringify(await lista()) === JSON.stringify(antes) && await p.locator('.operacion', { hasText: 'Elena' }).count() > 0, 'deshacer no la devuelve');
+  // Desde la ficha: tocar el paso donde está abre la operación, y ahí se firma. El piso y la persona se quedan.
+  await va('cliente-oriol');
+  await p.locator('.camino-toca-paso .ahora').click();
+  await boton('cierra.firmada').click();
+  await boton('cierra.si.firmada').click();
+  await p.waitForFunction(() => !document.querySelector('.camino-toca-paso'));
+  cierto(!(await lista()).some((o) => o.id === oriol.id) && (await p.locator('.aviso').innerText()).includes(T('cierra.hecho.firmada')), 'firmada, sigue abierta o no lo dice');
+  cierto((await pideA(p, 'pisos')).pisos.some((x) => x.id === oriol.piso.id), 'al firmar desaparece el piso');
+  // Con una visita contada y en el primer paso, se propone pasar; mover sigue siendo cosa suya.
+  const nueva = await p.evaluate(async () => { const { pide } = await import('/js/nucleo/datos.js'); return pide('POST', 'operaciones', { cliente: 'elena', piso: (await pide('GET', 'pisos')).pisos.find((x) => x.interesa.some((y) => y.cliente === 'elena') && x.nombre.includes('Gervasi')).id, tipo: 'compra' }).catch((e) => e.motivo); });
+  if (nueva === 'ya_abierta') await p.evaluate(async (o) => { const { pide } = await import('/js/nucleo/datos.js'); return pide('POST', `operaciones/${o.id}/paso`, { de: o.paso, a: 1, dia: new Date().toISOString().slice(0, 10), version: o.version, sigue: null }); }, elena);
+  await va('hoy');
+  await abreLa('Elena');
+  await p.waitForSelector('.operacion-propone');
+  await seToca(p, cierto, 'proponer visitas');
+  cierto((await lista()).find((o) => o.cliente === 'elena').paso === 1, 'se ha movido sola');
+  await p.locator('.operacion-propone').click();
+  await p.locator('.mueve .boton-principal').click();
+  await p.waitForTimeout(200);
+  cierto((await lista()).find((o) => o.cliente === 'elena').paso === 2, 'decir que sí no la pasa a Visitas');
+  await ctx.close();
+});
+
 await apartado(19, 'traer un fichero: enseña qué entra, qué cambia y qué está mal antes de guardar', async (cierto) => {
   const { p, ctx, va } = await abre('', { tamano: [390, 844] });
   const cuantos = async () => (await pideA(p, 'pisos')).pisos.length;

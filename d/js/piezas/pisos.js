@@ -81,7 +81,7 @@ export function PorTandas({ de, tanda = 40, children }) {
 }
 
 /** Una visita: la hora en grande sobre el sitio donde es. */
-export const VisitaFoto = ({ v, clase = '', a = 'cliente', alTocar }) => html`<button type="button" class=${`visita-foto ${clase}`} onClick=${() => (alTocar ? alTocar(v) : a === 'agenda' ? ve('visitas') : ve(a, v.cliente))}>
+export const VisitaFoto = ({ v, clase = '', a = 'cliente', alTocar }) => html`<button type="button" class=${`visita-foto ${clase}`} onClick=${() => (alTocar ? alTocar(v) : a === 'agenda' ? ve('visitas') : ve(a, v.cliente, a === 'habla' ? v.id : undefined))}>
   <${Foto} de=${v.piso.foto}><span class="foto-pie">
     <span>${v.fecha ? html`<b class="visita-hora">${hora(v.fecha)}</b>` : html`<b class="visita-hora visita-sin">${t('visitas.sin_dia')}</b>`}<strong>${v.piso.nombre}</strong><em>${junto(v.nombre || t('sin_nombre'), v.con)}</em></span>
     <${Avatar} nombre=${v.nombre} tam="54" /></span><//>

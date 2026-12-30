@@ -20,7 +20,7 @@ const EXISTEN = ['POST sesion', 'POST sesion/salir', 'GET yo', 'GET hoy', 'GET h
   'POST reglas/dictar', ...['confirmar', 'probar', 'activar', 'excepcion', 'parar', 'reanudar', 'peldano'].map((x) => `POST reglas/*/${x}`), 'GET reglas/*/evidencia', ...['confirmar', 'corregir', 'descartar'].map((x) => `POST reglas/dictadas/*/${x}`),
   ...['borrador', 'estado', 'resultado', 'wa-link', 'enviado', 'aprender', 'deshacer'].map((x) => `POST hoy/*/${x}`),
   'POST tareas/leer', 'POST tareas', 'GET tareas', 'POST tareas/*/cerrar',
-  'GET pisos', 'POST pisos', 'GET pisos/*', 'PATCH pisos/*', 'GET pisos/*/propuestas', 'GET agenda', 'GET operaciones', 'GET cartera/*'].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
+  'GET pisos', 'POST pisos', 'GET pisos/*', 'PATCH pisos/*', 'GET pisos/*/propuestas', 'GET agenda', 'GET operaciones', 'POST operaciones/*/cerrar', 'GET operaciones/*/propuesta', 'GET cartera/*'].map((x) => new RegExp(`^${x.replace(/\*/g, '[^/]+')}$`));
 const existe = (x) => EXISTEN.some((r) => r.test(x));
 const FALTAN = CAPACIDADES.filter((x) => x.estado !== 'funciona');
 const PARTE = process.argv[2];

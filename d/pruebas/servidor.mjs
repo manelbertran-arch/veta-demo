@@ -2154,7 +2154,55 @@ prueba('operaciones', 'agente', async (p) => {
   p.esperaba(409);
   await p.quieta();
   igual([base_('Aina Ficticia')[0].paso, await paso()], [4, 4], 'manda lo que puso la otra mano');
-  return `Aina vende (unida) y Bru compra (su frase, ahí mismo) en ${piso.direccion}; la foto sale en Hoy; movida, deshecha y sin pisar a otra mano (${motivo})`;
+  // Cerrarla: firmada solo desde el último paso; la que no sigue, desde cualquiera. Sale de la lista y no se borra.
+  const enHoja = (k) => page.locator('.hoja').getByRole('button', { name: t(k), exact: true });
+  const cierra = async (k) => { await page.locator('.camino-toca-paso .ahora').click(); await page.locator('.hoja .camino-toca-paso').waitFor(); igual(await enHoja('cierra.firmada').count(), k === 'firmada' ? 1 : 0, 'solo se firma desde la firma'); await enHoja(`cierra.${k}`).click(); return enHoja(`cierra.si.${k}`); };
+  igual(await (async () => { const b = await cierra('caida'); await p.foto('operacion-cerrar'); await b.click(); await deshaz(p); await page.waitForTimeout(7000); return [base_('Aina Ficticia')[0].abierta, await paso()]; })(), [true, 4], 'deshacer el cierre la deja abierta');
+  igual(await p.manda(await pasa(5), /\/paso$/), 200, 'llevarla a la firma');
+  igual(await p.manda(await cierra('firmada'), /\/cerrar$/), 200, 'firmarla');
+  await p.quieta();
+  igual([base_('Aina Ficticia').map((x) => [x.paso, x.abierta]), (await mano(p, 'GET', 'operaciones')).operaciones.filter((x) => x.piso.nombre === piso.direccion && x.tipo === 'venta').length, await paso()], [[[5, false]], 0, 1], 'firmada: queda en la base, cerrada; en el piso ya solo se ve la compra de Bru, que empieza');
+  // La compra de Bru no tiene ninguna visita contada: no se propone nada, y cae desde el primer paso.
+  await p.va('operaciones');
+  await page.locator('.operacion', { hasText: 'Bru' }).filter({ hasText: piso.direccion }).first().click().catch(() => page.locator('.operacion', { hasText: 'Bru' }).first().click());
+  await page.locator('.hoja .camino-toca-paso').waitFor();
+  igual(await page.locator('.operacion-propone').count(), 0, 'sin visita no se propone nada');
+  // Una visita suya ya pasó y espera a que se cuente: al contarla se cierra esa, y la compra propone pasar a visitas.
+  const ayer = enMadrid(new Date(Date.now() - 864e5));
+  const { clientes } = await mano(p, 'GET', 'clientes');
+  bien(await mano(p, 'POST', 'agenda', { piso: piso.id, cliente: clientes.find((x) => x.nombre === 'Bru Ficticio').cliente, dia: ayer, hora: '17:00' }), 'apuntar la visita de ayer');
+  await relee(p);
+  await p.va('visitas');
+  const sinContar = page.locator('.visita-foto', { hasText: piso.direccion });
+  await sinContar.click();
+  await page.locator('#habla').waitFor();
+  const actas = base().actas.length;
+  await p.dice('Le ha gustado la luz, pero le frena el baño.');
+  const visto = await p.texto('.habla-caso');
+  for (const x of [piso.direccion, 'Bru Ficticio']) exige(visto.includes(x), `al contar la apuntada no enseña «${x}»`);
+  igual([await page.locator('#piso').count(), await page.inputValue('#dia')], [0, ayer], 'el piso ya se sabe, y el día viene puesto');
+  await p.foto('visita-apuntada');
+  const acta = await guardaVisita(p, actas);
+  igual([acta.contacto, acta.inmueble, acta.ocurrida, enLaBase('citas', piso.direccion).map((x) => x.estado)], ['Bru Ficticio', piso.direccion, 'si', ['hecha']], 'contada: cierra la apuntada');
+  await p.va('visitas');
+  await p.quieta();
+  igual(await sinContar.count(), 0, 'la contada ya no espera');
+  await p.va('operaciones');
+  await page.locator('.operacion', { hasText: 'Bru' }).first().click();
+  const propone = page.locator('.operacion-propone');
+  await propone.waitFor();
+  await p.foto('operacion-propone');
+  await propone.click();
+  igual(await p.manda(page.locator('.mueve .boton-principal'), /\/paso$/), 200, 'aceptar lo que propone');
+  igual(base_('Bru Ficticio').map((x) => x.paso), [2], 'la compra pasa a visitas');
+  await p.quieta();
+  await page.locator('.operacion', { hasText: 'Bru' }).first().click();
+  await page.locator('.hoja .camino-toca-paso').waitFor();
+  await enHoja('cierra.caida').click();
+  igual(await p.manda(enHoja('cierra.si.caida'), /\/cerrar$/), 200, 'cerrar la que no sigue');
+  await p.quieta();
+  igual([base_('Bru Ficticio').map((x) => x.abierta), await page.locator('.operacion', { hasText: 'Bru' }).count()], [[false], 0], 'la que no sigue, cerrada y fuera');
+  return `Aina vende (unida) y Bru compra (su frase, ahí mismo) en ${piso.direccion}; la foto sale en Hoy; movida, deshecha y sin pisar a otra mano (${motivo}); la visita contada propone el paso; una firmada y otra que no sigue, cerradas`;
 });
 
 prueba('operaciones_oficina', 'direccion', async (p) => {

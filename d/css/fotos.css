@@ -309,6 +309,9 @@ button:active>.foto img{transform:scale(1.03)}
 .camino-toca-paso em{font-style:normal;font-size:min(.7941rem,3.5vw);font-weight:500}
 .camino-toca-paso .ahora{color:var(--tinta)}.camino-toca-paso .ahora em{font-weight:700}
 .camino-toca-paso .sigue{color:var(--accion)}.camino-toca-paso .sigue em{font-weight:600}
+.operacion-propone{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:14px;padding:14px 16px;border-radius:18px;background:var(--accion-velo);text-align:left}
+.operacion-propone strong{display:block;margin-top:2px;color:var(--accion);font-weight:600}
+.cierra-nota{margin:18px 0 16px;color:var(--tinta-2);font-size:.9412rem}
 .mueve h3,.visita-hoja h3{margin:20px 0 10px;font-size:1.0588rem}
 .mueve .dias{margin-bottom:0}
 .mueve-falta{display:flex;flex-wrap:wrap;gap:8px}

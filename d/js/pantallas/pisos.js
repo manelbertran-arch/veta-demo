@@ -61,7 +61,7 @@ export function Operaciones() {
   const direccion = usaEstado().sesion?.yo.papel === 'direccion';
   const x = usaDatos('operaciones');
   if (direccion) return html`<${DeOficina} x=${x} />`;
-  const todas = (x.datos?.operaciones || []).map(alDia);
+  const todas = (x.datos?.operaciones || []).map(alDia).filter(Boolean);
   const primera = todas.find((o) => o.paso >= 4);
   const cuentas = TRAMOS.map((n) => todas.filter((o) => o.paso === n).length);
   return html`<${Marco} de="operaciones">${mal(x) || !todas.length && html`<${Nada} de="operaciones" icono="llave" />` || html`<${Camino} cuentas=${cuentas} />

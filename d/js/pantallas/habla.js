@@ -1,6 +1,6 @@
 // Habla: una orden, una pregunta, una visita o un recordatorio. Veta dice qué ha entendido antes de guardar nada.
 import { html, useState, useRef, useEffect } from '../vendor/preact-htm.js';
-import { t, tn, elDia, fechaLarga, mayus, porQue } from '../nucleo/texto.js';
+import { t, tn, claveDe, diasHasta, elDia, fechaLarga, mayus, porQue } from '../nucleo/texto.js';
 import { pide, usaDatos, gesto, refresca } from '../nucleo/datos.js';
 import { CONECTADA, FUNCIONAL, OTRA, puede } from '../nucleo/version.js';
 import { usaEstado, ve, vuelve, avisa, toque } from '../nucleo/estado.js';
@@ -81,6 +81,9 @@ function Conversa({ id, extra }) {
   const direccion = sesion?.yo.papel === 'direccion';
   const clase = id === 'ensename' ? extra : null;
   const cliente = id && id !== 'ensename' ? id : null;
+  const cita = cliente ? extra : null; // la visita apuntada que se cuenta: al guardarla, deja de esperar
+  const agenda = usaDatos(cita ? 'agenda' : null);
+  const apuntada = [...(agenda.datos?.sin_contar || []), ...(agenda.datos?.visitas || [])].find((v) => v.id === cita);
   const ficha = usaDatos(cliente ? `clientes/${cliente}` : null);
   const ensename = usaDatos(clase ? 'ensename' : null);
   const leccion = ensename.datos?.preguntas?.find((p) => p.clase === clase);
@@ -92,7 +95,7 @@ function Conversa({ id, extra }) {
   const [negada, ponNegada] = useState(null); // la orden a la que ha dicho que no: la frase sigue en la caja, y de qué iba, también
   // Hasta que sepa distinguirlo sola, primero se le dice qué es.
   const sola = puede('entiende_sola');
-  const [tipo, ponTipo] = useState(sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
+  const [tipo, ponTipo] = useState(cita ? 'visita' : sola ? null : clase ? 'orden' : cliente ? 'visita' : direccion ? 'orden' : null);
   const tipos = (direccion ? ['orden', 'recordatorio'] : ['visita', 'pregunta', 'orden', 'recordatorio']).filter((k) => k !== 'recordatorio' || puede('recordatorio'));
   // Una visita contada desde aquí no sabe de quién es: se ofrece decirlo. Sin cliente no sale en ninguna ficha.
   // Los ejemplos salen de lo que entiende sin ayuda, y no repiten una orden que ya tiene.
@@ -164,6 +167,7 @@ function Conversa({ id, extra }) {
         else x.respuesta = await pide('POST', 'preguntas', { texto: limpia });
       }
       if (x.intencion === 'recordatorio') x.recordatorio = recado(x.recordatorio, cliente && ficha.datos?.nombre ? { id: cliente, nombre: ficha.datos.nombre } : null);
+      if (x.visita && apuntada) Object.assign(x.visita, { inmueble: apuntada.piso.nombre, dia: x.visita.dia || (apuntada.fecha && diasHasta(apuntada.fecha) <= 0 ? claveDe(apuntada.fecha) : '') });
       await espera;
       ponNegada(null);
       ponTurno(x);
@@ -217,8 +221,8 @@ function Conversa({ id, extra }) {
   const activa = () => { gesto({ texto: t('regla.activada'), manda: () => pide('POST', `reglas/${encodeURIComponent(turno.regla)}/activar`, turno.prueba.vara || {}), alDeshacer: () => ponFase('casos') }); termina(turno.orden.prohibe ? 'habla.limite.listo' : 'habla.orden.lista', ['regla', turno.regla]); };
   const guardaVisita = () => {
     const v = turno.visita;
-    const quien = v.cliente || cliente || v.elegido;
-    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}), ...(v.dia ? { fecha: v.dia } : {}), ...(v.dueno ? { propietario: v.dueno } : {}) }), alDeshacer: () => ponFase('dicho') });
+    const quien = cita ? cliente : v.cliente || cliente || v.elegido;
+    gesto({ texto: t('habla.guardado'), manda: () => pide('POST', 'visitas', { dictado: turno.frase, inmueble: v.inmueble || t('habla.piso_sin'), ocurrida: v.ocurrida || 'si', ...(quien ? { cliente: quien } : {}), ...(cita ? { agenda: cita } : {}), ...(v.dia ? { fecha: v.dia } : {}), ...(v.dueno ? { propietario: v.dueno } : {}) }), alDeshacer: () => ponFase('dicho') });
     // De una visita hecha a su piso sale el resumen para quien vende, y espera en Hoy.
     const dueno = v.ocurrida !== 'no' && mios.datos?.clientes.find((c) => c.cliente === v.dueno);
     if (dueno) return termina('habla.visita.resumen', ['hoy'], { nombre: dueno.nombre || t('sin_nombre') });
@@ -255,7 +259,7 @@ function Conversa({ id, extra }) {
       const v = turno.visita;
       const nombre = v.nombre || ficha.datos?.nombre;
       return html`<${Dicho} /><h2>${t('habla.visita')}</h2><dl class="entendido">
-        <div><dt>${t('habla.visita.piso')}</dt><dd><input id="piso" class="habla-piso" aria-label=${t('habla.visita.piso')} placeholder=${t('habla.visita.que_piso')} value=${v.inmueble || ''} maxlength="120" onInput=${(e) => { v.inmueble = e.target.value; }} /></dd></div>
+        <div><dt>${t('habla.visita.piso')}</dt><dd>${apuntada ? apuntada.piso.nombre : html`<input id="piso" class="habla-piso" aria-label=${t('habla.visita.piso')} placeholder=${t('habla.visita.que_piso')} value=${v.inmueble || ''} maxlength="120" onInput=${(e) => { v.inmueble = e.target.value; }} />`}</dd></div>
         ${nombre ? html`<div><dt>${t('habla.visita.quien')}</dt><dd>${nombre}</dd></div>`
           : !!mios.datos?.clientes.length && html`<div><dt>${t('habla.visita.quien')}</dt><dd><select id="quien" class="habla-piso" aria-label=${t('habla.visita.quien')} value=${v.elegido || ''} onChange=${(e) => { v.elegido = e.target.value; }}>
             <option value="">${t('habla.visita.sin_quien')}</option>${mios.datos.clientes.map((c) => html`<option key=${c.cliente} value=${c.cliente}>${c.nombre || t('sin_nombre')}</option>`)}</select></dd></div>`}

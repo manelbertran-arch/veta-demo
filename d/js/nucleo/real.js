@@ -210,6 +210,8 @@ const PUERTAS = [
   ['GET', 'operaciones', 'operaciones', (d) => (d.operaciones ? { operaciones: d.operaciones.map(conPiso) } : d)],
   ['POST', 'operaciones', 'operaciones', conPiso],
   ['POST', 'operaciones/:id/paso', 'operaciones', conPiso],
+  ['POST', 'operaciones/:id/cerrar', 'operaciones', conPiso],
+  ['GET', 'operaciones/:id/propuesta', 'operaciones'],
   ['GET', 'cartera/:id', 'operaciones', (d) => ({ operacion: conPiso(d.operacion), visita: conPiso(d.visita) })],
   ['POST', 'decisiones/:id/asignar', 'reparte'],
   ['GET', 'equipo', 'equipo'],
